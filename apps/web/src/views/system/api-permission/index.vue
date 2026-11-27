@@ -16,7 +16,6 @@ import ApiCatalogDialog from "./components/ApiCatalogDialog.vue";
 import { useRoleApiGrants } from "./useRoleApiGrants";
 import SearchIcon from "~icons/ri/search-line";
 import RoleIcon from "~icons/ri/shield-user-line";
-import PermissionIcon from "~icons/ri/shield-keyhole-line";
 import RefreshIcon from "~icons/ri/refresh-line";
 import AddIcon from "~icons/ri/add-circle-line";
 import SaveIcon from "~icons/ri/save-line";
@@ -47,7 +46,6 @@ const {
 const canEditGrants = computed(() => ready.value && !saving.value &&
   !catalogLoading.value && !catalogError.value);
 const isAdminRole = computed(() => role.value?.code === "admin");
-const isBuiltInRole = computed(() => ["admin", "common"].includes(role.value?.code ?? ""));
 const isGranted = (id: number) => ready.value && selectedIds.value.has(id);
 const grantedCount = computed(() => ready.value
   ? catalog.value.filter(permission => isGranted(permission.id)).length : 0);
@@ -222,22 +220,12 @@ onBeforeUnmount(() => window.removeEventListener("beforeunload", warnUnsavedChan
         >
           <span class="role-option__icon"><RoleIcon /></span>
           <span class="role-option__body"><span class="role-option__name">{{ item.name }}</span><span class="role-option__code">{{ item.code }}</span></span>
-          <el-tag v-if="['admin', 'common'].includes(item.code)" size="small" type="info" effect="plain">内置 · 可编辑</el-tag>
-          <el-tag v-else-if="item.status !== 1" size="small" type="info" effect="plain">停用</el-tag>
+          <el-tag v-if="item.status !== 1" size="small" type="info" effect="plain">停用</el-tag>
         </button>
       </el-scrollbar>
-      <div class="role-panel__hint">选择角色，配置可访问的接口。<br>页面与按钮权限在角色管理中配置。</div>
     </aside>
 
     <section class="permission-content">
-      <div class="permission-context">
-        <div class="permission-context__heading">
-          <span class="context-icon"><PermissionIcon /></span>
-          <div><h2 class="panel-title">接口权限管理</h2><p class="context-description">{{ role ? `${role.name} · ${role.code}` : '选择角色后配置接口访问权限' }}</p></div>
-        </div>
-        <el-tag v-if="dirty" type="warning" effect="plain">有未保存的修改</el-tag>
-      </div>
-
       <el-form class="permission-filters" :inline="true" @submit.prevent>
         <el-form-item label="接口搜索">
           <el-input v-model="keyword" class="keyword-input" clearable placeholder="名称 / 路径 / 权限编码" aria-label="搜索接口" :prefix-icon="useRenderIcon(SearchIcon)" @input="page = 1" />
@@ -271,13 +259,11 @@ onBeforeUnmount(() => window.removeEventListener("beforeunload", warnUnsavedChan
             </Auth>
           </template>
           <template #default="{ size, dynamicColumns }">
-            <div class="grant-summary">
+            <div v-if="!role || role.code !== 'common' || role.status !== 1" class="grant-summary">
               <span v-if="!role">请选择左侧角色后配置接口授权</span>
               <span v-else-if="isAdminRole">超级管理员接口授权可编辑，勾选后保存生效。</span>
-              <span v-else-if="isBuiltInRole">内置角色接口授权可编辑，勾选后保存生效。</span>
               <span v-else-if="role.status !== 1">该角色已停用，保存的授权将在角色启用后生效。</span>
               <span v-else>勾选角色可访问的接口，保存后生效。禁用的接口不会放行请求。</span>
-              <span v-if="ready" class="grant-summary__count">已授权 <strong>{{ grantedCount }}</strong> / {{ catalog.length }}</span>
             </div>
             <div v-if="catalogError || loadError || saveError" class="permission-error">
               <el-alert :title="catalogError || loadError || saveError" type="error" show-icon :closable="false" />
@@ -287,6 +273,7 @@ onBeforeUnmount(() => window.removeEventListener("beforeunload", warnUnsavedChan
               <el-checkbox :model-value="allFilteredSelected" :indeterminate="partialFilteredSelected" :disabled="!canEditGrants || !editableFilteredIds.length" @change="update(editableFilteredIds, $event === true)">全选当前筛选结果</el-checkbox>
               <span class="muted">共 {{ filteredCatalog.length }} 个接口</span>
               <el-button v-if="dirty" link type="primary" :disabled="saving" @click="discard">撤销本次修改</el-button>
+              <span v-if="ready" class="grant-batch__count">已授权 <strong>{{ grantedCount }}</strong> / {{ catalog.length }}</span>
             </div>
             <pure-table
               row-key="id" :data="pageRows" :columns="dynamicColumns" :size="size" show-overflow-tooltip
@@ -323,7 +310,7 @@ onBeforeUnmount(() => window.removeEventListener("beforeunload", warnUnsavedChan
   gap: 16px;
   color: var(--el-text-color-primary);
 }
-.role-panel, .permission-context, .permission-filters, .permission-table-panel {
+.role-panel, .permission-filters, .permission-table-panel {
   background: var(--el-bg-color);
   border-radius: var(--el-border-radius-base);
 }
@@ -347,12 +334,7 @@ onBeforeUnmount(() => window.removeEventListener("beforeunload", warnUnsavedChan
 .role-option__body { display: flex; flex: 1; flex-direction: column; gap: 4px; min-width: 0; }
 .role-option__name { overflow: hidden; font-size: 14px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .role-option__code { overflow: hidden; color: var(--el-text-color-secondary); font-size: 12px; text-overflow: ellipsis; }
-.role-panel__hint { padding: 16px; color: var(--el-text-color-secondary); font-size: 12px; line-height: 1.8; border-top: 1px solid var(--el-border-color-lighter); }
 .permission-content { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-.permission-context { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 20px 24px; }
-.permission-context__heading { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.context-icon { display: flex; flex: 0 0 40px; align-items: center; justify-content: center; height: 40px; color: var(--el-color-primary); font-size: 22px; background: var(--el-color-primary-light-9); border-radius: var(--el-border-radius-base); }
-.context-description { margin: 4px 0 0; color: var(--el-text-color-secondary); font-size: 13px; overflow-wrap: anywhere; }
 .permission-filters { padding: 18px 24px 0; }
 .permission-filters :deep(.el-form-item) { margin-right: 20px; margin-bottom: 18px; }
 .keyword-input { width: 236px; }
@@ -362,10 +344,10 @@ onBeforeUnmount(() => window.removeEventListener("beforeunload", warnUnsavedChan
 .permission-table-panel { overflow: hidden; }
 .permission-table-panel :deep(.el-table__inner-wrapper::before) { height: 0; }
 .grant-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 0 16px 12px; padding: 12px 16px; color: var(--el-text-color-secondary); font-size: 13px; line-height: 1.6; background: var(--el-fill-color-lighter); border-radius: var(--el-border-radius-base); }
-.grant-summary__count { flex-shrink: 0; }
-.grant-summary__count strong { color: var(--el-color-primary); font-size: 16px; }
 .grant-batch { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 0 20px 12px; }
 .grant-batch :deep(.el-checkbox__label) { font-weight: 400; }
+.grant-batch__count { flex-shrink: 0; margin-left: auto; }
+.grant-batch__count strong { color: var(--el-color-primary); font-size: 16px; }
 .muted { color: var(--el-text-color-secondary); font-size: 13px; }
 .method-tag { min-width: 58px; text-align: center; font-family: var(--el-font-family); }
 .endpoint-path { color: var(--el-text-color-primary); font-family: monospace; font-size: 13px; line-height: 22px; }
@@ -380,7 +362,6 @@ onBeforeUnmount(() => window.removeEventListener("beforeunload", warnUnsavedChan
 @media (max-width: 760px) {
   .permission-page { grid-template-columns: minmax(0, 1fr); }
   .role-panel__list { max-height: 220px; }
-  .permission-context { padding: 16px; }
   .permission-filters :deep(.el-form-item) { display: flex; margin-right: 0; }
   .permission-filters :deep(.el-form-item__content) { min-width: 0; }
   .keyword-input, .module-select, .method-select, .grant-select { width: 100%; }
