@@ -4,7 +4,10 @@ import * as routes from "./role.routes";
 import * as roleService from "../../service/role.service";
 import * as menuService from "../../service/menu.service";
 import { getAuthenticatedUser } from "../../middlewares/auth";
-import { assertSystemAdmin } from "../../middlewares/rbac";
+import {
+  assertButtonPermission,
+  assertSystemAdmin,
+} from "../../middlewares/rbac";
 
 export const route = new OpenAPIHono({
   defaultHook: (result, c) => validatorParamsHook(result, c),
@@ -109,7 +112,9 @@ route.openapi(routes.getRoleApiPermissionIds, async (c) => {
 });
 
 route.openapi(routes.createApiPermission, async (c) => {
-  assertSystemAdmin(getAuthenticatedUser(c));
+  const user = getAuthenticatedUser(c);
+  assertSystemAdmin(user);
+  await assertButtonPermission(user, "system-api-permission:add");
   const body = c.req.valid("json") as Parameters<typeof roleService.createApiPermission>[0];
   try {
     const data = await roleService.createApiPermission(body);
@@ -134,11 +139,13 @@ route.openapi(routes.updateApiPermission, async (c) => {
 
 route.openapi(routes.saveRoleApiPermissions, async (c) => {
   const body = c.req.valid("json");
+  const user = getAuthenticatedUser(c);
   try {
+    await assertButtonPermission(user, "system-api-permission:save");
     await roleService.saveRoleApiPermissions(
       body.id,
       body.apiPermissionIds,
-      getAuthenticatedUser(c),
+      user,
     );
     return c.json({ code: 0, message: "操作成功", data: {} });
   } catch (err: any) {
