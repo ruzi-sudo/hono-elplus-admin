@@ -22,6 +22,7 @@ import { userKey, type DataInfo } from "@/utils/auth";
 import { type menuType, routerArrays } from "@/layout/types";
 import { useMultiTagsStoreHook } from "@/store/modules/multiTags";
 import { usePermissionStoreHook } from "@/store/modules/permission";
+import { useUserStoreHook } from "@/store/modules/user";
 import { getAsyncRoutesCacheKey } from "./async-route-cache";
 // https://cn.vitejs.dev/guide/features.html#glob-import
 const modulesRoutes = import.meta.glob("/src/views/**/*.{vue,tsx}");
@@ -33,6 +34,18 @@ import ParentLayout from "@/layout/parent-layout.vue";
 import { getAsyncRoutes } from "@/api/routes";
 
 const PAGE_NOT_FOUND_ROUTE_NAME = "PageNotFound" as const;
+
+let routesInitialized = false;
+let initRouterPromise: Promise<typeof router> | null = null;
+
+function isRoutesInitialized(): boolean {
+  return routesInitialized;
+}
+
+function resetRoutesInitialized(): void {
+  routesInitialized = false;
+  initRouterPromise = null;
+}
 
 function handRank(routeInfo: any) {
   const { name, path, parentId, meta } = routeInfo;
@@ -192,46 +205,49 @@ function handleAsyncRoutes(routeList) {
     ]);
   }
   addPathMatch();
+  routesInitialized = true;
 }
 
-/** 初始化路由（`new Promise` 写法防止在异步请求中造成无限循环）*/
+/** 初始化路由（去重并发请求并避免失败时死循环）*/
 function initRouter() {
-  if (getConfig()?.CachingAsyncRoutes) {
-    // 动态路由缓存必须按登录用户隔离，避免不同账号复用菜单权限。
-    const username =
-      storageLocal().getItem<DataInfo<number>>(userKey)?.username;
-    const key = username ? getAsyncRoutesCacheKey(username) : "";
-    const asyncRouteList = key ? (storageLocal().getItem(key) as any) : null;
-    if (asyncRouteList && asyncRouteList?.length > 0) {
-      return new Promise((resolve) => {
-        handleAsyncRoutes(asyncRouteList);
-        resolve(router);
-      });
-    } else {
-      return new Promise((resolve) => {
-        getAsyncRoutes().then(({ code, data }) => {
-          if (code === 0) {
-            handleAsyncRoutes(cloneDeep(data));
-            if (key) storageLocal().setItem(key, data);
-            resolve(router);
-          } else {
-            resolve(router);
-          }
-        });
-      });
+  if (initRouterPromise) return initRouterPromise;
+
+  const loadRoutes = async () => {
+    if (getConfig()?.CachingAsyncRoutes) {
+      // 动态路由缓存必须按登录用户隔离，避免不同账号复用菜单权限。
+      const username =
+        storageLocal().getItem<DataInfo<number>>(userKey)?.username;
+      const key = username ? getAsyncRoutesCacheKey(username) : "";
+      const asyncRouteList = key ? (storageLocal().getItem(key) as any) : null;
+      if (asyncRouteList && asyncRouteList?.length > 0) {
+        handleAsyncRoutes(cloneDeep(asyncRouteList));
+        return router;
+      }
+
+      const { code, data } = await getAsyncRoutes();
+      if (code === 0 && Array.isArray(data)) {
+        handleAsyncRoutes(cloneDeep(data));
+        if (key) storageLocal().setItem(key, data);
+      } else {
+        handleAsyncRoutes([]);
+      }
+      return router;
     }
-  } else {
-    return new Promise((resolve) => {
-      getAsyncRoutes().then(({ code, data }) => {
-        if (code === 0) {
-          handleAsyncRoutes(cloneDeep(data));
-          resolve(router);
-        } else {
-          resolve(router);
-        }
-      });
-    });
-  }
+
+    const { code, data } = await getAsyncRoutes();
+    if (code === 0 && Array.isArray(data)) {
+      handleAsyncRoutes(cloneDeep(data));
+    } else {
+      handleAsyncRoutes([]);
+    }
+    return router;
+  };
+
+  initRouterPromise = loadRoutes().finally(() => {
+    initRouterPromise = null;
+  });
+
+  return initRouterPromise;
 }
 
 /**
@@ -396,32 +412,36 @@ function hasAuth(value: string | Array<string>): boolean {
   return isAuths ? true : false;
 }
 
-function handleTopMenu(route) {
-  if (route?.children && route.children.length > 1) {
-    if (route.redirect) {
-      return route.children.filter((cur) => cur.path === route.redirect)[0];
-    } else {
-      return route.children[0];
-    }
-  } else {
-    return route;
+function handleTopMenu(route: any): menuType {
+  if (!route) return null as any;
+  if (route.children && route.children.length > 0) {
+    const matched = route.redirect
+      ? route.children.find((cur) => cur.path === route.redirect)
+      : undefined;
+    return handleTopMenu(matched ?? route.children[0]);
   }
+  return route;
 }
 
 /** 获取所有菜单中的第一个菜单（顶级菜单）*/
 function getTopMenu(tag = false): menuType {
   const firstMenu = usePermissionStoreHook().wholeMenus?.[0];
   if (!firstMenu) return null as any;
-  const topMenu = handleTopMenu(firstMenu.children?.[0] || firstMenu);
+  const topMenu = handleTopMenu(firstMenu);
   tag && topMenu && useMultiTagsStoreHook().handleTags("push", topMenu);
   return topMenu;
 }
 
 /** 获取角色配置的首页，不可访问时回退到首个菜单 */
 function getRoleHomeMenu(homePath?: string, tag = false): menuType {
-  const homeMenu = homePath
-    ? findRouteByPath(homePath, usePermissionStoreHook().wholeMenus)
+  const resolvedHomePath =
+    homePath ??
+    useUserStoreHook().homePath ??
+    storageLocal().getItem<DataInfo<number>>(userKey)?.homePath;
+  const matched = resolvedHomePath
+    ? findRouteByPath(resolvedHomePath, usePermissionStoreHook().wholeMenus)
     : null;
+  const homeMenu = matched ? handleTopMenu(matched) : null;
   if (!homeMenu) return getTopMenu(tag);
   tag && useMultiTagsStoreHook().handleTags("push", homeMenu);
   return homeMenu as menuType;
@@ -433,6 +453,8 @@ export {
   ascending,
   filterTree,
   initRouter,
+  isRoutesInitialized,
+  resetRoutesInitialized,
   getTopMenu,
   getRoleHomeMenu,
   addPathMatch,

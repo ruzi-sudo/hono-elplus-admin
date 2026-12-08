@@ -1,6 +1,7 @@
 import { eq, and, ne, inArray, isNotNull, count, desc, asc } from "drizzle-orm";
 import { getDb } from "../db";
 import { sysPages, sysRoles, sysRolePages } from "../db/schema";
+import { isReachableHomePage } from "./home-page";
 
 function mapPage(p: {
   id: number;
@@ -69,6 +70,7 @@ export async function getRoleMenuTree() {
       title: sysPages.title,
       path: sysPages.path,
       component: sysPages.component,
+      showLink: sysPages.showLink,
       status: sysPages.status,
     })
     .from(sysPages)
@@ -80,6 +82,7 @@ export async function getRoleMenuTree() {
     title: r.title,
     path: r.path || "",
     component: r.component || "",
+    showLink: r.showLink !== 0,
     status: r.status ?? 1,
   }));
 }
@@ -242,7 +245,15 @@ export async function createMenu(params: Record<string, any>) {
 export async function updateMenu(params: Record<string, any>) {
   const db = await getDb();
   const [existing] = await db
-    .select({ id: sysPages.id, status: sysPages.status })
+    .select({
+      id: sysPages.id,
+      parentId: sysPages.parentId,
+      menuType: sysPages.menuType,
+      path: sysPages.path,
+      component: sysPages.component,
+      status: sysPages.status,
+      showLink: sysPages.showLink,
+    })
     .from(sysPages)
     .where(eq(sysPages.id, params.id))
     .limit(1);
@@ -255,14 +266,44 @@ export async function updateMenu(params: Record<string, any>) {
   }
   await assertUniqueRouteFields(db, params, params.id);
 
-  if (params.status === 0 && existing.status !== 0) {
+  const affectsReachability =
+    params.parentId !== undefined ||
+    params.menuType !== undefined ||
+    params.path !== undefined ||
+    params.component !== undefined ||
+    params.status !== undefined ||
+    params.showLink !== undefined;
+
+  if (affectsReachability) {
     const allPages = await db
-      .select({ id: sysPages.id, parentId: sysPages.parentId })
+      .select({
+        id: sysPages.id,
+        parentId: sysPages.parentId,
+        menuType: sysPages.menuType,
+        path: sysPages.path,
+        component: sysPages.component,
+        status: sysPages.status,
+        showLink: sysPages.showLink,
+      })
       .from(sysPages);
-    await assertRoleHomePagesNotInUse(
-      db,
-      collectDescendantIds(allPages, params.id),
+    const affectedIds = collectDescendantIds(allPages, params.id);
+    const nextPages = allPages.map((page) => {
+      if (page.id !== params.id) return page;
+      return {
+        ...page,
+        parentId: params.parentId !== undefined ? params.parentId : page.parentId,
+        menuType: params.menuType !== undefined ? params.menuType : page.menuType,
+        path: params.path !== undefined ? params.path : page.path,
+        component:
+          params.component !== undefined ? params.component : page.component,
+        status: params.status !== undefined ? params.status : page.status,
+        showLink: params.showLink !== undefined ? params.showLink : page.showLink,
+      };
+    });
+    const invalidatedIds = affectedIds.filter(
+      (pageId) => !isReachableHomePage(pageId, nextPages),
     );
+    await assertRoleHomePagesNotInUse(db, invalidatedIds);
   }
 
   const updateData: Record<string, any> = {};

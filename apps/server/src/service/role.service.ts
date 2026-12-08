@@ -15,6 +15,7 @@ import { ForbiddenException, ParamsException } from "../common/exception";
 import type { AuthenticatedUser } from "../middlewares/auth";
 import { isSystemAdmin } from "../middlewares/rbac";
 import { resolveSort } from "./list-sort";
+import { isReachableHomePage } from "./home-page";
 
 const PROTECTED_ROLE_CODES = new Set(["admin", "common"]);
 
@@ -79,25 +80,20 @@ async function assertValidHomePage(
     throw new ParamsException("角色首页必须包含在菜单权限中");
   }
 
-  const [homePage] = await db
+  const allPages = await db
     .select({
+      id: sysPages.id,
+      parentId: sysPages.parentId,
       menuType: sysPages.menuType,
       path: sysPages.path,
       component: sysPages.component,
       status: sysPages.status,
+      showLink: sysPages.showLink,
     })
-    .from(sysPages)
-    .where(eq(sysPages.id, homePageId))
-    .limit(1);
-  if (
-    !homePage ||
-    homePage.menuType === 1 ||
-    homePage.status !== 1 ||
-    !homePage.path ||
-    homePage.path === "/" ||
-    !homePage.component
-  ) {
-    throw new ParamsException("角色首页必须是已启用且可访问的页面");
+    .from(sysPages);
+
+  if (!isReachableHomePage(homePageId, allPages)) {
+    throw new ParamsException("角色首页必须是已启用、可见且可访问的页面");
   }
 }
 

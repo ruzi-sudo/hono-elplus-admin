@@ -20,6 +20,8 @@ export interface DataInfo<T> {
   permissions?: Array<string>;
   /** 当前登录用户的接口级别权限 */
   apiPermissions?: Array<string>;
+  /** 当前登录用户的角色默认首页路径 */
+  homePath?: string;
 }
 
 export const userKey = "user-info";
@@ -75,6 +77,7 @@ export function setToken(data: DataInfo<Date | string>) {
     roles,
     permissions,
     apiPermissions,
+    homePath,
   }) {
     const previousUser = storageLocal().getItem<DataInfo<number>>(userKey);
     if (previousUser?.username && previousUser.username !== username) {
@@ -85,6 +88,7 @@ export function setToken(data: DataInfo<Date | string>) {
     useUserStoreHook().SET_ROLES(roles);
     useUserStoreHook().SET_PERMS(permissions);
     useUserStoreHook().SET_API_PERMS(apiPermissions);
+    useUserStoreHook().SET_HOME_PATH(homePath);
     storageLocal().setItem(userKey, {
       refreshToken,
       expires,
@@ -93,6 +97,7 @@ export function setToken(data: DataInfo<Date | string>) {
       roles,
       permissions,
       apiPermissions,
+      homePath,
     });
   }
 
@@ -104,24 +109,23 @@ export function setToken(data: DataInfo<Date | string>) {
       roles,
       permissions: data?.permissions ?? [],
       apiPermissions: data?.apiPermissions ?? [],
+      homePath: data?.homePath ?? "",
     });
   } else {
-    const username =
-      storageLocal().getItem<DataInfo<number>>(userKey)?.username ?? "";
-    const nickname =
-      storageLocal().getItem<DataInfo<number>>(userKey)?.nickname ?? "";
-    const roles =
-      storageLocal().getItem<DataInfo<number>>(userKey)?.roles ?? [];
-    const permissions =
-      storageLocal().getItem<DataInfo<number>>(userKey)?.permissions ?? [];
-    const apiPermissions =
-      storageLocal().getItem<DataInfo<number>>(userKey)?.apiPermissions ?? [];
+    const storedUser = storageLocal().getItem<DataInfo<number>>(userKey);
+    const username = storedUser?.username ?? "";
+    const nickname = storedUser?.nickname ?? "";
+    const roles = storedUser?.roles ?? [];
+    const permissions = storedUser?.permissions ?? [];
+    const apiPermissions = storedUser?.apiPermissions ?? [];
+    const homePath = data?.homePath ?? storedUser?.homePath ?? "";
     setUserKey({
       username,
       nickname,
       roles,
       permissions,
       apiPermissions,
+      homePath,
     });
   }
 }

@@ -10,6 +10,7 @@ import type { FormItemProps } from "../utils/types";
 import type { PaginationProps } from "@pureadmin/table";
 import { getKeyList, deviceDetection } from "@pureadmin/utils";
 import {
+  type RoleMenuItem,
   getRoleList,
   getRoleMenu,
   getRoleMenuIds,
@@ -30,14 +31,6 @@ import {
   watch,
 } from "vue";
 
-type RoleMenuItem = {
-  id: number;
-  menuType: number;
-  title: string;
-  path: string;
-  component: string;
-  status: number;
-};
 export function useRole(treeRef: Ref) {
   const form = reactive({
     name: "",
@@ -280,8 +273,38 @@ export function useRole(treeRef: Ref) {
   }
 
   let permissionRequest = 0;
-  let catalogRequest: Promise<void> | undefined;
   let pendingSave: Promise<unknown> | undefined;
+
+  function isReachableHomeOption(
+    item: RoleMenuItem,
+    byId: Map<number, RoleMenuItem>,
+  ): boolean {
+    if (
+      item.menuType !== 0 ||
+      item.status !== 1 ||
+      item.showLink === false ||
+      !item.path ||
+      !item.path.startsWith("/") ||
+      item.path.startsWith("//") ||
+      item.path === "/" ||
+      !item.component?.trim()
+    ) {
+      return false;
+    }
+
+    const visited = new Set<number>([item.id]);
+    let cursor = item;
+    while (cursor.parentId) {
+      if (visited.has(cursor.parentId)) return false;
+      const parent = byId.get(cursor.parentId);
+      if (!parent) return false;
+      if (parent.status !== 1 || parent.menuType === 1) return false;
+      if (parent.path !== "/" && parent.showLink === false) return false;
+      visited.add(parent.id);
+      cursor = parent;
+    }
+    return true;
+  }
 
   function permissionError(error: unknown, fallback: string) {
     return error && typeof error === "object" && "message" in error &&
@@ -290,26 +313,17 @@ export function useRole(treeRef: Ref) {
       : fallback;
   }
 
-  function loadMenuCatalog() {
-    catalogRequest ??= (async () => {
-      try {
-        const { code, data, message: msg } = await getRoleMenu();
-        if (code !== 0 || !Array.isArray(data)) {
-          throw new Error(msg || "菜单目录加载失败");
-        }
-        treeIds.value = getKeyList(data, "id");
-        treeData.value = handleTree(data);
-        menuPages.value = data.filter(
-          (item: RoleMenuItem) =>
-            item.menuType === 0 && item.status === 1 && item.path &&
-            item.path !== "/" && item.component,
-        );
-      } catch (error) {
-        catalogRequest = undefined;
-        throw error;
-      }
-    })();
-    return catalogRequest;
+  async function loadMenuCatalog() {
+    const { code, data, message: msg } = await getRoleMenu();
+    if (code !== 0 || !Array.isArray(data)) {
+      throw new Error(msg || "菜单目录加载失败");
+    }
+    treeIds.value = getKeyList(data, "id");
+    treeData.value = handleTree(data);
+    const byId = new Map(data.map((item: RoleMenuItem) => [item.id, item]));
+    menuPages.value = data.filter((item: RoleMenuItem) =>
+      isReachableHomeOption(item, byId),
+    );
   }
 
   async function handleMenu(row?: { id?: number; name?: string } | null) {

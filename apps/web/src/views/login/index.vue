@@ -70,9 +70,12 @@ const onLogin = async (formEl: FormInstance | undefined) => {
           await initRouter();
           disabled.value = true;
           const homeMenu = getRoleHomeMenu(data.homePath, true);
-          router.push(homeMenu?.path ?? "/").then(() => {
-            message(t("login.pureLoginSuccess"), { type: "success" });
-          });
+          const homeTarget =
+            homeMenu?.path && homeMenu.path !== "/"
+              ? homeMenu.path
+              : "/error/403";
+          await router.push(homeTarget);
+          message(t("login.pureLoginSuccess"), { type: "success" });
         })
         .catch((err) => {
           message(err?.message || err || t("login.pureLoginFail"), {

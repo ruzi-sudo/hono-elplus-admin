@@ -6,7 +6,6 @@ export default {
   path: "/",
   name: "Home",
   component: Layout,
-  redirect: "/welcome",
   meta: {
     icon: "ep/home-filled",
     title: $t("menus.pureHome"),

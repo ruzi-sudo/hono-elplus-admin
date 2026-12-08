@@ -42,6 +42,7 @@ export type userType = {
   roles?: Array<string>;
   permissions?: Array<string>;
   apiPermissions?: Array<string>;
+  homePath?: string;
   verifyCode?: string;
   currentPage?: number;
   isRemembered?: boolean;

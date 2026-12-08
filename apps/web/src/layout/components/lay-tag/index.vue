@@ -7,11 +7,19 @@ import { useTags } from "../../hooks/useTag";
 import { routerArrays } from "@/layout/types";
 import { onClickOutside } from "@vueuse/core";
 import TagChrome from "./components/TagChrome.vue";
-import { handleAliveRoute, getTopMenu } from "@/router/utils";
+import { handleAliveRoute, getRoleHomeMenu } from "@/router/utils";
 import { useSettingStoreHook } from "@/store/modules/settings";
 import { useMultiTagsStoreHook } from "@/store/modules/multiTags";
 import { usePermissionStoreHook } from "@/store/modules/permission";
-import { ref, watch, unref, toRaw, nextTick, onBeforeUnmount } from "vue";
+import {
+  ref,
+  watch,
+  unref,
+  toRaw,
+  computed,
+  nextTick,
+  onBeforeUnmount,
+} from "vue";
 import {
   delay,
   isEqual,
@@ -61,12 +69,12 @@ const containerDom = ref();
 const scrollbarDom = ref();
 const contextmenuRef = ref();
 const isShowArrow = ref(false);
-const topPath = getTopMenu()?.path;
+const topPath = computed(() => getRoleHomeMenu()?.path);
 const { VITE_HIDE_HOME } = import.meta.env;
-const fixedTags = [
+const fixedTags = computed(() => [
   ...routerArrays,
   ...usePermissionStoreHook().flatteningRoutes.filter((v) => v?.meta?.fixedTag),
-];
+]);
 
 const dynamicTagView = async () => {
   await nextTick();
@@ -238,13 +246,14 @@ function deleteDynamicTag(obj: any, current: any, tag?: string) {
     other?: boolean,
   ): void => {
     if (other) {
-      useMultiTagsStoreHook().handleTags(
-        "equal",
-        [
-          VITE_HIDE_HOME === "false" ? fixedTags : toRaw(getTopMenu()),
-          obj,
-        ].flat(),
-      );
+      const baseTags =
+        VITE_HIDE_HOME === "false" && fixedTags.value.length > 0
+          ? fixedTags.value
+          : [toRaw(getRoleHomeMenu())].filter(Boolean);
+      const nextTags = baseTags.some((tag) => tag.path === obj.path)
+        ? baseTags
+        : [...baseTags, obj];
+      useMultiTagsStoreHook().handleTags("equal", nextTags);
     } else {
       useMultiTagsStoreHook().handleTags("splice", "", {
         startIndex,
@@ -257,7 +266,7 @@ function deleteDynamicTag(obj: any, current: any, tag?: string) {
   if (tag === "other") {
     spliceRoute(1, 1, true);
   } else if (tag === "left") {
-    spliceRoute(fixedTags.length, valueIndex - fixedTags.length);
+    spliceRoute(fixedTags.value.length, valueIndex - fixedTags.value.length);
   } else if (tag === "right") {
     spliceRoute(valueIndex + 1, multiTags.value.length);
   } else {
@@ -331,16 +340,17 @@ function onClickDrop(key, item, selectRoute?: RouteConfigs) {
       // 关闭其他标签页
       deleteMenu(selectTagRoute, "other");
       break;
-    case 5:
+    case 5: {
       // 关闭全部标签页
-      useMultiTagsStoreHook().handleTags("splice", "", {
-        startIndex: fixedTags.length,
-        length: multiTags.value.length,
-      });
-      router.push(topPath);
-      // router.push(fixedTags[fixedTags.length - 1]?.path);
+      const homeMenu = getRoleHomeMenu();
+      const homeTag = homeMenu ? toRaw(homeMenu) : undefined;
+      const keptTags =
+        fixedTags.value.length > 0 ? fixedTags.value : homeTag ? [homeTag] : [];
+      useMultiTagsStoreHook().handleTags("equal", keptTags);
+      router.push(topPath.value ?? "/");
       handleAliveRoute(route as ToRouteType);
       break;
+    }
     case 6:
       // 内容区全屏
       onContentFullScreen();
@@ -450,7 +460,10 @@ function showMenuModel(
       tagsViews[2].disabled = true;
     }
     fixedTagDisabled();
-  } else if (currentIndex === 0 || currentPath === `/redirect${topPath}`) {
+  } else if (
+    currentIndex === 0 ||
+    (topPath.value && currentPath === `/redirect${topPath.value}`)
+  ) {
     // 当前路由为顶级菜单
     disabledMenus(true);
   } else {
@@ -461,7 +474,7 @@ function showMenuModel(
 
 function openMenu(tag, e) {
   closeMenu();
-  if (tag.path === topPath || tag?.meta?.fixedTag) {
+  if (tag.path === topPath.value || tag?.meta?.fixedTag) {
     // 右键菜单为顶级菜单或拥有 fixedTag 属性，只显示刷新
     showMenus(false);
     tagsViews[0].show = true;

@@ -1,6 +1,6 @@
 import bcrypt from "bcryptjs";
 import { randomUUID } from "node:crypto";
-import { eq, and, ne, isNotNull, sql, asc, inArray } from "drizzle-orm";
+import { eq, and, isNotNull, sql, asc, inArray } from "drizzle-orm";
 import {
   getAuth,
   getAuthEmail,
@@ -31,6 +31,7 @@ import {
   storeUserCredential,
 } from "./redis.service";
 import { isPublicIp, lookupIpAddress } from "./ip.service";
+import { resolveUserHomePath } from "./home-page";
 
 function formatExpires(expiresAt: Date): string {
   return expiresAt.toISOString().replace("T", " ").slice(0, 19);
@@ -253,6 +254,7 @@ export async function login(
     .select({
       id: sysRoles.id,
       code: sysRoles.code,
+      homePageId: sysRoles.homePageId,
     })
     .from(sysRoles)
     .innerJoin(sysUserRoles, eq(sysRoles.id, sysUserRoles.roleId))
@@ -260,39 +262,47 @@ export async function login(
     .orderBy(asc(sysRoles.id));
 
   const roleCodes = roles.map((r) => r.code);
+  const roleIds = roles.map((role) => role.id);
 
-  const [homePage] = await db
-    .select({ path: sysPages.path })
-    .from(sysRoles)
-    .innerJoin(
-      sysUserRoles,
-      and(
-        eq(sysRoles.id, sysUserRoles.roleId),
-        eq(sysUserRoles.userId, user.id),
-      ),
-    )
-    .innerJoin(
-      sysRolePages,
-      and(
-        eq(sysRolePages.roleId, sysRoles.id),
-        eq(sysRolePages.pageId, sysRoles.homePageId),
-      ),
-    )
-    .innerJoin(sysPages, eq(sysPages.id, sysRoles.homePageId))
-    .where(
-      and(
-        eq(sysRoles.status, 1),
-        eq(sysPages.status, 1),
-        ne(sysPages.menuType, 1),
-        ne(sysPages.path, "/"),
-        isNotNull(sysPages.path),
-        isNotNull(sysPages.component),
-        sql`${sysPages.path} != ''`,
-        sql`${sysPages.component} != ''`,
-      ),
-    )
-    .orderBy(asc(sysRoles.id))
-    .limit(1);
+  let homePath = "";
+  const rolesWithHome = roles.filter((role) => role.homePageId !== null);
+  if (rolesWithHome.length > 0) {
+    const [allPages, rolePageGrants] = await Promise.all([
+      db
+        .select({
+          id: sysPages.id,
+          parentId: sysPages.parentId,
+          menuType: sysPages.menuType,
+          path: sysPages.path,
+          component: sysPages.component,
+          status: sysPages.status,
+          showLink: sysPages.showLink,
+        })
+        .from(sysPages),
+      db
+        .select({
+          roleId: sysRolePages.roleId,
+          pageId: sysRolePages.pageId,
+        })
+        .from(sysRolePages)
+        .where(
+          inArray(
+            sysRolePages.roleId,
+            rolesWithHome.map((role) => role.id),
+          ),
+        ),
+    ]);
+
+    homePath = resolveUserHomePath(
+      rolesWithHome.map((role) => ({
+        roleId: role.id,
+        code: role.code,
+        homePageId: role.homePageId,
+      })),
+      allPages,
+      rolePageGrants,
+    );
+  }
 
   const buttonPerms = await db
     .selectDistinct({ auths: sysPages.auths })
@@ -310,7 +320,6 @@ export async function login(
         sql`${sysPages.auths} != ''`,
       ),
     );
-  const roleIds = roles.map((role) => role.id);
   const apiPerms = roleIds.length
     ? await db
         .selectDistinct({ code: sysApiPermissions.code })
@@ -433,6 +442,7 @@ export async function login(
     roles: roleCodes,
     permissions: roleCodes.includes("admin") ? ["*:*:*"] : buttonPermissions,
     apiPermissions: roleCodes.includes("admin") ? ["*"] : apiPermissions,
+    homePath,
     accessToken,
     refreshToken,
     expires: formatExpires(

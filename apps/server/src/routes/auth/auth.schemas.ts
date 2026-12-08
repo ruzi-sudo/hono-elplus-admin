@@ -35,6 +35,7 @@ export const LoginResponseSchema = z.object({
     username: z.string(),
     roles: z.array(z.string()),
     permissions: z.array(z.string()),
+    apiPermissions: z.array(z.string()),
     homePath: z.string(),
     accessToken: z.string(),
     refreshToken: z.string(),

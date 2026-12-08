@@ -180,6 +180,7 @@ export type RoleMenuItem = {
   title: string;
   path: string;
   component: string;
+  showLink?: boolean;
   status: number;
   children?: RoleMenuItem[];
 };
