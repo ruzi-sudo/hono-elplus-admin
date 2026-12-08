@@ -10,8 +10,8 @@
 - **前后端全 TypeScript**：前端 Vue 3 + TypeScript，后端 Hono + TypeScript，接口 schema、业务服务、数据库 schema 都统一在 TS 生态内维护。
 - **Hono 后端架构**：使用 Hono 构建轻量 API 服务，结合 `@hono/zod-openapi` 和 Zod 做接口定义、参数校验和 OpenAPI 文档生成。
 - **Element Plus 管理端**：前端基于 Vue 3、Vite、Pinia、Element Plus 和 Pure Admin 组件体系构建。
-- **RBAC 权限模型**：内置用户、角色、菜单、按钮权限、动态路由和角色菜单授权。
-- **Redis 登录态管理**：登录凭证写入 Redis，支持在线用户管理、强制下线和凭证过期清理。
+- **RBAC 三层权限模型**：内置用户、角色、菜单、按钮权限、角色首页配置、动态路由，以及由服务端中间件强制校验的接口级权限控制。
+- **Better Auth + Redis 登录态管理**：基于 Better Auth Session Token（Bearer）与 Redis 在线凭证双校验，支持在线用户管理、强制下线以及基于 Redis 过期事件的在线态自动清理。
 - **MySQL + Drizzle**：使用 Drizzle ORM 维护数据库 schema 与类型，数据库使用 MySQL。
 - **Docker 本地环境**：提供 MySQL、Redis 和初始化 SQL，便于快速启动本地开发环境。
 
@@ -27,7 +27,7 @@
 - Vue Router
 - Pure Admin 组件体系
 - Axios 请求封装
-- SCSS / Tailwind CSS
+- SCSS / Tailwind CSS v4
 
 ### 后端
 
@@ -41,48 +41,54 @@
 - Better Auth Session Token（Bearer 认证）
 - OpenAPI / Scalar API Reference
 
+### 工程化
+
+- pnpm Workspace
+- Turborepo
+- ESLint / Prettier / Stylelint
+
 ### 工程结构
 
 ```text
 hono-elplus-admin/
 ├── apps/
-│   ├── web/              # 前端管理端，Vue 3 + Element Plus + Pure Admin
-│   └── server/           # 后端 API 服务，Hono + Drizzle + Redis
+│   ├── web/                    # 前端管理端，Vue 3 + Element Plus + Pure Admin
+│   └── server/                 # 后端 API 服务，Hono + Drizzle + Better Auth + Redis
 ├── packages/
-│   └── config/           # 共享 ESLint / TypeScript 配置
+│   └── config/                 # 共享 ESLint / TypeScript 配置
 ├── docker/
-│   ├── docker-compose.yml
-│   └── init.sql          # MySQL 初始化表结构和基础数据
-├── TODO.md               # 项目功能完成度和后续计划
+│   ├── Dockerfile              # 集成 MySQL + Redis 的开发容器镜像
+│   ├── docker-compose.yml      # 本地基础服务编排（MySQL 3308 / Redis 6381）
+│   ├── init.sql                # MySQL 首次初始化表结构和基础数据
+│   └── migrations/             # 已有数据库的增量 SQL 迁移脚本
+├── manage-docker.ps1           # Windows Docker 管理脚本
+├── up-docker.sh                # Linux/macOS Docker 启动脚本
 └── README.md
 ```
 
 ## 已实现功能
 
-- 用户名密码登录
+- 用户名密码登录与退出
 - 用户注册
-- JWT 登录认证和刷新
-- Redis 凭证存储与过期处理
-- 在线用户列表和强制下线
-- 用户管理 CRUD
-- 角色管理 CRUD
-- 菜单管理 CRUD
-- 多级动态菜单路由
-- 菜单启用/停用
-- 角色菜单授权
-- 登录日志
-- 系统操作日志
-- 个人信息编辑
-- 头像上传
-- 个人密码重置
-- Docker 初始化数据库和 Redis
+- Better Auth Session Token（Bearer）认证与刷新
+- Redis 登录态双校验、过期事件监听与在线状态清理
+- 仪表盘首页（统计卡片与图表）
+- 在线用户列表与强制下线
+- 用户管理 CRUD 与密码重置
+- 角色管理 CRUD、菜单/按钮授权与角色首页配置
+- 菜单管理 CRUD、多级动态路由与启用/停用
+- 接口权限管理（接口目录维护、角色接口授权、按钮级权限与服务端 403 强校验）
+- 列表服务端排序
+- 登录日志与系统操作日志（含请求/响应详情查看、删除与清空）
+- 个人信息编辑与个人密码重置（头像由用户名首字符生成）
+- Docker 一键初始化 MySQL 和 Redis
 
 ## 快速开始
 
 ### 环境要求
 
-- Node.js LTS
-- pnpm
+- Node.js `>= 22.22.1`
+- pnpm `>= 11`
 - Docker / Docker Compose
 
 ### 安装依赖
@@ -96,6 +102,11 @@ pnpm install
 ```bash
 docker compose -f docker/docker-compose.yml up -d
 ```
+
+也可以使用根目录提供的辅助脚本：
+
+- Windows：`.\manage-docker.ps1 start`（支持 `start` / `restart` / `stop` / `status` / `logs`）
+- Linux / macOS：`./up-docker.sh`
 
 ### 启动开发环境
 
@@ -111,6 +122,18 @@ pnpm dev
 - 后端：`http://localhost:8080`
 - OpenAPI 文档：`http://localhost:8080/docs`
 
+### 常用命令
+
+```bash
+pnpm dev                # 同时启动前后端开发服务
+pnpm build              # 构建所有子包
+pnpm typecheck          # 全仓库 TypeScript 类型检查
+pnpm lint               # ESLint / Prettier / Stylelint 检查
+pnpm db:check:dev       # Drizzle Schema 检查
+pnpm db:generate:dev    # 生成 Drizzle 迁移
+pnpm db:studio:dev      # 启动 Drizzle Studio
+```
+
 ## 默认账号
 
 ```text
@@ -120,9 +143,9 @@ pnpm dev
 
 ## 环境配置
 
-本地开发优先读取根目录 `.env.dev`，不存在时回退到 `.env`。后端会从该文件读取数据库、Redis、JWT 和 Better Auth 密钥等配置；Shell 或容器显式传入的环境变量优先级更高。可从 `.env.example` 复制配置模板，`BETTER_AUTH_SECRET` 必须替换为至少 32 个字符的随机密钥。Better Auth 服务地址会根据当前请求动态生成，无需单独配置。
+本地开发优先读取根目录 `.env.dev`，不存在时回退到 `.env`。后端会从该文件读取数据库、Redis、Token 有效期和 Better Auth 密钥等配置；Shell 或容器显式传入的环境变量优先级更高。可从 `.env.example` 复制配置模板，`BETTER_AUTH_SECRET` 必须替换为至少 32 个字符的随机密钥；`BETTER_AUTH_URL` 可选，未配置时默认回退到 `http://127.0.0.1:${PORT}`。
 
-本地开发时需要确认 MySQL 和 Redis 配置与 `docker/docker-compose.yml` 保持一致。
+本地开发时需要确认 MySQL 和 Redis 配置与 `docker/docker-compose.yml` 保持一致（Docker 默认端口映射为 MySQL `3308:3306`、Redis `6381:6379`，数据库名默认 `hono_elplus_admin`）。
 
 前端开发代理使用同一份配置中的 `PORT` 连接后端。若默认端口被其他项目占用，请在 `.env.dev` 中调整 `PORT` 和 `VITE_PORT`，再重启前后端；不要复用其他项目的 API。
 
@@ -163,17 +186,15 @@ mysql -h 127.0.0.1 -P 3308 -u root -p hono_elplus_admin \
 
 该文件包含：
 
-- 用户表
-- 角色表
-- 用户角色关联表
-- 菜单表
-- 角色菜单关联表
-- 角色接口权限关联表
-- 在线用户表
-- 登录日志表
-- 系统日志表
-- 基础 admin / common 账号
-- 基础菜单和权限数据
+- 业务用户表（`sys_users`）与 Better Auth 认证表（`auth_users`、`auth_sessions`、`auth_accounts`、`auth_verifications`）
+- 角色表（`sys_roles`）与用户角色关联表（`sys_user_roles`）
+- 菜单/页面表（`sys_pages`）与角色菜单关联表（`sys_role_pages`）
+- 接口权限表（`sys_api_permissions`）与角色接口权限关联表（`sys_role_api_permissions`）
+- 在线用户表（`sys_online_users`）
+- 登录日志表（`sys_login_logs`）、系统操作日志表（`sys_system_logs`）及详情表（`sys_system_log_details`）
+- 系统配置表（`sys_configs`）
+- 基础 `admin` / `common` 账号
+- 基础菜单、按钮和接口权限数据
 
 ## API 文档
 
