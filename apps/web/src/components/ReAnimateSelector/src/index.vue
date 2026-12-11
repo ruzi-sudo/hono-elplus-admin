@@ -2,16 +2,18 @@
 import { ref, computed } from "vue";
 import { animates } from "./animate";
 import { cloneDeep } from "@pureadmin/utils";
+import { useI18n } from "vue-i18n";
+const { t } = useI18n();
 
 defineOptions({
-  name: "ReAnimateSelector",
+  name: "ReAnimateSelector"
 });
 
 defineProps({
   placeholder: {
     type: String,
-    default: "请选择动画",
-  },
+    default: ""
+  }
 });
 
 const inputValue = defineModel({ type: String });
@@ -31,7 +33,7 @@ const animateClass = computed(() => {
     "transition-all",
     "border-[#e5e7eb]",
     "hover:text-primary",
-    "hover:duration-700",
+    "hover:duration-700"
   ];
 });
 
@@ -40,9 +42,9 @@ const animateStyle = computed(
     inputValue.value === i
       ? {
           borderColor: "var(--el-color-primary)",
-          color: "var(--el-color-primary)",
+          color: "var(--el-color-primary)"
         }
-      : "",
+      : ""
 );
 
 function onChangeIcon(animate: string) {
@@ -55,19 +57,17 @@ function onClear() {
 
 function filterMethod(value: any) {
   searchVal.value = value;
-  animatesList.value = copyAnimatesList.value.filter((i: string | any[]) =>
-    i.includes(value),
-  );
+  animatesList.value = copyAnimatesList.value.filter((i: string | any[]) => i.includes(value));
 }
 
 const animateMap = ref({});
 function onMouseEnter(index: string | number) {
   animateMap.value[index] = animateMap.value[index]?.loading
     ? Object.assign({}, animateMap.value[index], {
-        loading: false,
+        loading: false
       })
     : Object.assign({}, animateMap.value[index], {
-        loading: true,
+        loading: true
       });
 }
 function onMouseleave() {
@@ -79,7 +79,7 @@ function onMouseleave() {
   <el-select
     clearable
     filterable
-    :placeholder="placeholder"
+    :placeholder="placeholder || t('ui.selectAnimation')"
     popper-class="pure-animate-popper"
     :model-value="inputValue"
     :filter-method="filterMethod"
@@ -106,10 +106,8 @@ function onMouseleave() {
               <h4
                 :class="[
                   `animate__animated animate__${
-                    animateMap[index]?.loading
-                      ? animate + ' animate__infinite'
-                      : ''
-                  } `,
+                    animateMap[index]?.loading ? animate + ' animate__infinite' : ''
+                  } `
                 ]"
               >
                 {{ animate }}
@@ -118,7 +116,7 @@ function onMouseleave() {
           </ul>
           <el-empty
             v-show="animatesList.length === 0"
-            :description="`${searchVal} 动画不存在`"
+            :description="t('ui.animationNotFound', { name: searchVal })"
             :image-size="60"
           />
         </el-scrollbar>

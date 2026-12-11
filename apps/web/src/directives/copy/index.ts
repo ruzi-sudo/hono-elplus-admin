@@ -1,4 +1,5 @@
 import { message } from "@/utils/message";
+import { transformI18n } from "@/plugins/i18n";
 import { useEventListener } from "@vueuse/core";
 import { copyTextToClipboard } from "@pureadmin/utils";
 import type { Directive, DirectiveBinding } from "vue";
@@ -17,17 +18,15 @@ export const copy: Directive = {
       // Register using addEventListener on mounted, and removeEventListener automatically on unmounted
       useEventListener(el, arg, () => {
         const success = copyTextToClipboard(el.copyValue);
-        success
-          ? message("复制成功", { type: "success" })
-          : message("复制失败", { type: "error" });
+        message(transformI18n(success ? "common.copySuccess" : "common.copyFailed"), {
+          type: success ? "success" : "error"
+        });
       });
     } else {
-      throw new Error(
-        '[Directive: copy]: need value! Like v-copy="modelValue"',
-      );
+      throw new Error('[Directive: copy]: need value! Like v-copy="modelValue"');
     }
   },
   updated(el: CopyEl, binding: DirectiveBinding) {
     el.copyValue = binding.value;
-  },
+  }
 };

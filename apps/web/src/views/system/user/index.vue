@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from "vue-i18n";
 import { ref } from "vue";
 import { useUser } from "./utils/hook";
 import { PureTableBar } from "@/components/RePureTableBar";
@@ -12,8 +13,9 @@ import EditPen from "~icons/ep/edit-pen";
 import Refresh from "~icons/ep/refresh";
 import AddFill from "~icons/ri/add-circle-line";
 
+const { t } = useI18n();
 defineOptions({
-  name: "SystemUser",
+  name: "SystemUser"
 });
 
 const treeRef = ref();
@@ -39,7 +41,7 @@ const {
   onSelectionCancel,
   handleCurrentChange,
   handleSortChange,
-  handleSelectionChange,
+  handleSelectionChange
 } = useUser(tableRef);
 </script>
 
@@ -52,31 +54,31 @@ const {
         :model="form"
         class="search-form bg-bg_color w-full pl-8 pt-3 overflow-auto"
       >
-        <el-form-item label="用户名称：" prop="username">
+        <el-form-item :label="t('system.user.username')" prop="username">
           <el-input
             v-model="form.username"
-            placeholder="请输入用户名称"
+            :placeholder="t('system.user.enterUsername')"
             clearable
             class="w-45!"
           />
         </el-form-item>
-        <el-form-item label="邮箱：" prop="email">
+        <el-form-item :label="t('system.user.email')" prop="email">
           <el-input
             v-model="form.email"
-            placeholder="请输入邮箱"
+            :placeholder="t('system.user.enterEmail')"
             clearable
             class="w-45!"
           />
         </el-form-item>
-        <el-form-item label="状态：" prop="status">
+        <el-form-item :label="t('system.common.status')" prop="status">
           <el-select
             v-model="form.status"
-            placeholder="请选择"
+            :placeholder="t('system.common.select')"
             clearable
             class="w-45!"
           >
-            <el-option label="已开启" value="1" />
-            <el-option label="已关闭" value="0" />
+            <el-option :label="t('system.common.enabled')" value="1" />
+            <el-option :label="t('system.common.disabled')" value="0" />
           </el-select>
         </el-form-item>
         <el-form-item>
@@ -86,23 +88,19 @@ const {
             :loading="loading"
             @click="onSearch"
           >
-            搜索
+            {{ t("system.common.search") }}
           </el-button>
           <el-button :icon="useRenderIcon(Refresh)" @click="resetForm(formRef)">
-            重置
+            {{ t("system.common.reset") }}
           </el-button>
         </el-form-item>
       </el-form>
 
-      <PureTableBar title="用户管理" :columns="columns" @refresh="onSearch">
+      <PureTableBar :title="t('system.user.management')" :columns="columns" @refresh="onSearch">
         <template #buttons>
           <Auth value="system-user:add">
-            <el-button
-              type="primary"
-              :icon="useRenderIcon(AddFill)"
-              @click="openDialog()"
-            >
-              新增用户
+            <el-button type="primary" :icon="useRenderIcon(AddFill)" @click="openDialog()">
+              {{ t("system.user.add") }}
             </el-button>
           </Auth>
         </template>
@@ -117,17 +115,17 @@ const {
                 style="font-size: var(--el-font-size-base)"
                 class="text-[rgba(42,46,54,0.5)] dark:text-[rgba(220,220,242,0.5)]"
               >
-                已选 {{ selectedNum }} 项
+                {{ t("system.common.selectedCount", { count: selectedNum }) }}
               </span>
               <el-button type="primary" text @click="onSelectionCancel">
-                取消选择
+                {{ t("system.common.clearSelection") }}
               </el-button>
             </div>
             <Auth value="system-user:batch-delete">
-              <el-popconfirm title="是否确认删除?" @confirm="onbatchDel">
+              <el-popconfirm :title="t('system.common.confirmDelete')" @confirm="onbatchDel">
                 <template #reference>
                   <el-button type="danger" text class="mr-1!">
-                    批量删除
+                    {{ t("system.common.batchDelete") }}
                   </el-button>
                 </template>
               </el-popconfirm>
@@ -147,7 +145,7 @@ const {
             :pagination="{ ...pagination, size }"
             :header-cell-style="{
               background: 'var(--el-fill-color-light)',
-              color: 'var(--el-text-color-primary)',
+              color: 'var(--el-text-color-primary)'
             }"
             @selection-change="handleSelectionChange"
             @page-size-change="handleSizeChange"
@@ -162,14 +160,14 @@ const {
                   type="primary"
                   :size="size"
                   :icon="useRenderIcon(EditPen)"
-                  @click="openDialog('修改', row)"
+                  @click="openDialog('edit', row)"
                 >
-                  修改
+                  {{ t("system.common.edit") }}
                 </el-button>
               </Auth>
               <Auth value="system-user:delete">
                 <el-popconfirm
-                  :title="`是否确认删除用户编号为${row.id}的这条数据`"
+                  :title="t('system.user.confirmDelete', { id: row.id })"
                   @confirm="handleDelete(row)"
                 >
                   <template #reference>
@@ -180,7 +178,7 @@ const {
                       :size="size"
                       :icon="useRenderIcon(Delete)"
                     >
-                      删除
+                      {{ t("system.common.delete") }}
                     </el-button>
                   </template>
                 </el-popconfirm>
@@ -205,7 +203,7 @@ const {
                           :icon="useRenderIcon(Password)"
                           @click="handleReset(row)"
                         >
-                          重置密码
+                          {{ t("system.user.resetPassword") }}
                         </el-button>
                       </el-dropdown-item>
                     </Auth>

@@ -1,0 +1,26 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 100,
+  "tabWidth": 2,
+  "useTabs": false,
+  "semi": true,
+  "singleQuote": false,
+  "trailingComma": "none",
+  "arrowParens": "avoid",
+  "endOfLine": "lf",
+  "ignorePatterns": [
+    ".agents/skills/**",
+    ".mcp.json",
+    "packages/api/src/*.d.ts",
+    "apps/server/drizzle/meta/**",
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/.turbo/**",
+    "**/.local/**",
+    "**/public/**",
+    "packages/api/*.json",
+    "pnpm-lock.yaml",
+    "apps/web/src/assets/**",
+    "apps/web/src/**/iconfont/**"
+  ]
+}

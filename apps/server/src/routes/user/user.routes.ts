@@ -1,24 +1,34 @@
 import { createRoute } from "@hono/zod-openapi";
 import { z } from "@hono/zod-openapi";
 import { ListUsersQuerySchema } from "./user.schemas";
-import { ErrorResponseSchema, ForbiddenResponse } from "../../common/schemas";
-import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "../../auth";
+import {
+  ErrorResponseSchema,
+  ForbiddenResponse,
+  successResponse,
+  pageSchema
+} from "../../common/schemas";
+import { UserListItemSchema } from "./user.responses";
+import {
+  CreateUserSchema,
+  UpdateUserSchema,
+  PasswordSchema
+} from "@hono-elplus-admin/shared/validation";
 
 export const listUsers = createRoute({
   method: "post",
   path: "/user",
   tags: ["user"],
   request: {
-    body: { content: { "application/json": { schema: ListUsersQuerySchema } } },
+    body: { content: { "application/json": { schema: ListUsersQuerySchema } } }
   },
   responses: {
-    "200": { description: "用户列表" },
+    200: successResponse("用户列表", pageSchema(UserListItemSchema)),
     "401": {
       description: "未授权",
-      content: { "application/json": { schema: ErrorResponseSchema } },
+      content: { "application/json": { schema: ErrorResponseSchema } }
     },
-    "403": ForbiddenResponse,
-  },
+    "403": ForbiddenResponse
+  }
 });
 export const createUser = createRoute({
   method: "post",
@@ -28,26 +38,19 @@ export const createUser = createRoute({
     body: {
       content: {
         "application/json": {
-          schema: z.object({
-            username: z.string().min(2).max(64),
-            password: z.string().min(PASSWORD_MIN_LENGTH).max(PASSWORD_MAX_LENGTH),
-            email: z.string(),
-            status: z.coerce.number().optional(),
-            roleIds: z.array(z.number()).optional(),
-            remark: z.string().optional(),
-          }),
-        },
-      },
-    },
+          schema: CreateUserSchema
+        }
+      }
+    }
   },
   responses: {
-    "200": { description: "创建成功" },
+    200: successResponse("创建成功", z.object({ id: z.number() })),
     "401": {
       description: "未授权",
-      content: { "application/json": { schema: ErrorResponseSchema } },
+      content: { "application/json": { schema: ErrorResponseSchema } }
     },
-    "403": ForbiddenResponse,
-  },
+    "403": ForbiddenResponse
+  }
 });
 
 export const listAllRoles = createRoute({
@@ -55,13 +58,13 @@ export const listAllRoles = createRoute({
   path: "/list-all-role",
   tags: ["user"],
   responses: {
-    "200": { description: "所有角色列表" },
+    200: successResponse("所有角色列表", z.array(z.object({ id: z.number(), name: z.string() }))),
     "401": {
       description: "未授权",
-      content: { "application/json": { schema: ErrorResponseSchema } },
+      content: { "application/json": { schema: ErrorResponseSchema } }
     },
-    "403": ForbiddenResponse,
-  },
+    "403": ForbiddenResponse
+  }
 });
 
 export const listRoleIds = createRoute({
@@ -71,18 +74,18 @@ export const listRoleIds = createRoute({
   request: {
     body: {
       content: {
-        "application/json": { schema: z.object({ userId: z.number() }) },
-      },
-    },
+        "application/json": { schema: z.object({ userId: z.number() }) }
+      }
+    }
   },
   responses: {
-    "200": { description: "用户的角色ID列表" },
+    200: successResponse("用户的角色ID列表", z.array(z.number())),
     "401": {
       description: "未授权",
-      content: { "application/json": { schema: ErrorResponseSchema } },
+      content: { "application/json": { schema: ErrorResponseSchema } }
     },
-    "403": ForbiddenResponse,
-  },
+    "403": ForbiddenResponse
+  }
 });
 
 export const updateUser = createRoute({
@@ -93,26 +96,19 @@ export const updateUser = createRoute({
     body: {
       content: {
         "application/json": {
-          schema: z.object({
-            id: z.number(),
-            username: z.string().min(2).max(64).optional(),
-            email: z.string().optional(),
-            status: z.coerce.number().optional(),
-            roleIds: z.array(z.number()).optional(),
-            remark: z.string().optional(),
-          }),
-        },
-      },
-    },
+          schema: UpdateUserSchema
+        }
+      }
+    }
   },
   responses: {
-    "200": { description: "修改成功" },
+    200: successResponse("修改成功", z.object({})),
     "401": {
       description: "未授权",
-      content: { "application/json": { schema: ErrorResponseSchema } },
+      content: { "application/json": { schema: ErrorResponseSchema } }
     },
-    "403": ForbiddenResponse,
-  },
+    "403": ForbiddenResponse
+  }
 });
 
 export const deleteUser = createRoute({
@@ -121,17 +117,17 @@ export const deleteUser = createRoute({
   tags: ["user"],
   request: {
     body: {
-      content: { "application/json": { schema: z.object({ id: z.number() }) } },
-    },
+      content: { "application/json": { schema: z.object({ id: z.number() }) } }
+    }
   },
   responses: {
-    "200": { description: "删除成功" },
+    200: successResponse("删除成功", z.object({})),
     "401": {
       description: "未授权",
-      content: { "application/json": { schema: ErrorResponseSchema } },
+      content: { "application/json": { schema: ErrorResponseSchema } }
     },
-    "403": ForbiddenResponse,
-  },
+    "403": ForbiddenResponse
+  }
 });
 
 export const batchDeleteUser = createRoute({
@@ -141,18 +137,18 @@ export const batchDeleteUser = createRoute({
   request: {
     body: {
       content: {
-        "application/json": { schema: z.object({ ids: z.array(z.number()) }) },
-      },
-    },
+        "application/json": { schema: z.object({ ids: z.array(z.number()) }) }
+      }
+    }
   },
   responses: {
-    "200": { description: "批量删除成功" },
+    200: successResponse("批量删除成功", z.object({})),
     "401": {
       description: "未授权",
-      content: { "application/json": { schema: ErrorResponseSchema } },
+      content: { "application/json": { schema: ErrorResponseSchema } }
     },
-    "403": ForbiddenResponse,
-  },
+    "403": ForbiddenResponse
+  }
 });
 
 export const resetPassword = createRoute({
@@ -165,18 +161,18 @@ export const resetPassword = createRoute({
         "application/json": {
           schema: z.object({
             id: z.number(),
-            password: z.string().min(PASSWORD_MIN_LENGTH).max(PASSWORD_MAX_LENGTH),
-          }),
-        },
-      },
-    },
+            password: PasswordSchema
+          })
+        }
+      }
+    }
   },
   responses: {
-    "200": { description: "重置成功" },
+    200: successResponse("重置成功", z.object({})),
     "401": {
       description: "未授权",
-      content: { "application/json": { schema: ErrorResponseSchema } },
+      content: { "application/json": { schema: ErrorResponseSchema } }
     },
-    "403": ForbiddenResponse,
-  },
+    "403": ForbiddenResponse
+  }
 });

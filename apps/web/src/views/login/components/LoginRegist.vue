@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { useI18n } from "vue-i18n";
-import { ref, reactive } from "vue";
+import { ref, reactive, watch } from "vue";
 import Motion from "../utils/motion";
 import { message } from "@/utils/message";
 import { registerRules } from "../utils/rule";
+import { PasswordSchema } from "@hono-elplus-admin/shared/validation";
+import { zodFormRule } from "@/utils/zod-form";
 import type { FormInstance } from "element-plus";
 import { registerApi } from "@/api/user";
 import { $t, transformI18n } from "@/plugins/i18n";
@@ -13,35 +15,35 @@ import Lock from "~icons/ri/lock-fill";
 import Message from "~icons/ri/mail-fill";
 import User from "~icons/ri/user-3-fill";
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const loading = ref(false);
 const ruleForm = reactive({
   username: "",
   email: "",
   password: "",
-  confirmPassword: "",
+  confirmPassword: ""
 });
 const ruleFormRef = ref<FormInstance>();
+watch(locale, () => ruleFormRef.value?.clearValidate());
 const repeatPasswordRule = [
   {
-    validator: (rule, value, callback) => {
-      if (value === "") {
-        callback(new Error(transformI18n($t("login.purePassWordSureReg"))));
-      } else if (ruleForm.password !== value) {
-        callback(
-          new Error(transformI18n($t("login.purePassWordDifferentReg"))),
-        );
-      } else {
-        callback();
-      }
-    },
-    trigger: "blur",
-  },
+    ...zodFormRule(
+      PasswordSchema.refine(value => value === ruleForm.password),
+      issue =>
+        t(
+          issue.code === "custom" && ruleForm.confirmPassword !== ruleForm.password
+            ? "validation.passwordMismatch"
+            : "validation.password"
+        )
+    ),
+    required: true,
+    trigger: "blur"
+  }
 ];
 
 const onUpdate = async (formEl: FormInstance | undefined) => {
   if (!formEl) return;
-  await formEl.validate(async (valid) => {
+  await formEl.validate(async valid => {
     if (valid) {
       loading.value = true;
       try {
@@ -49,14 +51,17 @@ const onUpdate = async (formEl: FormInstance | undefined) => {
           username: ruleForm.username,
           email: ruleForm.email,
           password: ruleForm.password,
-          confirmPassword: ruleForm.confirmPassword,
+          confirmPassword: ruleForm.confirmPassword
         });
         message(transformI18n($t("login.pureRegisterSuccess")), {
-          type: "success",
+          type: "success"
         });
         useUserStoreHook().SET_CURRENTPAGE(0);
       } catch (err: any) {
-        message(err?.message || "注册失败", { type: "error" });
+        message(
+          err?.msg || (err instanceof Error ? err.message : "") || t("login.registerFailed"),
+          { type: "error" }
+        );
       } finally {
         loading.value = false;
       }
@@ -72,23 +77,9 @@ function onBack() {
 </script>
 
 <template>
-  <el-form
-    ref="ruleFormRef"
-    :model="ruleForm"
-    :rules="registerRules"
-    size="large"
-  >
+  <el-form ref="ruleFormRef" :model="ruleForm" :rules="registerRules" size="large">
     <Motion>
-      <el-form-item
-        :rules="[
-          {
-            required: true,
-            message: transformI18n($t('login.pureUsernameReg')),
-            trigger: 'blur',
-          },
-        ]"
-        prop="username"
-      >
+      <el-form-item prop="username">
         <el-input
           v-model="ruleForm.username"
           clearable
@@ -103,7 +94,7 @@ function onBack() {
         <el-input
           v-model="ruleForm.email"
           clearable
-          placeholder="邮箱"
+          :placeholder="t('profile.email')"
           :prefix-icon="useRenderIcon(Message)"
         />
       </el-form-item>

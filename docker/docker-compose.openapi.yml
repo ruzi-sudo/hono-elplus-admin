@@ -1,0 +1,31 @@
+services:
+  openapi:
+    build:
+      context: ..
+      dockerfile: docker/openapi.Dockerfile
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m,uid=1000,gid=1000
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      NODE_ENV: production
+      OPENAPI_PORT: "8081"
+      OPENAPI_API_KEYS: ${OPENAPI_API_KEYS:?Set OPENAPI_API_KEYS when deploying OpenAPI}
+      OPENAPI_CORS_ORIGINS: ${OPENAPI_CORS_ORIGINS:-}
+    expose:
+      - "8081"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:8081/v1/health',{signal:AbortSignal.timeout(3000)}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 3

@@ -3,7 +3,7 @@ import {
   type RouteRecordRaw,
   type RouteComponent,
   createWebHistory,
-  createWebHashHistory,
+  createWebHashHistory
 } from "vue-router";
 import { router } from "./index";
 import { isProxy, toRaw } from "vue";
@@ -14,16 +14,17 @@ import {
   isAllEmpty,
   intersection,
   storageLocal,
-  isIncludeAllChildren,
+  isIncludeAllChildren
 } from "@pureadmin/utils";
 import { getConfig } from "@/config";
 import { buildHierarchyTree } from "@/utils/tree";
-import { userKey, type DataInfo } from "@/utils/auth";
+import { getStoredUser } from "@/utils/auth";
 import { type menuType, routerArrays } from "@/layout/types";
 import { useMultiTagsStoreHook } from "@/store/modules/multiTags";
 import { usePermissionStoreHook } from "@/store/modules/permission";
 import { useUserStoreHook } from "@/store/modules/user";
 import { getAsyncRoutesCacheKey } from "./async-route-cache";
+import { resolveMenuComponent } from "./component-resolver";
 // https://cn.vitejs.dev/guide/features.html#glob-import
 const modulesRoutes = import.meta.glob("/src/views/**/*.{vue,tsx}");
 
@@ -37,24 +38,25 @@ const PAGE_NOT_FOUND_ROUTE_NAME = "PageNotFound" as const;
 
 let routesInitialized = false;
 let initRouterPromise: Promise<typeof router> | null = null;
+let routeGeneration = 0;
 
 function isRoutesInitialized(): boolean {
   return routesInitialized;
 }
 
 function resetRoutesInitialized(): void {
+  routeGeneration++;
   routesInitialized = false;
   initRouterPromise = null;
 }
 
 function handRank(routeInfo: any) {
   const { name, path, parentId, meta } = routeInfo;
-  return isAllEmpty(parentId)
-    ? isAllEmpty(meta?.rank) ||
-      (meta?.rank === 0 && name !== "Home" && path !== "/" && !meta?.backstage)
-      ? true
-      : false
-    : false;
+  return Boolean(
+    isAllEmpty(parentId) &&
+    (isAllEmpty(meta?.rank) ||
+      (meta?.rank === 0 && name !== "Home" && path !== "/" && !meta?.backstage))
+  );
 }
 
 /** 按照路由中meta下的rank等级升序来排序路由 */
@@ -63,69 +65,54 @@ function ascending(arr: any[]) {
     // 当rank不存在时，根据顺序自动创建，首页路由永远在第一位
     if (handRank(v)) v.meta.rank = index + 2;
   });
-  return arr.sort(
-    (a: { meta: { rank: number } }, b: { meta: { rank: number } }) => {
-      return a?.meta.rank - b?.meta.rank;
-    },
-  );
+  return arr.toSorted((a: { meta: { rank: number } }, b: { meta: { rank: number } }) => {
+    return a?.meta.rank - b?.meta.rank;
+  });
 }
 
 /** 过滤meta中showLink为false的菜单 */
 function filterTree(data: RouteComponent[]) {
   const newTree = cloneDeep(data).filter(
-    (v: { meta: { showLink: boolean } }) => v.meta?.showLink !== false,
+    (v: { meta: { showLink: boolean } }) => v.meta?.showLink !== false
   );
-  newTree.forEach(
-    (v: { children }) => v.children && (v.children = filterTree(v.children)),
-  );
+  newTree.forEach((v: { children }) => v.children && (v.children = filterTree(v.children)));
   return newTree;
 }
 
 /** 过滤children长度为0的的目录，当目录下没有菜单时，会过滤此目录，目录没有赋予roles权限，当目录下只要有一个菜单有显示权限，那么此目录就会显示 */
 function filterChildrenTree(data: RouteComponent[]) {
   const newTree = cloneDeep(data).filter((v: any) => v?.children?.length !== 0);
-  newTree.forEach(
-    (v: { children }) => v.children && (v.children = filterTree(v.children)),
-  );
+  newTree.forEach((v: { children }) => v.children && (v.children = filterTree(v.children)));
   return newTree;
 }
 
 /** 判断两个数组彼此是否存在相同值 */
 function isOneOfArray(a: Array<string>, b: Array<string>) {
-  return Array.isArray(a) && Array.isArray(b)
-    ? intersection(a, b).length > 0
-      ? true
-      : false
-    : true;
+  return Array.isArray(a) && Array.isArray(b) ? intersection(a, b).length > 0 : true;
 }
 
 /** 从localStorage里取出当前登录用户的角色roles，过滤无权限的菜单 */
 function filterNoPermissionTree(data: RouteComponent[]) {
-  const currentRoles =
-    storageLocal().getItem<DataInfo<number>>(userKey)?.roles ?? [];
-  const newTree = cloneDeep(data).filter((v: any) =>
-    isOneOfArray(v.meta?.roles, currentRoles),
-  );
-  newTree.forEach(
-    (v: any) => v.children && (v.children = filterNoPermissionTree(v.children)),
-  );
+  const currentRoles = getStoredUser()?.roles ?? [];
+  const newTree = cloneDeep(data).filter((v: any) => isOneOfArray(v.meta?.roles, currentRoles));
+  newTree.forEach((v: any) => v.children && (v.children = filterNoPermissionTree(v.children)));
   return filterChildrenTree(newTree);
 }
 
 /** 通过指定 `key` 获取父级路径集合，默认 `key` 为 `path` */
 function getParentPaths(value: string, routes: RouteRecordRaw[], key = "path") {
   // 深度遍历查找
-  function dfs(routes: RouteRecordRaw[], value: string, parents: string[]) {
-    for (let i = 0; i < routes.length; i++) {
-      const item = routes[i];
+  function dfs(branches: RouteRecordRaw[], target: string, parents: string[]) {
+    for (let i = 0; i < branches.length; i++) {
+      const item = branches[i];
       // 返回父级path
-      if (item[key] === value) return parents;
+      if (item[key] === target) return parents;
       // children不存在或为空则不递归
       if (!item.children || !item.children.length) continue;
       // 往下查找时将当前path入栈
       parents.push(item.path);
 
-      if (dfs(item.children, value, parents).length) return parents;
+      if (dfs(item.children, target, parents).length) return parents;
       // 深度遍历查找未找到时当前path 出栈
       parents.pop();
     }
@@ -143,10 +130,7 @@ function findRouteByPath(path: string, routes: RouteRecordRaw[]) {
     return isProxy(res) ? toRaw(res) : res;
   } else {
     for (let i = 0; i < routes.length; i++) {
-      if (
-        routes[i].children instanceof Array &&
-        routes[i].children.length > 0
-      ) {
+      if (Array.isArray(routes[i].children) && routes[i].children.length > 0) {
         res = findRouteByPath(path, routes[i].children);
         if (res) {
           return isProxy(res) ? toRaw(res) : res;
@@ -166,8 +150,8 @@ function addPathMatch() {
     component: () => import("@/views/error/404.vue"),
     meta: {
       title: "menus.purePageNotFound",
-      showLink: false,
-    },
+      showLink: false
+    }
   });
 }
 
@@ -176,32 +160,28 @@ function handleAsyncRoutes(routeList) {
   if (routeList.length === 0) {
     usePermissionStoreHook().handleWholeMenus(routeList);
   } else {
-    formatFlatteningRoutes(addAsyncRoutes(routeList)).map(
-      (v: RouteRecordRaw) => {
-        // 防止重复添加路由
-        if (
-          router.options.routes[0].children.findIndex(
-            (value) => value.path === v.path || value.name === v.name,
-          ) !== -1
-        ) {
-          return;
-        } else {
-          // 切记将路由push到routes后还需要使用addRoute，这样路由才能正常跳转
-          router.options.routes[0].children.push(v);
-          // 最终路由进行升序
-          ascending(router.options.routes[0].children);
-          if (!router.hasRoute(v?.name)) router.addRoute("Home", v);
-        }
-      },
-    );
+    formatFlatteningRoutes(addAsyncRoutes(routeList)).map((v: RouteRecordRaw) => {
+      // 防止重复添加路由
+      if (
+        router.options.routes[0].children.findIndex(
+          value => value.path === v.path || value.name === v.name
+        ) !== -1
+      ) {
+        return;
+      } else {
+        // 切记将路由push到routes后还需要使用addRoute，这样路由才能正常跳转
+        router.options.routes[0].children.push(v);
+        // 最终路由进行升序
+        router.options.routes[0].children = ascending(router.options.routes[0].children);
+        if (!router.hasRoute(v?.name)) router.addRoute("Home", v);
+      }
+    });
     usePermissionStoreHook().handleWholeMenus(routeList);
   }
   if (!useMultiTagsStoreHook().getMultiTagsCache) {
     useMultiTagsStoreHook().handleTags("equal", [
       ...routerArrays,
-      ...usePermissionStoreHook().flatteningRoutes.filter(
-        (v) => v?.meta?.fixedTag,
-      ),
+      ...usePermissionStoreHook().flatteningRoutes.filter(v => v?.meta?.fixedTag)
     ]);
   }
   addPathMatch();
@@ -211,40 +191,44 @@ function handleAsyncRoutes(routeList) {
 /** 初始化路由（去重并发请求并避免失败时死循环）*/
 function initRouter() {
   if (initRouterPromise) return initRouterPromise;
+  const generation = routeGeneration;
 
+  const applyRoutes = (routeList: any[]) => {
+    if (generation !== routeGeneration) return;
+    handleAsyncRoutes(routeList);
+  };
   const loadRoutes = async () => {
     if (getConfig()?.CachingAsyncRoutes) {
       // 动态路由缓存必须按登录用户隔离，避免不同账号复用菜单权限。
-      const username =
-        storageLocal().getItem<DataInfo<number>>(userKey)?.username;
+      const username = getStoredUser()?.username;
       const key = username ? getAsyncRoutesCacheKey(username) : "";
       const asyncRouteList = key ? (storageLocal().getItem(key) as any) : null;
       if (asyncRouteList && asyncRouteList?.length > 0) {
-        handleAsyncRoutes(cloneDeep(asyncRouteList));
+        applyRoutes(cloneDeep(asyncRouteList));
         return router;
       }
 
       const { code, data } = await getAsyncRoutes();
       if (code === 0 && Array.isArray(data)) {
-        handleAsyncRoutes(cloneDeep(data));
-        if (key) storageLocal().setItem(key, data);
+        applyRoutes(cloneDeep(data));
+        if (key && generation === routeGeneration) storageLocal().setItem(key, data);
       } else {
-        handleAsyncRoutes([]);
+        throw new Error("Invalid menu response");
       }
       return router;
     }
 
     const { code, data } = await getAsyncRoutes();
     if (code === 0 && Array.isArray(data)) {
-      handleAsyncRoutes(cloneDeep(data));
+      applyRoutes(cloneDeep(data));
     } else {
-      handleAsyncRoutes([]);
+      throw new Error("Invalid menu response");
     }
     return router;
   };
 
   initRouterPromise = loadRoutes().finally(() => {
-    initRouterPromise = null;
+    if (generation === routeGeneration) initRouterPromise = null;
   });
 
   return initRouterPromise;
@@ -285,7 +269,7 @@ function formatTwoStageRoutes(routesList: RouteRecordRaw[]) {
         path: v.path,
         redirect: v.redirect,
         meta: v.meta,
-        children: [],
+        children: []
       });
     } else {
       newRoutesList[0]?.children.push({ ...v });
@@ -300,30 +284,30 @@ function handleAliveRoute({ name }: ToRouteType, mode?: string) {
     case "add":
       usePermissionStoreHook().cacheOperate({
         mode: "add",
-        name,
+        name
       });
       break;
     case "delete":
       usePermissionStoreHook().cacheOperate({
         mode: "delete",
-        name,
+        name
       });
       break;
     case "refresh":
       usePermissionStoreHook().cacheOperate({
         mode: "refresh",
-        name,
+        name
       });
       break;
     default:
       usePermissionStoreHook().cacheOperate({
         mode: "delete",
-        name,
+        name
       });
       useTimeoutFn(() => {
         usePermissionStoreHook().cacheOperate({
           mode: "add",
-          name,
+          name
         });
       }, 100);
   }
@@ -332,13 +316,11 @@ function handleAliveRoute({ name }: ToRouteType, mode?: string) {
 /** 过滤后端传来的动态路由 重新生成规范路由 */
 function addAsyncRoutes(arrRoutes: Array<RouteRecordRaw>) {
   if (!arrRoutes || !arrRoutes.length) return;
-  const modulesRoutesKeys = Object.keys(modulesRoutes);
   arrRoutes.forEach((v: RouteRecordRaw) => {
     // 将backstage属性加入meta，标识此路由为后端返回路由
     v.meta.backstage = true;
     // 父级的redirect属性取值：如果子级存在且父级的redirect属性不存在，默认取第一个子级的path；如果子级存在且父级的redirect属性存在，取存在的redirect属性，会覆盖默认值
-    if (v?.children && v.children.length && !v.redirect)
-      v.redirect = v.children[0].path;
+    if (v?.children && v.children.length && !v.redirect) v.redirect = v.children[0].path;
     // 父级的name属性取值：如果子级存在且父级的name属性不存在，默认取第一个子级的name；如果子级存在且父级的name属性存在，取存在的name属性，会覆盖默认值（注意：测试中发现父级的name不能和子级name重复，如果重复会造成重定向无效（跳转404），所以这里给父级的name起名的时候后面会自动加上`Parent`，避免重复）
     if (v?.children && v.children.length && !v.name)
       v.name = (v.children[0].name as string) + "Parent";
@@ -346,22 +328,7 @@ function addAsyncRoutes(arrRoutes: Array<RouteRecordRaw>) {
       // 父路由（有子路由但没有指定component）使用ParentLayout作为占位组件
       v.component = ParentLayout;
     } else {
-      // 对后端传component组件路径和不传做兼容（如果后端传component组件路径，那么path可以随便写，如果不传，component组件路径会跟path保持一致）
-      const componentPath = v?.component as unknown as string;
-      // modulesRoutes 的 key 是 /src/views/xxx.vue 格式，componentPath 是 views/xxx.vue 格式
-      const index = componentPath
-        ? modulesRoutesKeys.findIndex((ev) => ev.endsWith(componentPath))
-        : modulesRoutesKeys.findIndex((ev) => ev.includes(v.path));
-      if (index !== -1) {
-        v.component = modulesRoutes[modulesRoutesKeys[index]];
-      } else {
-        console.warn(
-          `[addAsyncRoutes] Component not found for path: ${v.path}, component: ${componentPath}`,
-        );
-        if (v?.children && v.children.length) {
-          v.component = ParentLayout;
-        }
-      }
+      v.component = resolveMenuComponent(modulesRoutes, v.component as unknown as string, v.path);
     }
     // 递归处理子路由
     if (v?.children && v.children.length) {
@@ -409,14 +376,14 @@ function hasAuth(value: string | Array<string>): boolean {
   const isAuths = isString(value)
     ? metaAuths.includes(value)
     : isIncludeAllChildren(value, metaAuths);
-  return isAuths ? true : false;
+  return Boolean(isAuths);
 }
 
 function handleTopMenu(route: any): menuType {
   if (!route) return null as any;
   if (route.children && route.children.length > 0) {
     const matched = route.redirect
-      ? route.children.find((cur) => cur.path === route.redirect)
+      ? route.children.find(cur => cur.path === route.redirect)
       : undefined;
     return handleTopMenu(matched ?? route.children[0]);
   }
@@ -428,22 +395,19 @@ function getTopMenu(tag = false): menuType {
   const firstMenu = usePermissionStoreHook().wholeMenus?.[0];
   if (!firstMenu) return null as any;
   const topMenu = handleTopMenu(firstMenu);
-  tag && topMenu && useMultiTagsStoreHook().handleTags("push", topMenu);
+  if (tag && topMenu) useMultiTagsStoreHook().handleTags("push", topMenu);
   return topMenu;
 }
 
 /** 获取角色配置的首页，不可访问时回退到首个菜单 */
 function getRoleHomeMenu(homePath?: string, tag = false): menuType {
-  const resolvedHomePath =
-    homePath ??
-    useUserStoreHook().homePath ??
-    storageLocal().getItem<DataInfo<number>>(userKey)?.homePath;
+  const resolvedHomePath = homePath ?? useUserStoreHook().homePath ?? getStoredUser()?.homePath;
   const matched = resolvedHomePath
     ? findRouteByPath(resolvedHomePath, usePermissionStoreHook().wholeMenus)
     : null;
   const homeMenu = matched ? handleTopMenu(matched) : null;
   if (!homeMenu) return getTopMenu(tag);
-  tag && useMultiTagsStoreHook().handleTags("push", homeMenu);
+  if (tag) useMultiTagsStoreHook().handleTags("push", homeMenu);
   return homeMenu as menuType;
 }
 
@@ -466,5 +430,5 @@ export {
   handleAliveRoute,
   formatTwoStageRoutes,
   formatFlatteningRoutes,
-  filterNoPermissionTree,
+  filterNoPermissionTree
 };

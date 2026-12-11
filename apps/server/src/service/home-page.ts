@@ -26,9 +26,9 @@ export function isValidHomePagePath(path: string | null | undefined): path is st
 
 export function isReachableHomePage(
   pageId: number,
-  allPages: readonly HomePageCandidate[],
+  allPages: readonly HomePageCandidate[]
 ): boolean {
-  const pageMap = new Map(allPages.map((page) => [page.id, page]));
+  const pageMap = new Map(allPages.map(page => [page.id, page]));
   const target = pageMap.get(pageId);
   if (!target) return false;
   if (
@@ -59,9 +59,9 @@ export function isReachableHomePage(
 export function resolveUserHomePath(
   roles: readonly RoleHomeCandidate[],
   allPages: readonly HomePageCandidate[],
-  rolePageGrants: readonly { roleId: number; pageId: number }[],
+  rolePageGrants: readonly { roleId: number; pageId: number }[]
 ): string {
-  const pageMap = new Map(allPages.map((page) => [page.id, page]));
+  const pageMap = new Map(allPages.map(page => [page.id, page]));
   const grantMap = new Map<number, Set<number>>();
   for (const grant of rolePageGrants) {
     let pageIds = grantMap.get(grant.roleId);

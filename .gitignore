@@ -1,10 +1,59 @@
-node_modules
-.turbo
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build & Cache
+dist/
+out/
+.turbo/
+.vite/
+.cache/
+docs/.vitepress/cache/
+.eslintcache
 *.tsbuildinfo
-.claude
-.codex
+coverage/
+playwright-report/
+test-results/
+report.html
+packages/api/*.openapi.json
+
+# Local environment & runtime outputs (reset via pnpm dev:setup reset)
+.local/
+uploads/
+tmp/
+.temp/
+
+# Env & Secrets (keep *.example templates)
 .env
-.env.dev
-.env.local
+.env.*
+!.env.example
+!.env.*.example
+
+# Logs
+logs/
 *.log
-*/**/build
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+Desktop.ini
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+!.vscode/launch.json
+!.vscode/tasks.json
+
+# AI Agent local dirs
+.claude/
+.codex/
+.codegraph/

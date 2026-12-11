@@ -18,8 +18,4 @@ export type AsyncRoute = {
   children?: AsyncRoute[];
 };
 
-export type Result<T> = {
-  code: number;
-  message: string;
-  data: T;
-};
+export type Result<T> = import("@hono-elplus-admin/shared/api").ApiResult<T>;

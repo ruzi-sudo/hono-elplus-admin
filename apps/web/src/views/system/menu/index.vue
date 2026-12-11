@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useI18n } from "vue-i18n";
+const { t } = useI18n();
 import { ref } from "vue";
 import { useMenu } from "./utils/hook";
 import { transformI18n } from "@/plugins/i18n";
@@ -11,21 +13,13 @@ import Refresh from "~icons/ep/refresh";
 import AddFill from "~icons/ri/add-circle-line";
 
 defineOptions({
-  name: "SystemMenu",
+  name: "SystemMenu"
 });
 
 const formRef = ref();
 const tableRef = ref();
-const {
-  form,
-  loading,
-  columns,
-  dataList,
-  onSearch,
-  resetForm,
-  openDialog,
-  handleDelete,
-} = useMenu();
+const { form, loading, columns, dataList, onSearch, resetForm, openDialog, handleDelete } =
+  useMenu();
 
 function onFullscreen() {
   // 重置表格高度
@@ -41,10 +35,10 @@ function onFullscreen() {
       :model="form"
       class="search-form bg-bg_color w-full pl-8 pt-3 overflow-auto"
     >
-      <el-form-item label="菜单名称：" prop="title">
+      <el-form-item :label="t('system.menu.name')" prop="title">
         <el-input
           v-model="form.title"
-          placeholder="请输入菜单名称"
+          :placeholder="t('system.menu.enterName')"
           clearable
           class="w-45!"
         />
@@ -56,16 +50,16 @@ function onFullscreen() {
           :loading="loading"
           @click="onSearch"
         >
-          搜索
+          {{ t("system.common.search") }}
         </el-button>
         <el-button :icon="useRenderIcon(Refresh)" @click="resetForm(formRef)">
-          重置
+          {{ t("system.common.reset") }}
         </el-button>
       </el-form-item>
     </el-form>
 
     <PureTableBar
-      title="菜单管理"
+      :title="t('system.menu.management')"
       :columns="columns"
       :isExpandAll="false"
       :tableRef="tableRef?.getTableRef()"
@@ -74,12 +68,8 @@ function onFullscreen() {
     >
       <template #buttons>
         <Auth value="system-menu:add">
-          <el-button
-            type="primary"
-            :icon="useRenderIcon(AddFill)"
-            @click="openDialog()"
-          >
-            新增菜单
+          <el-button type="primary" :icon="useRenderIcon(AddFill)" @click="openDialog()">
+            {{ t("system.menu.add") }}
           </el-button>
         </Auth>
       </template>
@@ -98,7 +88,7 @@ function onFullscreen() {
           :columns="dynamicColumns"
           :header-cell-style="{
             background: 'var(--el-fill-color-light)',
-            color: 'var(--el-text-color-primary)',
+            color: 'var(--el-text-color-primary)'
           }"
         >
           <template #operation="{ row }">
@@ -109,9 +99,9 @@ function onFullscreen() {
                 type="primary"
                 :size="size"
                 :icon="useRenderIcon(EditPen)"
-                @click="openDialog('修改', row)"
+                @click="openDialog('edit', row)"
               >
-                修改
+                {{ t("system.common.edit") }}
               </el-button>
             </Auth>
             <Auth value="system-menu:add-child">
@@ -122,14 +112,21 @@ function onFullscreen() {
                 type="primary"
                 :size="size"
                 :icon="useRenderIcon(AddFill)"
-                @click="openDialog('新增', { parentId: row.id } as any)"
+                @click="openDialog('add', { parentId: row.id } as any)"
               >
-                新增
+                {{ t("system.common.add") }}
               </el-button>
             </Auth>
             <Auth value="system-menu:delete">
               <el-popconfirm
-                :title="`是否确认删除菜单名称为${transformI18n(row.title)}的这条数据${row?.children?.length > 0 ? '。注意下级菜单也会一并删除，请谨慎操作' : ''}`"
+                :title="
+                  t(
+                    row?.children?.length > 0
+                      ? 'system.menu.confirmDeleteChildren'
+                      : 'system.menu.confirmDelete',
+                    { name: transformI18n(row.title) }
+                  )
+                "
                 @confirm="handleDelete(row)"
               >
                 <template #reference>
@@ -140,7 +137,7 @@ function onFullscreen() {
                     :size="size"
                     :icon="useRenderIcon(Delete)"
                   >
-                    删除
+                    {{ t("system.common.delete") }}
                   </el-button>
                 </template>
               </el-popconfirm>

@@ -11,21 +11,8 @@ import { handleAliveRoute, getRoleHomeMenu } from "@/router/utils";
 import { useSettingStoreHook } from "@/store/modules/settings";
 import { useMultiTagsStoreHook } from "@/store/modules/multiTags";
 import { usePermissionStoreHook } from "@/store/modules/permission";
-import {
-  ref,
-  watch,
-  unref,
-  toRaw,
-  computed,
-  nextTick,
-  onBeforeUnmount,
-} from "vue";
-import {
-  delay,
-  isEqual,
-  isAllEmpty,
-  useResizeObserver,
-} from "@pureadmin/utils";
+import { ref, watch, unref, toRaw, computed, nextTick, onBeforeUnmount } from "vue";
+import { delay, isEqual, isAllEmpty, useResizeObserver } from "@pureadmin/utils";
 
 import ExitFullscreen from "~icons/ri/fullscreen-exit-fill";
 import Fullscreen from "~icons/ri/fullscreen-fill";
@@ -61,7 +48,7 @@ const {
   onMouseenter,
   onMouseleave,
   transformI18n,
-  onContentFullScreen,
+  onContentFullScreen
 } = useTags();
 
 const tabDom = ref();
@@ -73,12 +60,12 @@ const topPath = computed(() => getRoleHomeMenu()?.path);
 const { VITE_HIDE_HOME } = import.meta.env;
 const fixedTags = computed(() => [
   ...routerArrays,
-  ...usePermissionStoreHook().flatteningRoutes.filter((v) => v?.meta?.fixedTag),
+  ...usePermissionStoreHook().flatteningRoutes.filter(v => v?.meta?.fixedTag)
 ]);
 
 const dynamicTagView = async () => {
   await nextTick();
-  const index = multiTags.value.findIndex((item) => {
+  const index = multiTags.value.findIndex(item => {
     if (!isAllEmpty(route.query)) {
       return isEqual(route.query, item.query);
     } else if (!isAllEmpty(route.params)) {
@@ -98,16 +85,12 @@ const moveToView = async (index: number): Promise<void> => {
   const tabItemElOffsetLeft = (tabItemEl as HTMLElement)?.offsetLeft;
   const tabItemOffsetWidth = (tabItemEl as HTMLElement)?.offsetWidth;
   // 标签页导航栏可视长度（不包含溢出部分）
-  const scrollbarDomWidth = scrollbarDom.value
-    ? scrollbarDom.value?.offsetWidth
-    : 0;
+  const scrollbarDomWidth = scrollbarDom.value ? scrollbarDom.value?.offsetWidth : 0;
 
   // 已有标签页总长度（包含溢出部分）
   const tabDomWidth = tabDom.value ? tabDom.value?.offsetWidth : 0;
 
-  scrollbarDomWidth <= tabDomWidth
-    ? (isShowArrow.value = true)
-    : (isShowArrow.value = false);
+  scrollbarDomWidth <= tabDomWidth ? (isShowArrow.value = true) : (isShowArrow.value = false);
   if (tabDomWidth < scrollbarDomWidth || tabItemElOffsetLeft === 0) {
     translateX.value = 0;
   } else if (tabItemElOffsetLeft < -translateX.value) {
@@ -115,16 +98,12 @@ const moveToView = async (index: number): Promise<void> => {
     translateX.value = -tabItemElOffsetLeft + tabNavPadding;
   } else if (
     tabItemElOffsetLeft > -translateX.value &&
-    tabItemElOffsetLeft + tabItemOffsetWidth <
-      -translateX.value + scrollbarDomWidth
+    tabItemElOffsetLeft + tabItemOffsetWidth < -translateX.value + scrollbarDomWidth
   ) {
     // 标签在可视区域
     translateX.value = Math.min(
       0,
-      scrollbarDomWidth -
-        tabItemOffsetWidth -
-        tabItemElOffsetLeft -
-        tabNavPadding,
+      scrollbarDomWidth - tabItemOffsetWidth - tabItemElOffsetLeft - tabNavPadding
     );
   } else {
     // 标签在可视区域右侧
@@ -136,19 +115,14 @@ const moveToView = async (index: number): Promise<void> => {
 };
 
 const handleScroll = (offset: number): void => {
-  const scrollbarDomWidth = scrollbarDom.value
-    ? scrollbarDom.value?.offsetWidth
-    : 0;
+  const scrollbarDomWidth = scrollbarDom.value ? scrollbarDom.value?.offsetWidth : 0;
   const tabDomWidth = tabDom.value ? tabDom.value.offsetWidth : 0;
   if (offset > 0) {
     translateX.value = Math.min(0, translateX.value + offset);
   } else {
     if (scrollbarDomWidth < tabDomWidth) {
       if (translateX.value >= -(tabDomWidth - scrollbarDomWidth)) {
-        translateX.value = Math.max(
-          translateX.value + offset,
-          scrollbarDomWidth - tabDomWidth,
-        );
+        translateX.value = Math.max(translateX.value + offset, scrollbarDomWidth - tabDomWidth);
       }
     } else {
       translateX.value = 0;
@@ -189,22 +163,22 @@ const smoothScroll = (offset: number): void => {
 };
 
 function dynamicRouteTag(value: string): void {
-  const hasValue = multiTags.value.some((item) => {
+  const hasValue = multiTags.value.some(item => {
     return item.path === value;
   });
 
-  function concatPath(arr: object[], value: string) {
+  function concatPath(arr: object[], targetPath: string) {
     if (!hasValue) {
       arr.forEach((arrItem: any) => {
-        if (arrItem.path === value) {
+        if (arrItem.path === targetPath) {
           useMultiTagsStoreHook().handleTags("push", {
-            path: value,
+            path: targetPath,
             meta: arrItem.meta,
-            name: arrItem.name,
+            name: arrItem.name
           });
         } else {
           if (arrItem.children && arrItem.children.length > 0) {
-            concatPath(arrItem.children, value);
+            concatPath(arrItem.children, targetPath);
           }
         }
       });
@@ -219,7 +193,7 @@ function onFresh() {
   const { fullPath, query } = unref(route);
   router.replace({
     path: "/redirect" + fullPath,
-    query,
+    query
   });
   handleAliveRoute(route as ToRouteType, "refresh");
   NProgress.done();
@@ -240,24 +214,20 @@ function deleteDynamicTag(obj: any, current: any, tag?: string) {
     }
   });
 
-  const spliceRoute = (
-    startIndex?: number,
-    length?: number,
-    other?: boolean,
-  ): void => {
+  const spliceRoute = (startIndex?: number, length?: number, other?: boolean): void => {
     if (other) {
       const baseTags =
         VITE_HIDE_HOME === "false" && fixedTags.value.length > 0
           ? fixedTags.value
           : [toRaw(getRoleHomeMenu())].filter(Boolean);
-      const nextTags = baseTags.some((tag) => tag.path === obj.path)
+      const nextTags = baseTags.some(baseTag => baseTag.path === obj.path)
         ? baseTags
         : [...baseTags, obj];
       useMultiTagsStoreHook().handleTags("equal", nextTags);
     } else {
       useMultiTagsStoreHook().handleTags("splice", "", {
         startIndex,
-        length,
+        length
       }) as any;
     }
     dynamicTagView();
@@ -286,7 +256,7 @@ function deleteDynamicTag(obj: any, current: any, tag?: string) {
     }
   } else {
     if (!multiTags.value.length) return;
-    if (multiTags.value.some((item) => item.path === route.path)) return;
+    if (multiTags.value.some(item => item.path === route.path)) return;
     if (newRoute[0]?.query) {
       router.push({ name: newRoute[0].name, query: newRoute[0].query });
     } else if (newRoute[0]?.params) {
@@ -312,7 +282,7 @@ function onClickDrop(key, item, selectRoute?: RouteConfigs) {
       meta: selectRoute.meta,
       name: selectRoute.name,
       query: selectRoute?.query,
-      params: selectRoute?.params,
+      params: selectRoute?.params
     };
   } else {
     selectTagRoute = { path: route.path, meta: route.meta };
@@ -344,8 +314,7 @@ function onClickDrop(key, item, selectRoute?: RouteConfigs) {
       // 关闭全部标签页
       const homeMenu = getRoleHomeMenu();
       const homeTag = homeMenu ? toRaw(homeMenu) : undefined;
-      const keptTags =
-        fixedTags.value.length > 0 ? fixedTags.value : homeTag ? [homeTag] : [];
+      const keptTags = fixedTags.value.length > 0 ? fixedTags.value : homeTag ? [homeTag] : [];
       useMultiTagsStoreHook().handleTags("equal", keptTags);
       router.push(topPath.value ?? "/");
       handleAliveRoute(route as ToRouteType);
@@ -382,13 +351,13 @@ function selectTag(key, item) {
 }
 
 function showMenus(value: boolean) {
-  Array.of(1, 2, 3, 4, 5).forEach((v) => {
+  Array.of(1, 2, 3, 4, 5).forEach(v => {
     tagsViews[v].show = value;
   });
 }
 
 function disabledMenus(value: boolean, fixedTag = false) {
-  Array.of(1, 2, 3, 4, 5).forEach((v) => {
+  Array.of(1, 2, 3, 4, 5).forEach(v => {
     tagsViews[v].disabled = value;
   });
   if (fixedTag) {
@@ -402,21 +371,21 @@ function showMenuModel(
   currentPath: string,
   query: object = {},
   params: object = {},
-  refresh = false,
+  refresh = false
 ) {
   const allRoute = multiTags.value;
   const routeLength = multiTags.value.length;
   let currentIndex = -1;
   if (!isAllEmpty(params)) {
-    currentIndex = allRoute.findIndex((v) => isEqual(v.params, params));
+    currentIndex = allRoute.findIndex(v => isEqual(v.params, params));
   } else if (!isAllEmpty(query)) {
-    currentIndex = allRoute.findIndex((v) => isEqual(v.query, query));
+    currentIndex = allRoute.findIndex(v => isEqual(v.query, query));
   } else {
-    currentIndex = allRoute.findIndex((v) => v.path === currentPath);
+    currentIndex = allRoute.findIndex(v => v.path === currentPath);
   }
   function fixedTagDisabled() {
     if (allRoute[currentIndex]?.meta?.fixedTag) {
-      Array.of(1, 2, 3, 4, 5).forEach((v) => {
+      Array.of(1, 2, 3, 4, 5).forEach(v => {
         tagsViews[v].disabled = true;
       });
     }
@@ -435,7 +404,7 @@ function showMenuModel(
   if (currentIndex === 1 && routeLength !== 2) {
     // 左侧的菜单是顶级菜单，右侧存在别的菜单
     tagsViews[2].show = false;
-    Array.of(1, 3, 4, 5).forEach((v) => {
+    Array.of(1, 3, 4, 5).forEach(v => {
       tagsViews[v].disabled = false;
     });
     tagsViews[2].disabled = true;
@@ -443,7 +412,7 @@ function showMenuModel(
   } else if (currentIndex === 1 && routeLength === 2) {
     disabledMenus(false);
     // 左侧的菜单是顶级菜单，右侧不存在别的菜单
-    Array.of(2, 3, 4).forEach((v) => {
+    Array.of(2, 3, 4).forEach(v => {
       tagsViews[v].show = false;
       tagsViews[v].disabled = true;
     });
@@ -451,7 +420,7 @@ function showMenuModel(
   } else if (routeLength - 1 === currentIndex && currentIndex !== 0) {
     // 当前路由是所有路由中的最后一个
     tagsViews[3].show = false;
-    Array.of(1, 2, 4, 5).forEach((v) => {
+    Array.of(1, 2, 4, 5).forEach(v => {
       tagsViews[v].disabled = false;
     });
     tagsViews[3].disabled = true;
@@ -460,10 +429,7 @@ function showMenuModel(
       tagsViews[2].disabled = true;
     }
     fixedTagDisabled();
-  } else if (
-    currentIndex === 0 ||
-    (topPath.value && currentPath === `/redirect${topPath.value}`)
-  ) {
+  } else if (currentIndex === 0 || (topPath.value && currentPath === `/redirect${topPath.value}`)) {
     // 当前路由为顶级菜单
     disabledMenus(true);
   } else {
@@ -517,12 +483,12 @@ function tagOnClick(item) {
     if (item.query) {
       router.push({
         name,
-        query: item.query,
+        query: item.query
       });
     } else if (item.params) {
       router.push({
         name,
-        params: item.params,
+        params: item.params
       });
     } else {
       router.push({ name });
@@ -534,7 +500,7 @@ function tagOnClick(item) {
 }
 
 onClickOutside(contextmenuRef, closeMenu, {
-  detectIframe: true,
+  detectIframe: true
 });
 
 watch(route, () => {
@@ -555,12 +521,12 @@ onMounted(() => {
   });
 
   // 改变标签风格
-  emitter.on("tagViewsTagsStyle", (key) => {
+  emitter.on("tagViewsTagsStyle", key => {
     tagsStyle.value = key;
   });
 
   //  接收侧边栏切换传递过来的参数
-  emitter.on("changLayoutRoute", (indexPath) => {
+  emitter.on("changLayoutRoute", indexPath => {
     dynamicRouteTag(indexPath);
     setTimeout(() => {
       showMenuModel(indexPath);
@@ -599,7 +565,7 @@ onBeforeUnmount(() => {
             'scroll-item is-closable',
             linkIsActive(item),
             tagsStyle === 'chrome' && 'chrome-item',
-            isFixedTag(item) && 'fixed-tag',
+            isFixedTag(item) && 'fixed-tag'
           ]"
           @contextmenu.prevent="openMenu(item, $event)"
           @mouseenter.prevent="onMouseenter(index)"
@@ -607,17 +573,14 @@ onBeforeUnmount(() => {
           @click="tagOnClick(item)"
         >
           <template v-if="tagsStyle !== 'chrome'">
-            <span
-              class="tag-title dark:text-text_color_primary! dark:hover:text-primary!"
-            >
+            <span class="tag-title dark:text-text_color_primary! dark:hover:text-primary!">
               {{ transformI18n(item.meta.title) }}
             </span>
             <span
               v-if="
                 isFixedTag(item)
                   ? false
-                  : iconIsActive(item, index) ||
-                    (index === activeIndex && index !== 0)
+                  : iconIsActive(item, index) || (index === activeIndex && index !== 0)
               "
               class="el-icon-close"
               @click.stop="deleteMenu(item)"
@@ -677,11 +640,7 @@ onBeforeUnmount(() => {
       </ul>
     </transition>
     <!-- 右侧功能按钮 -->
-    <el-dropdown
-      trigger="click"
-      placement="bottom-end"
-      @command="handleCommand"
-    >
+    <el-dropdown trigger="click" placement="bottom-end" @command="handleCommand">
       <span class="arrow-down">
         <IconifyIconOffline :icon="ArrowDown" class="dark:text-white" />
       </span>

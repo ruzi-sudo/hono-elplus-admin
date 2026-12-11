@@ -1,11 +1,20 @@
-import type { Context } from 'hono';
-import type { ZodError } from 'zod';
+import type { Context } from "hono";
+import type { ZodError } from "zod";
+import { apiEnvelope, apiLocale, apiFieldErrors, BIZ_CODE } from "@hono-elplus-admin/shared";
 
 export function validatorParamsHook(result: { success: boolean; error?: ZodError }, c: Context) {
   if (!result.success) {
+    const locale = apiLocale(c.req.header("accept-language"));
     return c.json(
-      { code: 10001, message: '请求参数缺失或格式不正确', data: {} },
-      400,
+      apiEnvelope(
+        BIZ_CODE.INVALID_PARAMS,
+        c.get("requestId") as string,
+        locale,
+        {},
+        null,
+        apiFieldErrors(result.error?.issues ?? [], locale)
+      ),
+      400
     );
   }
 }

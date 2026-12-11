@@ -4,51 +4,48 @@ import {
   type ButtonProps,
   type DrawerOptions,
   closeDrawer,
-  drawerStore,
+  drawerStore
 } from "./index";
 import { computed, ref } from "vue";
 import { isFunction } from "@pureadmin/utils";
+import { useI18n } from "vue-i18n";
 
 defineOptions({
-  name: "ReDrawer",
+  name: "ReDrawer"
 });
 
 const sureBtnMap = ref({});
+const { t } = useI18n();
 
 const footerButtons = computed(() => {
-  return (options: DrawerOptions) => {
-    return options?.footerButtons?.length > 0
-      ? options.footerButtons
+  return (drawerOptions: DrawerOptions) => {
+    return drawerOptions?.footerButtons?.length > 0
+      ? drawerOptions.footerButtons
       : ([
           {
-            label: "取消",
+            label: t("buttons.pureCancel"),
             text: true,
             bg: true,
             btnClick: ({ drawer: { options, index } }) => {
-              const done = () =>
-                closeDrawer(options, index, { command: "cancel" });
+              const done = () => closeDrawer(options, index, { command: "cancel" });
               if (options?.beforeCancel && isFunction(options?.beforeCancel)) {
                 options.beforeCancel(done, { options, index });
               } else {
                 done();
               }
-            },
+            }
           },
           {
-            label: "确定",
+            label: t("buttons.pureConfirm"),
             type: "primary",
             text: true,
             bg: true,
-            popConfirm: options?.popConfirm,
+            popConfirm: drawerOptions?.popConfirm,
             btnClick: ({ drawer: { options, index } }) => {
               if (options?.sureBtnLoading) {
-                sureBtnMap.value[index] = Object.assign(
-                  {},
-                  sureBtnMap.value[index],
-                  {
-                    loading: true,
-                  },
-                );
+                sureBtnMap.value[index] = Object.assign({}, sureBtnMap.value[index], {
+                  loading: true
+                });
               }
               const closeLoading = () => {
                 if (options?.sureBtnLoading) {
@@ -64,17 +61,13 @@ const footerButtons = computed(() => {
               } else {
                 done();
               }
-            },
-          },
+            }
+          }
         ] as Array<ButtonProps>);
   };
 });
 
-function eventsCallBack(
-  event: EventType,
-  options: DrawerOptions,
-  index: number,
-) {
+function eventsCallBack(event: EventType, options: DrawerOptions, index: number) {
   if (options?.[event] && isFunction(options?.[event])) {
     return options?.[event]({ options, index });
   }
@@ -87,11 +80,7 @@ function eventsCallBack(
  * @param {Object} args - 传递给关闭抽屉操作的参数对象，默认为 { command: 'close' }
  * @returns {void} 这个函数不返回任何值
  */
-function handleClose(
-  options: DrawerOptions,
-  index: number,
-  args = { command: "close" },
-) {
+function handleClose(options: DrawerOptions, index: number, args = { command: "close" }) {
   closeDrawer(options, index, args);
   eventsCallBack("close", options, index);
 }
@@ -114,19 +103,14 @@ function handleClose(
     @close-auto-focus="eventsCallBack('closeAutoFocus', options, index)"
   >
     <!-- header  -->
-    <template
-      v-if="options?.headerRenderer"
-      #header="{ close, titleId, titleClass }"
-    >
-      <component
-        :is="options?.headerRenderer({ close, titleId, titleClass })"
-      />
+    <template v-if="options?.headerRenderer" #header="{ close, titleId, titleClass }">
+      <component :is="options?.headerRenderer({ close, titleId, titleClass })" />
     </template>
     <!--  body  -->
     <component
       v-bind="options?.props"
       :is="options.contentRenderer({ options, index })"
-      @close="(args) => handleClose(options, index, args)"
+      @close="args => handleClose(options, index, args)"
     />
     <!-- footer  -->
     <template v-if="!options?.hideFooter" #footer>
@@ -141,7 +125,7 @@ function handleClose(
             @confirm="
               btn.btnClick({
                 drawer: { options, index },
-                button: { btn, index: key },
+                button: { btn, index: key }
               })
             "
           >
@@ -156,7 +140,7 @@ function handleClose(
             @click="
               btn.btnClick({
                 drawer: { options, index },
-                button: { btn, index: key },
+                button: { btn, index: key }
               })
             "
           >

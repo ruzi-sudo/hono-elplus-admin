@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { useI18n } from "vue-i18n";
+import { computed, ref, watch } from "vue";
 import ReCol from "@/components/ReCol";
 import { formRules } from "./utils/rule";
 import { FormProps } from "./utils/types";
@@ -14,7 +15,7 @@ import {
   fixedTagOptions,
   keepAliveOptions,
   hiddenTagOptions,
-  showParentOptions,
+  showParentOptions
 } from "./utils/enums";
 
 const props = withDefaults(defineProps<FormProps>(), {
@@ -39,12 +40,23 @@ const props = withDefaults(defineProps<FormProps>(), {
     fixedTag: false,
     showLink: true,
     showParent: false,
-    status: 1,
-  }),
+    status: 1
+  })
 });
 
 const ruleFormRef = ref();
+const { t, locale } = useI18n();
+watch(locale, () => ruleFormRef.value?.clearValidate());
 const newFormInline = ref(props.formInline);
+const higherMenuOptions = computed(() => {
+  const translate = (items: Record<string, unknown>[]) =>
+    items.map(item => ({
+      ...item,
+      title: transformI18n(item.title),
+      children: Array.isArray(item.children) ? translate(item.children) : undefined
+    }));
+  return translate(newFormInline.value.higherMenuOptions ?? []);
+});
 const { switchStyle } = usePublicHooks();
 
 function getRef() {
@@ -55,37 +67,29 @@ defineExpose({ getRef });
 </script>
 
 <template>
-  <el-form
-    ref="ruleFormRef"
-    :model="newFormInline"
-    :rules="formRules"
-    label-width="82px"
-  >
+  <el-form ref="ruleFormRef" :model="newFormInline" :rules="formRules" label-width="auto">
     <el-row :gutter="30">
       <re-col>
-        <el-form-item label="菜单类型">
-          <Segmented
-            v-model="newFormInline.menuType"
-            :options="menuTypeOptions"
-          />
+        <el-form-item :label="t('system.menu.type')">
+          <Segmented v-model="newFormInline.menuType" :options="menuTypeOptions" />
         </el-form-item>
       </re-col>
 
       <re-col>
-        <el-form-item label="上级菜单">
+        <el-form-item :label="t('system.menu.parent')">
           <el-cascader
             v-model="newFormInline.parentId"
             class="w-full"
-            :options="newFormInline.higherMenuOptions"
+            :options="higherMenuOptions"
             :props="{
               value: 'id',
               label: 'title',
               emitPath: false,
-              checkStrictly: true,
+              checkStrictly: true
             }"
             clearable
             filterable
-            placeholder="请选择上级菜单"
+            :placeholder="t('system.menu.selectParent')"
           >
             <template #default="{ node, data }">
               <span>{{ transformI18n(data.title) }}</span>
@@ -96,50 +100,45 @@ defineExpose({ getRef });
       </re-col>
 
       <re-col :value="12" :xs="24" :sm="24">
-        <el-form-item label="菜单名称" prop="title">
+        <el-form-item :label="t('system.menu.name')" prop="title">
           <el-input
             v-model="newFormInline.title"
             clearable
-            placeholder="请输入菜单名称"
+            :placeholder="t('system.menu.enterName')"
           />
         </el-form-item>
       </re-col>
       <re-col v-if="newFormInline.menuType != 1" :value="12" :xs="24" :sm="24">
-        <el-form-item label="路由名称" prop="name">
+        <el-form-item :label="t('system.menu.routeName')" prop="name">
           <el-input
             v-model="newFormInline.name"
             clearable
-            placeholder="请输入路由名称"
+            :placeholder="t('system.menu.enterRouteName')"
           />
         </el-form-item>
       </re-col>
 
       <re-col v-if="newFormInline.menuType != 1" :value="12" :xs="24" :sm="24">
-        <el-form-item label="路由路径" prop="path">
+        <el-form-item :label="t('system.menu.routePath')" prop="path">
           <el-input
             v-model="newFormInline.path"
             clearable
-            placeholder="请输入路由路径"
+            :placeholder="t('system.menu.enterRoutePath')"
           />
         </el-form-item>
       </re-col>
-      <re-col
-        v-show="newFormInline.menuType == 0"
-        :value="12"
-        :xs="24"
-        :sm="24"
-      >
-        <el-form-item label="组件路径">
+      <re-col v-show="newFormInline.menuType == 0" :value="12" :xs="24" :sm="24">
+        <el-form-item :label="t('system.menu.component')">
           <el-input
             v-model="newFormInline.component"
             clearable
-            placeholder="请输入组件路径"
+            :placeholder="t('system.menu.enterComponent')"
           />
         </el-form-item>
       </re-col>
 
       <re-col :value="12" :xs="24" :sm="24">
-        <el-form-item label="菜单排序">
+        <el-form-item :label="t('system.common.sort')">
           <el-input-number
             v-model="newFormInline.rank"
             class="w-full!"
@@ -149,104 +148,69 @@ defineExpose({ getRef });
           />
         </el-form-item>
       </re-col>
-      <re-col
-        v-show="newFormInline.menuType == 0"
-        :value="12"
-        :xs="24"
-        :sm="24"
-      >
-        <el-form-item label="路由重定向">
+      <re-col v-show="newFormInline.menuType == 0" :value="12" :xs="24" :sm="24">
+        <el-form-item :label="t('system.menu.redirect')">
           <el-input
             v-model="newFormInline.redirect"
             clearable
-            placeholder="请输入默认跳转地址"
+            :placeholder="t('system.menu.enterRedirect')"
           />
         </el-form-item>
       </re-col>
 
-      <re-col
-        v-show="newFormInline.menuType != 1"
-        :value="12"
-        :xs="24"
-        :sm="24"
-      >
-        <el-form-item label="菜单图标">
+      <re-col v-show="newFormInline.menuType != 1" :value="12" :xs="24" :sm="24">
+        <el-form-item :label="t('system.menu.icon')">
           <IconSelect v-model="newFormInline.icon" class="w-full" />
         </el-form-item>
       </re-col>
-      <re-col
-        v-show="newFormInline.menuType != 1"
-        :value="12"
-        :xs="24"
-        :sm="24"
-      >
-        <el-form-item label="右侧图标">
+      <re-col v-show="newFormInline.menuType != 1" :value="12" :xs="24" :sm="24">
+        <el-form-item :label="t('system.menu.extraIcon')">
           <el-input
             v-model="newFormInline.extraIcon"
             clearable
-            placeholder="菜单名称右侧的额外图标"
+            :placeholder="t('system.menu.enterExtraIcon')"
           />
         </el-form-item>
       </re-col>
 
-      <re-col
-        v-show="newFormInline.menuType == 0"
-        :value="12"
-        :xs="24"
-        :sm="24"
-      >
-        <el-form-item label="进场动画">
+      <re-col v-show="newFormInline.menuType == 0" :value="12" :xs="24" :sm="24">
+        <el-form-item :label="t('system.menu.enterAnimation')">
           <ReAnimateSelector
             v-model="newFormInline.enterTransition"
-            placeholder="请选择页面进场加载动画"
+            :placeholder="t('system.menu.selectEnterAnimation')"
           />
         </el-form-item>
       </re-col>
-      <re-col
-        v-show="newFormInline.menuType == 0"
-        :value="12"
-        :xs="24"
-        :sm="24"
-      >
-        <el-form-item label="离场动画">
+      <re-col v-show="newFormInline.menuType == 0" :value="12" :xs="24" :sm="24">
+        <el-form-item :label="t('system.menu.leaveAnimation')">
           <ReAnimateSelector
             v-model="newFormInline.leaveTransition"
-            placeholder="请选择页面离场加载动画"
+            :placeholder="t('system.menu.selectLeaveAnimation')"
           />
         </el-form-item>
       </re-col>
 
-      <re-col
-        v-show="newFormInline.menuType == 0"
-        :value="12"
-        :xs="24"
-        :sm="24"
-      >
-        <el-form-item label="菜单激活">
+      <re-col v-show="newFormInline.menuType == 0" :value="12" :xs="24" :sm="24">
+        <el-form-item :label="t('system.menu.activeMenu')">
           <el-input
             v-model="newFormInline.activePath"
             clearable
-            placeholder="请输入需要激活的菜单"
+            :placeholder="t('system.menu.enterActiveMenu')"
           />
         </el-form-item>
       </re-col>
       <re-col v-if="newFormInline.menuType == 1" :value="12" :xs="24" :sm="24">
         <!-- 按钮级别权限设置 -->
-        <el-form-item label="权限标识" prop="auths">
+        <el-form-item :label="t('system.menu.permission')" prop="auths">
           <el-input
             v-model="newFormInline.auths"
             clearable
-            placeholder="请输入权限标识"
+            :placeholder="t('system.menu.enterPermission')"
           />
         </el-form-item>
       </re-col>
-      <re-col
-        v-show="newFormInline.menuType != 1"
-        :value="12"
-        :xs="24"
-        :sm="24"
-      >
-        <el-form-item label="菜单">
+      <re-col v-show="newFormInline.menuType != 1" :value="12" :xs="24" :sm="24">
+        <el-form-item :label="t('system.menu.menu')">
           <Segmented
             :modelValue="newFormInline.showLink ? 0 : 1"
             :options="showLinkOptions"
@@ -258,13 +222,8 @@ defineExpose({ getRef });
           />
         </el-form-item>
       </re-col>
-      <re-col
-        v-show="newFormInline.menuType != 1"
-        :value="12"
-        :xs="24"
-        :sm="24"
-      >
-        <el-form-item label="父级菜单">
+      <re-col v-show="newFormInline.menuType != 1" :value="12" :xs="24" :sm="24">
+        <el-form-item :label="t('system.menu.parent')">
           <Segmented
             :modelValue="newFormInline.showParent ? 0 : 1"
             :options="showParentOptions"
@@ -277,13 +236,8 @@ defineExpose({ getRef });
         </el-form-item>
       </re-col>
 
-      <re-col
-        v-show="newFormInline.menuType == 0"
-        :value="12"
-        :xs="24"
-        :sm="24"
-      >
-        <el-form-item label="缓存页面">
+      <re-col v-show="newFormInline.menuType == 0" :value="12" :xs="24" :sm="24">
+        <el-form-item :label="t('system.menu.cachePage')">
           <Segmented
             :modelValue="newFormInline.keepAlive ? 0 : 1"
             :options="keepAliveOptions"
@@ -296,13 +250,8 @@ defineExpose({ getRef });
         </el-form-item>
       </re-col>
 
-      <re-col
-        v-show="newFormInline.menuType == 0"
-        :value="12"
-        :xs="24"
-        :sm="24"
-      >
-        <el-form-item label="标签页">
+      <re-col v-show="newFormInline.menuType == 0" :value="12" :xs="24" :sm="24">
+        <el-form-item :label="t('system.menu.tab')">
           <Segmented
             :modelValue="newFormInline.hiddenTag ? 1 : 0"
             :options="hiddenTagOptions"
@@ -314,13 +263,8 @@ defineExpose({ getRef });
           />
         </el-form-item>
       </re-col>
-      <re-col
-        v-show="newFormInline.menuType == 0"
-        :value="12"
-        :xs="24"
-        :sm="24"
-      >
-        <el-form-item label="固定标签页">
+      <re-col v-show="newFormInline.menuType == 0" :value="12" :xs="24" :sm="24">
+        <el-form-item :label="t('system.menu.pinnedTab')">
           <Segmented
             :modelValue="newFormInline.fixedTag ? 0 : 1"
             :options="fixedTagOptions"
@@ -333,14 +277,14 @@ defineExpose({ getRef });
         </el-form-item>
       </re-col>
       <re-col :value="12" :xs="24" :sm="24">
-        <el-form-item label="菜单状态">
+        <el-form-item :label="t('system.common.status')">
           <el-switch
             v-model="newFormInline.status"
             inline-prompt
             :active-value="1"
             :inactive-value="0"
-            active-text="启用"
-            inactive-text="停用"
+            :active-text="t('system.common.enable')"
+            :inactive-text="t('system.common.disable')"
             :style="switchStyle"
           />
         </el-form-item>

@@ -1,4 +1,6 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
+import { success } from "../../common/response";
+import { UnauthorizedException } from "../../common/exception";
 import { faker } from "@faker-js/faker/locale/zh_CN";
 import { getAuthenticatedUser } from "../../middlewares/auth";
 import { validatorParamsHook } from "../../common/validator";
@@ -8,7 +10,7 @@ import * as userService from "../../service/user.service";
 import * as authService from "../../service/auth.service";
 
 export const route = new OpenAPIHono({
-  defaultHook: (result, c) => validatorParamsHook(result, c),
+  defaultHook: (result, c) => validatorParamsHook(result, c)
 });
 
 const cardList = Array.from({ length: 48 }, (_, i) => ({
@@ -20,10 +22,10 @@ const cardList = Array.from({ length: 48 }, (_, i) => ({
     "https://tdesign.gtimg.com/tdesign-pro/t-sec.jpg",
     "https://tdesign.gtimg.com/tdesign-pro/ssl.jpg",
     "https://tdesign.gtimg.com/tdesign-pro/face-recognition.jpg",
-    "https://tdesign.gtimg.com/tdesign-pro/cloud-db.jpg",
+    "https://tdesign.gtimg.com/tdesign-pro/cloud-db.jpg"
   ][i % 5],
   name: ["SSL证书", "人脸识别", "CVM", "云数据库", "T-Sec 云防火墙"][i % 5],
-  description: "SSL证书又叫服务器证书，腾讯云为您提供证书的一站式服务",
+  description: "SSL证书又叫服务器证书，腾讯云为您提供证书的一站式服务"
 }));
 
 function generateMapList() {
@@ -32,65 +34,44 @@ function generateMapList() {
     driver: faker.person.firstName(),
     orientation: Math.floor(Math.random() * 360) + 1,
     lng: 113 + Math.random() * 1.1,
-    lat: 34 + Math.random() * 1.1,
+    lat: 34 + Math.random() * 1.1
   }));
 }
 
-route.openapi(routes.getCardList, async (c) => {
-  return c.json({ code: 0, message: "操作成功", data: { list: cardList } });
+route.openapi(routes.getCardList, async c => {
+  return c.json(success(c, { list: cardList }));
 });
 
-route.openapi(routes.getMapInfo, async (c) => {
-  return c.json({ code: 0, message: "操作成功", data: generateMapList() });
+route.openapi(routes.getMapInfo, async c => {
+  return c.json(success(c, generateMapList()));
 });
 
-route.openapi(routes.getMine, async (c) => {
+route.openapi(routes.getMine, async c => {
   const user = getAuthenticatedUser(c);
   const data = await dashboardService.getMineInfo(user.userId);
-  return c.json({ code: 0, message: "操作成功", data: data || {} });
+  if (!data) throw new UnauthorizedException();
+  return c.json(success(c, data));
 });
 
-route.openapi(routes.updateMine, async (c) => {
+route.openapi(routes.updateMine, async c => {
   const user = getAuthenticatedUser(c);
   const body = c.req.valid("json");
-  try {
+  {
     await userService.updateUser({
       id: user.userId,
       username: body.username,
       email: body.email,
-      remark: body.remark,
+      remark: body.remark
     });
-    return c.json({ code: 0, message: "操作成功", data: {} });
-  } catch (error: any) {
-    return c.json(
-      {
-        code: error.code || 10001,
-        message: error.message || "修改失败",
-        data: {},
-      },
-      error.status || 400,
-    );
+    return c.json(success(c, {}));
   }
 });
 
-route.openapi(routes.resetMinePassword, async (c) => {
+route.openapi(routes.resetMinePassword, async c => {
   const user = getAuthenticatedUser(c);
   const body = c.req.valid("json");
-  try {
-    await authService.changeOwnPassword(
-      user.userId,
-      body.currentPassword,
-      body.password,
-    );
-    return c.json({ code: 0, message: "操作成功", data: {} });
-  } catch (error: any) {
-    return c.json(
-      {
-        code: error.code || 10001,
-        message: error.message || "更新密码失败",
-        data: {},
-      },
-      error.status || 400,
-    );
+  {
+    await authService.changeOwnPassword(user.userId, body.currentPassword, body.password);
+    return c.json(success(c, {}));
   }
 });

@@ -1,74 +1,71 @@
 import { tableData } from "../../data";
 import { delay } from "@pureadmin/utils";
-import { ref, onMounted, reactive } from "vue";
+import { ref, onMounted, reactive, computed } from "vue";
+import { useI18n } from "vue-i18n";
 import type { PaginationProps } from "@pureadmin/table";
 import ThumbUp from "~icons/ri/thumb-up-line";
 import Hearts from "~icons/ri/hearts-line";
 import Empty from "./empty.svg?component";
 
 export function useColumns() {
+  const { t } = useI18n();
   const dataList = ref([]);
   const loading = ref(true);
-  const columns: TableColumnList = [
+  const columns = computed<TableColumnList>(() => [
     {
       sortable: true,
-      label: "序号",
-      prop: "id",
+      label: t("ui.sequence"),
+      prop: "id"
     },
     {
       sortable: true,
-      label: "需求人数",
+      label: t("ui.requirements"),
       prop: "requiredNumber",
       filterMultiple: false,
       filterClassName: "pure-table-filter",
       filters: [
         { text: "≥16000", value: "more" },
-        { text: "<16000", value: "less" },
+        { text: "<16000", value: "less" }
       ],
       filterMethod: (value, { requiredNumber }) => {
-        return value === "more"
-          ? requiredNumber >= 16000
-          : requiredNumber < 16000;
-      },
+        return value === "more" ? requiredNumber >= 16000 : requiredNumber < 16000;
+      }
     },
     {
       sortable: true,
-      label: "提问数量",
-      prop: "questionNumber",
+      label: t("ui.questions"),
+      prop: "questionNumber"
     },
     {
       sortable: true,
-      label: "解决数量",
-      prop: "resolveNumber",
+      label: t("ui.resolved"),
+      prop: "resolveNumber"
     },
     {
       sortable: true,
-      label: "用户满意度",
+      label: t("ui.satisfaction"),
       minWidth: 100,
       prop: "satisfaction",
       cellRenderer: ({ row }) => (
         <div class="flex justify-center w-full">
           <span class="flex items-center w-15">
             <span class="ml-auto mr-2">{row.satisfaction}%</span>
-            <iconify-icon-offline
-              icon={row.satisfaction > 98 ? Hearts : ThumbUp}
-              color="#e85f33"
-            />
+            <iconify-icon-offline icon={row.satisfaction > 98 ? Hearts : ThumbUp} color="#e85f33" />
           </span>
         </div>
-      ),
+      )
     },
     {
       sortable: true,
-      label: "统计日期",
-      prop: "date",
+      label: t("ui.statisticsDate"),
+      prop: "date"
     },
     {
-      label: "操作",
+      label: t("ui.actions"),
       fixed: "right",
-      slot: "operation",
-    },
-  ];
+      slot: "operation"
+    }
+  ]);
 
   /** 分页配置 */
   const pagination = reactive<PaginationProps>({
@@ -76,7 +73,7 @@ export function useColumns() {
     currentPage: 1,
     layout: "prev, pager, next",
     total: 0,
-    align: "center",
+    align: "center"
   });
 
   function onCurrentChange(page: number) {
@@ -99,6 +96,6 @@ export function useColumns() {
     columns,
     dataList,
     pagination,
-    onCurrentChange,
+    onCurrentChange
   };
 }

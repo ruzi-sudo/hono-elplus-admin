@@ -1,0 +1,7 @@
+# Default owners (replace with your GitHub username or @org/team)
+# * @your-github-username
+# /apps/web/ @frontend-team
+# /apps/server/ @backend-team
+# /apps/openapi/ @backend-team
+# /packages/db/ @backend-team
+# /.github/ @devops-team

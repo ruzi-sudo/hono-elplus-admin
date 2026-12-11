@@ -1,0 +1,6 @@
+{
+  "extends": "@hono-elplus-admin/typescript-config/node.json",
+  "compilerOptions": { "strictNullChecks": true },
+  "include": ["src/**/*.ts"],
+  "exclude": ["dist", "node_modules"]
+}

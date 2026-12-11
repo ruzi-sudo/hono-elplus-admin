@@ -1,0 +1,28 @@
+{
+  "name": "@hono-elplus-admin/queue",
+  "version": "7.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./tasks": "./src/tasks.ts"
+  },
+  "scripts": {
+    "test": "node --import tsx --test \"tests/**/*.test.ts\"",
+    "test:integration": "node --import tsx --test tests/integration/queue.integration.ts",
+    "typecheck": "tsc --noEmit --skipLibCheck",
+    "lint": "oxlint -c ../../.oxlintrc.json src"
+  },
+  "dependencies": {
+    "bullmq": "5.66.0",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@hono-elplus-admin/typescript-config": "workspace:*",
+    "@types/node": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:"
+  }
+}

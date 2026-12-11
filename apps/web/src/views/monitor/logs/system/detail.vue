@@ -1,89 +1,91 @@
 <script setup lang="tsx">
-import { ref } from "vue";
+import { ref, computed } from "vue";
+import { useI18n } from "vue-i18n";
 import "vue-json-pretty/lib/styles.css";
 import VueJsonPretty from "vue-json-pretty";
+const { t } = useI18n();
 
 const props = defineProps({
   data: {
     type: Array,
-    default: () => [],
-  },
+    default: () => []
+  }
 });
 
-const columns = [
+const columns = computed(() => [
   {
-    label: "IP 地址",
-    prop: "ip",
+    label: t("monitorLogs.ipAddress"),
+    prop: "ip"
   },
   {
-    label: "地点",
-    prop: "address",
+    label: t("monitorLogs.location"),
+    prop: "address"
   },
   {
-    label: "操作系统",
-    prop: "system",
+    label: t("ui.operatingSystem"),
+    prop: "system"
   },
   {
-    label: "浏览器类型",
-    prop: "browser",
+    label: t("ui.browser"),
+    prop: "browser"
   },
   {
-    label: "用户ID",
-    prop: "userId",
+    label: t("ui.userId"),
+    prop: "userId"
   },
   {
-    label: "用户名",
-    prop: "username",
+    label: t("profile.username"),
+    prop: "username"
   },
   {
-    label: "所属模块",
-    prop: "module",
+    label: t("monitorLogs.module"),
+    prop: "module"
   },
   {
-    label: "请求时间",
-    prop: "requestTime",
+    label: t("monitorLogs.requestTime"),
+    prop: "requestTime"
   },
   {
-    label: "请求方法",
-    prop: "method",
+    label: t("monitorLogs.requestMethod"),
+    prop: "method"
   },
   {
-    label: "请求耗时",
-    prop: "takesTime",
+    label: t("monitorLogs.duration"),
+    prop: "takesTime"
   },
   {
-    label: "请求接口",
+    label: t("monitorLogs.requestUrl"),
     prop: "url",
-    copy: true,
+    copy: true
   },
   {
     label: "TraceId",
     prop: "traceId",
-    copy: true,
-  },
-];
+    copy: true
+  }
+]);
 
 const dataList = ref([
   {
-    title: "响应头",
+    title: "monitorLogs.responseHeaders",
     name: "responseHeaders",
-    data: (props.data[0] as any).responseHeaders,
+    data: (props.data[0] as any).responseHeaders
   },
   {
-    title: "响应体",
+    title: "monitorLogs.responseBody",
     name: "responseBody",
-    data: (props.data[0] as any).responseBody,
+    data: (props.data[0] as any).responseBody
   },
   {
-    title: "请求头",
+    title: "monitorLogs.requestHeaders",
     name: "requestHeaders",
-    data: (props.data[0] as any).requestHeaders,
+    data: (props.data[0] as any).requestHeaders
   },
   {
-    title: "请求体",
+    title: "monitorLogs.requestBody",
     name: "requestBody",
-    data: (props.data[0] as any).requestBody,
-  },
+    data: (props.data[0] as any).requestBody
+  }
 ]);
 </script>
 
@@ -97,7 +99,7 @@ const dataList = ref([
         v-for="(item, index) in dataList"
         :key="index"
         :name="item.name"
-        :label="item.title"
+        :label="t(item.title)"
       >
         <el-scrollbar max-height="calc(100vh - 240px)">
           <vue-json-pretty v-model:data="item.data" />

@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
-import { getDb } from "../db";
-import { sysRoles, sysUserRoles, sysUsers } from "../db/schema";
+import { getDb } from "@hono-elplus-admin/db";
+import { sysRoles, sysUserRoles, sysUsers } from "@hono-elplus-admin/db/schema";
 
 export async function getMineInfo(userId: number) {
   const db = await getDb();
@@ -10,7 +10,7 @@ export async function getMineInfo(userId: number) {
       username: sysUsers.username,
       email: sysUsers.email,
       status: sysUsers.status,
-      remark: sysUsers.remark,
+      remark: sysUsers.remark
     })
     .from(sysUsers)
     .where(eq(sysUsers.id, userId))
@@ -22,7 +22,7 @@ export async function getMineInfo(userId: number) {
     .select({
       id: sysRoles.id,
       code: sysRoles.code,
-      name: sysRoles.name,
+      name: sysRoles.name
     })
     .from(sysUserRoles)
     .innerJoin(sysRoles, eq(sysUserRoles.roleId, sysRoles.id))
@@ -34,9 +34,9 @@ export async function getMineInfo(userId: number) {
     email: user.email || "",
     status: user.status ?? 1,
     remark: user.remark || "",
-    roleIds: roles.map((role) => role.id),
-    roles: roles.map((role) => role.code),
-    roleNames: roles.map((role) => role.name),
-    description: user.remark || "",
+    roleIds: roles.map(role => role.id),
+    roles: roles.map(role => role.code),
+    roleNames: roles.map(role => role.name),
+    description: user.remark || ""
   };
 }

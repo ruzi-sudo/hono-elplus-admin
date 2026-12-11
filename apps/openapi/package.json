@@ -1,0 +1,34 @@
+{
+  "name": "@hono-elplus-admin/openapi",
+  "version": "7.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./app": "./src/app.ts"
+  },
+  "scripts": {
+    "dev": "node --watch --watch-preserve-output --import tsx src/bootstrap.ts",
+    "build": "tsc --noEmit --skipLibCheck",
+    "start": "node --import tsx src/bootstrap.ts",
+    "test": "node --import tsx --test \"tests/**/*.test.ts\"",
+    "typecheck": "tsc --noEmit --skipLibCheck",
+    "lint": "oxlint -c ../../.oxlintrc.json src",
+    "clean": "rimraf dist"
+  },
+  "dependencies": {
+    "@hono-elplus-admin/db": "workspace:*",
+    "@hono-elplus-admin/shared": "workspace:*",
+    "@hono/node-server": "catalog:",
+    "@hono/zod-openapi": "catalog:",
+    "@scalar/hono-api-reference": "catalog:",
+    "hono": "catalog:",
+    "tsx": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@hono-elplus-admin/typescript-config": "workspace:*",
+    "@types/node": "catalog:",
+    "rimraf": "catalog:",
+    "typescript": "catalog:"
+  }
+}

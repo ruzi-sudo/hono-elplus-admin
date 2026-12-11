@@ -1,38 +1,29 @@
 import { defineStore } from "pinia";
-import {
-  type userType,
-  store,
-  router,
-  resetRouter,
-  routerArrays,
-  storageLocal,
-} from "../utils";
+import { type userType, store, router, resetRouter, routerArrays } from "../utils";
 import {
   type UserResult,
   type RefreshTokenResult,
   getLogin,
   refreshTokenApi,
-  logoutApi,
+  logoutApi
 } from "@/api/user";
 import { useMultiTagsStoreHook } from "./multiTags";
-import { type DataInfo, setToken, removeToken, userKey } from "@/utils/auth";
+import { setToken, removeToken, getStoredUser } from "@/utils/auth";
 
 export const useUserStore = defineStore("pure-user", {
   state: (): userType => ({
     // 用户名
-    username: storageLocal().getItem<DataInfo<number>>(userKey)?.username ?? "",
+    username: getStoredUser()?.username ?? "",
     // 昵称
-    nickname: storageLocal().getItem<DataInfo<number>>(userKey)?.nickname ?? "",
+    nickname: getStoredUser()?.nickname ?? "",
     // 页面级别权限
-    roles: storageLocal().getItem<DataInfo<number>>(userKey)?.roles ?? [],
+    roles: getStoredUser()?.roles ?? [],
     // 按钮级别权限
-    permissions:
-      storageLocal().getItem<DataInfo<number>>(userKey)?.permissions ?? [],
+    permissions: getStoredUser()?.permissions ?? [],
     // 接口级别权限
-    apiPermissions:
-      storageLocal().getItem<DataInfo<number>>(userKey)?.apiPermissions ?? [],
+    apiPermissions: getStoredUser()?.apiPermissions ?? [],
     // 角色默认首页路径
-    homePath: storageLocal().getItem<DataInfo<number>>(userKey)?.homePath ?? "",
+    homePath: getStoredUser()?.homePath ?? "",
     // 前端生成的验证码（按实际需求替换）
     verifyCode: "",
     // 判断登录页面显示哪个组件（0：登录（默认）、1：手机登录、2：二维码登录、3：注册、4：忘记密码）
@@ -40,7 +31,7 @@ export const useUserStore = defineStore("pure-user", {
     // 是否勾选了登录页的免登录
     isRemembered: false,
     // 登录页的免登录存储几天，默认7天
-    loginDay: 7,
+    loginDay: 7
   }),
   actions: {
     /** 存储用户名 */
@@ -84,18 +75,18 @@ export const useUserStore = defineStore("pure-user", {
       this.loginDay = Number(value);
     },
     /** 登入 */
-    async loginByUsername(data) {
+    async loginByUsername(credentials) {
       return new Promise<UserResult>((resolve, reject) => {
-        getLogin(data)
-          .then((data) => {
+        getLogin(credentials)
+          .then(data => {
             if (data.code === 0) {
               setToken(data.data);
               resolve(data);
             } else {
-              reject(data.message);
+              reject(data);
             }
           })
-          .catch((error) => {
+          .catch(error => {
             reject(error);
           });
       });
@@ -110,37 +101,37 @@ export const useUserStore = defineStore("pure-user", {
       this.clearLoginState();
     },
     /** 清理本地登录状态并回到登录页 */
-    clearLoginState() {
+    clearLoginState(redirect = true, removeStoredSession = true) {
       this.username = "";
       this.roles = [];
       this.permissions = [];
       this.apiPermissions = [];
       this.homePath = "";
-      removeToken();
+      if (removeStoredSession) removeToken();
       useMultiTagsStoreHook().handleTags("equal", [...routerArrays]);
       resetRouter();
-      if (router.currentRoute.value.path !== "/login") {
+      if (redirect && router.currentRoute.value.path !== "/login") {
         router.push("/login");
       }
     },
     /** 刷新`token` */
-    async handRefreshToken(data) {
+    async handRefreshToken(credentials) {
       return new Promise<RefreshTokenResult>((resolve, reject) => {
-        refreshTokenApi(data)
-          .then((data) => {
+        refreshTokenApi(credentials)
+          .then(data => {
             if (data.code === 0) {
               setToken(data.data);
               resolve(data);
             } else {
-              reject(data.message);
+              reject(data);
             }
           })
-          .catch((error) => {
+          .catch(error => {
             reject(error);
           });
       });
-    },
-  },
+    }
+  }
 });
 
 export function useUserStoreHook() {

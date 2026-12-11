@@ -1,269 +1,55 @@
-export type Result<T = Record<string, unknown>> = {
-  code: number;
-  message: string;
-  data: T;
-};
+import type { ApiResult, PaginationResult } from "@hono-elplus-admin/shared/api";
+import type { ApiBody, ApiResponse } from "../contract";
 
-export type ResultTable<T> = Result<{
-  list: T[];
-  total: number;
-  pageSize: number;
-  currentPage: number;
-}>;
-
+export type Result<T = Record<string, unknown>> = ApiResult<T>;
+export type ResultTable<T> = Result<PaginationResult<T>>;
 export type SortOrder = "asc" | "desc";
-
-export type IdResult = Result<{ id: number }>;
-export type OperationResult = Result<Record<string, unknown>>;
-
-export type UserListQuery = {
-  username?: string;
-  status?: number | string;
-  email?: string | null;
-  sortBy?: "createTime";
-  sortOrder?: SortOrder;
-  pageNum?: number;
-  pageSize?: number;
-};
-
-export type UserListItem = {
-  id: number;
-  username: string;
-  email: string;
-  status: number;
-  roleIds: number[];
-  roles: string[];
-  remark: string;
-  createTime: number;
-};
-
-export type CreateUserRequest = {
-  username: string;
-  password: string;
-  email: string;
-  status?: number;
-  roleIds?: number[];
-  remark?: string;
-};
-
-export type UpdateUserRequest = {
-  id: number;
-  username?: string;
-  email?: string;
-  status?: number;
-  roleIds?: number[];
-  remark?: string;
-};
-
-export type UserIdRequest = { id: number };
-export type BatchUserRequest = { ids: number[] };
-export type ResetUserPasswordRequest = { id: number; password: string };
-
-export type RoleOption = { id: number; name: string };
-export type UserRoleIdsRequest = { userId: number };
-
-export type RoleListQuery = {
-  name?: string;
-  status?: number | string;
-  code?: string | string[];
-  sortBy?: "createTime";
-  sortOrder?: SortOrder;
-  pageNum?: number;
-  pageSize?: number;
-};
-
-export type RoleListItem = {
-  id: number;
-  name: string;
-  code: string;
-  status: number;
-  remark: string;
-  createTime: number;
-  updateTime: number;
-};
-
-export type CreateRoleRequest = {
-  name: string;
-  code: string;
-  status?: number;
-  remark?: string;
-};
-
-export type UpdateRoleRequest = {
-  id: number;
-  name?: string;
-  code?: string;
-  status?: number;
-  remark?: string;
-};
-
-export type RoleMenuRequest = {
-  id: number;
-  menuIds: number[];
-  homePageId: number | null;
-};
-
-export type RolePermissionRequest = { id: number };
-export type RoleMenuPermissionData = {
-  menuIds: number[];
-  homePageId: number | null;
-};
-export type RoleMenuPermissionResult = Result<RoleMenuPermissionData>;
-
-export type ApiPermissionRole = {
-  id: number;
-  name: string;
-  code: string;
-  status: number;
-};
-
-export type ApiPermission = {
-  id: number;
-  code: string;
-  name: string;
-  module: string;
-  method: string;
-  path: string;
-  description: string | null;
-  sort: number | null;
-  status: number | null;
-  assignable: boolean;
-};
-
-export type ApiPermissionRolesResult = Result<ApiPermissionRole[]>;
-
-export type ApiPermissionDefinition = {
-  code: string;
-  name: string;
-  module: string;
-  method: string;
-  path: string;
-  description?: string;
-  sort?: number;
-  status?: number;
-};
-
-export type RoleApiPermissionData = { apiPermissionIds: number[] };
-export type RoleApiPermissionResult = Result<RoleApiPermissionData>;
-
+export type IdResult = ApiResponse<"/api/user/create">;
+export type OperationResult = ApiResponse<"/api/user/update">;
+export type UserListQuery = ApiBody<"/api/user">;
+export type UserListItem = ApiResponse<"/api/user">["data"]["list"][number];
+export type CreateUserRequest = ApiBody<"/api/user/create">;
+export type UpdateUserRequest = ApiBody<"/api/user/update">;
+export type UserIdRequest = ApiBody<"/api/user/delete">;
+export type BatchUserRequest = ApiBody<"/api/user/batch-delete">;
+export type ResetUserPasswordRequest = ApiBody<"/api/user/reset-password">;
+export type RoleOption = ApiResponse<"/api/list-all-role", "get">["data"][number];
+export type UserRoleIdsRequest = ApiBody<"/api/list-role-ids">;
+export type RoleListQuery = ApiBody<"/api/role">;
+export type RoleListItem = ApiResponse<"/api/role">["data"]["list"][number];
+export type CreateRoleRequest = ApiBody<"/api/role/create">;
+export type UpdateRoleRequest = ApiBody<"/api/role/update">;
+export type RoleMenuRequest = ApiBody<"/api/role/save-menu">;
+export type RolePermissionRequest = ApiBody<"/api/role-menu-ids">;
+export type RoleMenuPermissionResult = ApiResponse<"/api/role-menu-ids">;
+export type RoleMenuPermissionData = RoleMenuPermissionResult["data"];
+export type ApiPermissionRolesResult = ApiResponse<"/api/role-api-permissions/roles", "get">;
+export type ApiPermissionRole = ApiPermissionRolesResult["data"][number];
+export type ApiPermission = ApiResponse<"/api/role-api-permissions", "get">["data"][number];
+export type ApiPermissionDefinition = ApiBody<"/api/role-api-permissions/create">;
+export type RoleApiPermissionResult = ApiResponse<"/api/role-api-permission-ids">;
+export type RoleApiPermissionData = RoleApiPermissionResult["data"];
 export type MenuFlag = boolean | number;
-
-export type MenuItem = {
-  parentId: number;
-  id: number;
-  menuType: number;
-  title: string;
-  name: string;
-  path: string;
-  component: string;
-  rank: number | null;
-  redirect: string;
-  icon: string;
-  extraIcon: string;
-  enterTransition: string;
-  leaveTransition: string;
-  activePath: string;
-  auths: string;
-  keepAlive: boolean;
-  hiddenTag: boolean;
-  fixedTag: boolean;
-  showLink: boolean;
-  showParent: boolean;
-  status: number;
-  children?: MenuItem[];
-};
-
-export type RoleMenuItem = {
-  parentId: number;
-  id: number;
-  menuType: number;
-  title: string;
-  path: string;
-  component: string;
-  showLink?: boolean;
-  status: number;
+export type MenuItem = ApiResponse<"/api/menu">["data"][number] & { children?: MenuItem[] };
+export type RoleMenuItem = ApiResponse<"/api/role-menu">["data"][number] & {
   children?: RoleMenuItem[];
 };
-
-export type CreateMenuRequest = {
-  parentId?: number;
-  menuType?: number;
-  title: string;
-  name?: string;
-  path?: string;
-  component?: string;
-  rank?: number;
-  redirect?: string;
-  icon?: string;
-  extraIcon?: string;
-  enterTransition?: string;
-  leaveTransition?: string;
-  activePath?: string;
-  auths?: string;
-  keepAlive?: MenuFlag;
-  hiddenTag?: MenuFlag;
-  fixedTag?: MenuFlag;
-  showLink?: MenuFlag;
-  showParent?: MenuFlag;
-  status?: number;
-};
-
-export type UpdateMenuRequest = Partial<CreateMenuRequest> & { id: number };
-
-export type MonitorListQuery = {
-  username?: string;
-  status?: number | string;
-  module?: string;
-  sortBy?: "loginTime" | "requestTime";
-  sortOrder?: SortOrder;
-  pageNum?: number;
-  pageSize?: number;
-};
-
-export type OnlineUser = {
-  id: number;
-  userId: number;
-  username: string;
-  ip: string;
-  address: string;
-  system: string;
-  browser: string;
-  loginTime: string;
-};
-
-export type LoginLog = OnlineUser & {
-  status: number;
-  behavior: string;
-};
-
-export type SystemLog = {
-  id: number;
-  userId: number;
-  username: string;
-  level: number;
-  module: string;
-  url: string;
-  method: string;
-  ip: string;
-  address: string;
-  system: string;
-  browser: string;
-  takesTime: number;
-  requestTime: string;
-};
-
+export type CreateMenuRequest = ApiBody<"/api/menu/create">;
+export type UpdateMenuRequest = ApiBody<"/api/menu/update">;
+/** Shared filter UI covers three endpoints; each request retains its own generated contract. */
+export type MonitorListQuery =
+  | ApiBody<"/api/online-logs">
+  | ApiBody<"/api/login-logs">
+  | ApiBody<"/api/system-logs">;
+export type OnlineUser = ApiResponse<"/api/online-logs">["data"]["list"][number];
+export type LoginLog = ApiResponse<"/api/login-logs">["data"]["list"][number];
+export type SystemLog = ApiResponse<"/api/system-logs">["data"]["list"][number];
 export type JsonValue =
-  string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
-
-export type SystemLogDetail = SystemLog & {
-  responseHeaders: Record<string, string>;
-  responseBody: JsonValue;
-  requestHeaders: Record<string, string>;
-  requestBody: JsonValue;
-  traceId: string;
-};
-
-export type SystemLogDetailResult = {
-  code: number;
-  message: string;
-} & SystemLogDetail;
+  | string
+  | number
+  | boolean
+  | null
+  | JsonValue[]
+  | { [key: string]: JsonValue };
+export type SystemLogDetailResult = ApiResponse<"/api/system-logs-detail">;
+export type SystemLogDetail = SystemLogDetailResult["data"];

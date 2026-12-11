@@ -15,7 +15,7 @@ import LoginRegist from "./components/LoginRegist.vue";
 import { useUserStoreHook } from "@/store/modules/user";
 import { initRouter, getRoleHomeMenu } from "@/router/utils";
 import { bg, avatar, illustration } from "./utils/static";
-import { ref, toRaw, reactive, computed } from "vue";
+import { ref, toRaw, reactive, computed, watch } from "vue";
 import { useRenderIcon } from "@/components/ReIcon/src/hooks";
 import { useTranslationLang } from "@/layout/hooks/useTranslationLang";
 import { useDataThemeChange } from "@/layout/hooks/useDataThemeChange";
@@ -28,7 +28,7 @@ import Check from "~icons/ep/check";
 import User from "~icons/ri/user-3-fill";
 
 defineOptions({
-  name: "Login",
+  name: "Login"
 });
 
 const router = useRouter();
@@ -49,38 +49,39 @@ const { dataTheme, themeMode, dataThemeChange } = useDataThemeChange();
 dataThemeChange(themeMode.value);
 const { title, getDropdownItemStyle, getDropdownItemClass } = useNav();
 const { locale, translationCh, translationEn } = useTranslationLang();
+watch(locale, () => ruleFormRef.value?.clearValidate());
 
 const ruleForm = reactive({
   username: "admin",
-  password: "admin123",
+  password: "admin123"
 });
 
 const onLogin = async (formEl: FormInstance | undefined) => {
   if (!formEl) return;
-  await formEl.validate((valid) => {
+  await formEl.validate(valid => {
     if (valid) {
       loading.value = true;
       useUserStoreHook()
         .loginByUsername({
           username: ruleForm.username,
-          password: ruleForm.password,
+          password: ruleForm.password
         })
         .then(async ({ data }) => {
           // 获取后端路由
           await initRouter();
           disabled.value = true;
           const homeMenu = getRoleHomeMenu(data.homePath, true);
-          const homeTarget =
-            homeMenu?.path && homeMenu.path !== "/"
-              ? homeMenu.path
-              : "/error/403";
+          const homeTarget = homeMenu?.path && homeMenu.path !== "/" ? homeMenu.path : "/error/403";
           await router.push(homeTarget);
           message(t("login.pureLoginSuccess"), { type: "success" });
         })
-        .catch((err) => {
-          message(err?.message || err || t("login.pureLoginFail"), {
-            type: "error",
-          });
+        .catch(err => {
+          message(
+            err?.msg || (err instanceof Error ? err.message : "") || t("login.pureLoginFail"),
+            {
+              type: "error"
+            }
+          );
         })
         .finally(() => {
           disabled.value = false;
@@ -90,18 +91,10 @@ const onLogin = async (formEl: FormInstance | undefined) => {
   });
 };
 
-const immediateDebounce: any = debounce(
-  (formRef) => onLogin(formRef),
-  1000,
-  true,
-);
+const immediateDebounce: any = debounce(formRef => onLogin(formRef), 1000, true);
 
 useEventListener(document, "keydown", ({ code }) => {
-  if (
-    ["Enter", "NumpadEnter"].includes(code) &&
-    !disabled.value &&
-    !loading.value
-  )
+  if (["Enter", "NumpadEnter"].includes(code) && !disabled.value && !loading.value)
     immediateDebounce(ruleFormRef.value);
 });
 </script>
@@ -120,9 +113,11 @@ useEventListener(document, "keydown", ({ code }) => {
       />
       <!-- 国际化 -->
       <el-dropdown trigger="click">
-        <globalization
-          class="hover:text-primary hover:bg-transparent! size-5 ml-1.5 cursor-pointer outline-hidden duration-300"
-        />
+        <button type="button" :aria-label="t('common.language')">
+          <globalization
+            class="hover:text-primary hover:bg-transparent! size-5 ml-1.5 cursor-pointer outline-hidden duration-300"
+          />
+        </button>
         <template #dropdown>
           <el-dropdown-menu class="translation">
             <el-dropdown-item
@@ -130,11 +125,7 @@ useEventListener(document, "keydown", ({ code }) => {
               :class="['dark:text-white!', getDropdownItemClass(locale, 'zh')]"
               @click="translationCh"
             >
-              <IconifyIconOffline
-                v-show="locale === 'zh'"
-                class="check-zh"
-                :icon="Check"
-              />
+              <IconifyIconOffline v-show="locale === 'zh'" class="check-zh" :icon="Check" />
               简体中文
             </el-dropdown-item>
             <el-dropdown-item
@@ -160,9 +151,7 @@ useEventListener(document, "keydown", ({ code }) => {
           <avatar class="avatar" />
           <Motion>
             <h2 class="outline-hidden">
-              <TypeIt
-                :options="{ strings: [title], cursor: false, speed: 100 }"
-              />
+              <TypeIt :options="{ strings: [title], cursor: false, speed: 100 }" />
             </h2>
           </Motion>
 
@@ -179,8 +168,8 @@ useEventListener(document, "keydown", ({ code }) => {
                   {
                     required: true,
                     message: transformI18n($t('login.pureUsernameReg')),
-                    trigger: 'blur',
-                  },
+                    trigger: 'blur'
+                  }
                 ]"
                 prop="username"
               >
@@ -241,11 +230,7 @@ useEventListener(document, "keydown", ({ code }) => {
       class="w-full flex-c absolute bottom-3 text-sm text-[rgba(0,0,0,0.6)] dark:text-[rgba(220,220,242,0.8)]"
     >
       Copyright © 2026-present
-      <a
-        class="hover:text-primary!"
-        href="https://github.com/pure-admin"
-        target="_blank"
-      >
+      <a class="hover:text-primary!" href="https://github.com/pure-admin" target="_blank">
         &nbsp;{{ title }}
       </a>
     </div>

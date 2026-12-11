@@ -1,14 +1,14 @@
 import bcrypt from "bcryptjs";
-import { randomUUID } from "node:crypto";
-import { eq, and, isNotNull, sql, asc, inArray } from "drizzle-orm";
 import {
-  getAuth,
-  getAuthEmail,
-  PASSWORD_HASH_ROUNDS,
-  PASSWORD_MAX_LENGTH,
-  PASSWORD_MIN_LENGTH,
-} from "../auth";
-import { getDb } from "../db";
+  PasswordSchema,
+  PASSWORD_MAX_BYTES,
+  PASSWORD_MIN_LENGTH
+} from "@hono-elplus-admin/shared/validation";
+import { randomBytes, randomUUID } from "node:crypto";
+import { BIZ_CODE } from "@hono-elplus-admin/shared";
+import { eq, and, isNotNull, sql, asc, inArray } from "drizzle-orm";
+import { getAuth, getAuthEmail, PASSWORD_HASH_ROUNDS } from "../auth";
+import { getDb } from "@hono-elplus-admin/db";
 import {
   authAccounts,
   authSessions,
@@ -21,58 +21,63 @@ import {
   sysPages,
   sysRolePages,
   sysOnlineUsers,
-  sysLoginLogs,
-} from "../db/schema";
+  sysLoginLogs
+} from "@hono-elplus-admin/db/schema";
 import {
   ACCESS_TOKEN_TTL_SECONDS,
   getUserCredentialByRefreshToken,
   removeUserCredentialByOnlineUserId,
   replaceUserCredential,
   storeUserCredential,
+  allowLoginAttempt,
+  clearLoginAttempts
 } from "./redis.service";
 import { isPublicIp, lookupIpAddress } from "./ip.service";
+import { env } from "../env";
+import { runBackgroundTask } from "./background-tasks";
 import { resolveUserHomePath } from "./home-page";
+import {
+  ApiException,
+  ForbiddenException,
+  ParamsException,
+  ServiceUnavailableException,
+  TooManyRequestsException,
+  UnauthorizedException
+} from "../common/exception";
 
 function formatExpires(expiresAt: Date): string {
-  return expiresAt.toISOString().replace("T", " ").slice(0, 19);
+  return expiresAt.toISOString();
 }
 
 function assertPasswordPolicy(password: string): void {
-  if (
-    password.length < PASSWORD_MIN_LENGTH ||
-    password.length > PASSWORD_MAX_LENGTH
-  ) {
-    throw {
-      code: 10001,
-      message: `密码长度必须为 ${PASSWORD_MIN_LENGTH}-${PASSWORD_MAX_LENGTH} 位`,
-      status: 400,
-    };
+  if (!PasswordSchema.safeParse(password).success) {
+    throw new ApiException(BIZ_CODE.AUTH_PASSWORD_LENGTH, 400, {
+      params: { min: PASSWORD_MIN_LENGTH, max: PASSWORD_MAX_BYTES }
+    });
   }
 }
 
 async function persistPasswordAndRevokeSessions(
   userId: number,
   password: string,
-  currentPassword?: string,
+  currentPassword?: string
 ): Promise<void> {
   assertPasswordPolicy(password);
 
   const db = await getDb();
-  const onlineUserIds = await db.transaction(async (tx) => {
+  const onlineUserIds = await db.transaction(async tx => {
     const [user] = await tx
       .select({ id: sysUsers.id, password: sysUsers.password })
       .from(sysUsers)
       .where(eq(sysUsers.id, userId))
-      .limit(1);
+      .limit(1)
+      .for("update");
     if (!user) {
-      throw { code: 10003, message: "用户不存在", status: 404 };
+      throw new ApiException(BIZ_CODE.USER_NOT_FOUND, 404);
     }
 
-    if (
-      currentPassword !== undefined &&
-      !(await bcrypt.compare(currentPassword, user.password))
-    ) {
-      throw { code: 10001, message: "当前密码不正确", status: 400 };
+    if (currentPassword !== undefined && !(await bcrypt.compare(currentPassword, user.password))) {
+      throw new ParamsException(BIZ_CODE.AUTH_CURRENT_PASSWORD);
     }
 
     const now = new Date();
@@ -92,43 +97,35 @@ async function persistPasswordAndRevokeSessions(
         .update(authAccounts)
         .set({ password: passwordHash, updatedAt: now })
         .where(
-          and(
-            eq(authAccounts.userId, authUser.id),
-            eq(authAccounts.providerId, "credential"),
-          ),
+          and(eq(authAccounts.userId, authUser.id), eq(authAccounts.providerId, "credential"))
         );
-      await tx
-        .delete(authSessions)
-        .where(eq(authSessions.userId, authUser.id));
+      await tx.delete(authSessions).where(eq(authSessions.userId, authUser.id));
     }
 
     const onlineUsers = await tx
       .select({ id: sysOnlineUsers.id })
       .from(sysOnlineUsers)
       .where(eq(sysOnlineUsers.userId, userId));
-    await tx.delete(sysOnlineUsers).where(eq(sysOnlineUsers.userId, userId));
-    return onlineUsers.map((onlineUser) => onlineUser.id);
+    return onlineUsers.map(onlineUser => onlineUser.id);
   });
 
   await Promise.all(
-    onlineUserIds.map((onlineUserId) =>
-      removeUserCredentialByOnlineUserId(onlineUserId),
-    ),
+    onlineUserIds.map(async onlineUserId => {
+      await removeUserCredentialByOnlineUserId(onlineUserId);
+      await db.delete(sysOnlineUsers).where(eq(sysOnlineUsers.id, onlineUserId));
+    })
   );
 }
 
 export async function changeOwnPassword(
   userId: number,
   currentPassword: string,
-  newPassword: string,
+  newPassword: string
 ): Promise<void> {
   await persistPasswordAndRevokeSessions(userId, newPassword, currentPassword);
 }
 
-export async function resetUserPassword(
-  userId: number,
-  newPassword: string,
-): Promise<void> {
+export async function resetUserPassword(userId: number, newPassword: string): Promise<void> {
   await persistPasswordAndRevokeSessions(userId, newPassword);
 }
 
@@ -139,7 +136,7 @@ async function issueBetterAuthSession(
     password: string;
   },
   password: string,
-  request: Request,
+  request: Request
 ): Promise<string> {
   const db = await getDb();
   const auth = await getAuth(request);
@@ -150,42 +147,44 @@ async function issueBetterAuthSession(
     .where(eq(authUsers.legacyUserId, user.id))
     .limit(1);
 
-  if (!linkedUser) {
-    const signedUp = await auth.api.signUpEmail({
-      body: {
+  const now = new Date();
+  await db.transaction(async tx => {
+    if (!linkedUser) {
+      // This is a link of an already verified credential, not a new password write.
+      const authUserId = randomUUID();
+      await tx.insert(authUsers).values({
+        id: authUserId,
         name: user.username,
         email,
-        password,
         legacyUserId: user.id,
-      },
-    });
-    if (!signedUp.token) {
-      throw { code: 10002, message: "Better Auth 会话创建失败", status: 500 };
+        createdAt: now,
+        updatedAt: now
+      });
+      await tx.insert(authAccounts).values({
+        id: randomUUID(),
+        accountId: authUserId,
+        providerId: "credential",
+        userId: authUserId,
+        password: user.password,
+        createdAt: now,
+        updatedAt: now
+      });
+      return;
     }
-    return signedUp.token;
-  }
-
-  const now = new Date();
-  await db.transaction(async (tx) => {
     await tx
       .update(authUsers)
       .set({
         name: user.username,
         email,
         image: null,
-        updatedAt: now,
+        updatedAt: now
       } as Partial<typeof authUsers.$inferInsert>)
       .where(eq(authUsers.id, linkedUser.id));
 
     const [credentialAccount] = await tx
       .select({ id: authAccounts.id })
       .from(authAccounts)
-      .where(
-        and(
-          eq(authAccounts.userId, linkedUser.id),
-          eq(authAccounts.providerId, "credential"),
-        ),
-      )
+      .where(and(eq(authAccounts.userId, linkedUser.id), eq(authAccounts.providerId, "credential")))
       .limit(1);
 
     if (credentialAccount) {
@@ -205,25 +204,28 @@ async function issueBetterAuthSession(
       userId: linkedUser.id,
       password: user.password,
       createdAt: now,
-      updatedAt: now,
+      updatedAt: now
     } as typeof authAccounts.$inferInsert);
   });
 
   const signedIn = await auth.api.signInEmail({
-    body: { email, password, rememberMe: true },
+    body: { email, password, rememberMe: true }
   });
   if (!signedIn.token) {
-    throw { code: 10002, message: "Better Auth 会话创建失败", status: 500 };
+    throw new ServiceUnavailableException();
   }
   return signedIn.token;
 }
 
-export async function login(
+async function createLogin(
   username: string,
   password: string,
   request: Request,
-  clientInfo?: { ip?: string; ua?: string },
+  clientInfo?: { ip?: string; ua?: string }
 ) {
+  if (!(await allowLoginAttempt(username, clientInfo?.ip || "127.0.0.1"))) {
+    throw new TooManyRequestsException();
+  }
   const db = await getDb();
 
   const [user] = await db
@@ -232,40 +234,41 @@ export async function login(
       username: sysUsers.username,
       password: sysUsers.password,
       email: sysUsers.email,
-      status: sysUsers.status,
+      status: sysUsers.status
     })
     .from(sysUsers)
     .where(eq(sysUsers.username, username))
     .limit(1);
 
   if (!user) {
-    throw { code: 10001, message: "用户名或密码错误", status: 400 };
+    throw new ParamsException(BIZ_CODE.AUTH_INVALID_CREDENTIALS);
   }
   if (user.status !== 1) {
-    throw { code: 10001, message: "账号已停用", status: 400 };
+    throw new ParamsException(BIZ_CODE.AUTH_DISABLED);
   }
 
   const valid = await bcrypt.compare(password, user.password);
   if (!valid) {
-    throw { code: 10001, message: "用户名或密码错误", status: 400 };
+    throw new ParamsException(BIZ_CODE.AUTH_INVALID_CREDENTIALS);
   }
+  await clearLoginAttempts(username, clientInfo?.ip || "127.0.0.1");
 
   const roles = await db
     .select({
       id: sysRoles.id,
       code: sysRoles.code,
-      homePageId: sysRoles.homePageId,
+      homePageId: sysRoles.homePageId
     })
     .from(sysRoles)
     .innerJoin(sysUserRoles, eq(sysRoles.id, sysUserRoles.roleId))
     .where(and(eq(sysUserRoles.userId, user.id), eq(sysRoles.status, 1)))
     .orderBy(asc(sysRoles.id));
 
-  const roleCodes = roles.map((r) => r.code);
-  const roleIds = roles.map((role) => role.id);
+  const roleCodes = roles.map(r => r.code);
+  const roleIds = roles.map(role => role.id);
 
   let homePath = "";
-  const rolesWithHome = roles.filter((role) => role.homePageId !== null);
+  const rolesWithHome = roles.filter(role => role.homePageId !== null);
   if (rolesWithHome.length > 0) {
     const [allPages, rolePageGrants] = await Promise.all([
       db
@@ -276,31 +279,31 @@ export async function login(
           path: sysPages.path,
           component: sysPages.component,
           status: sysPages.status,
-          showLink: sysPages.showLink,
+          showLink: sysPages.showLink
         })
         .from(sysPages),
       db
         .select({
           roleId: sysRolePages.roleId,
-          pageId: sysRolePages.pageId,
+          pageId: sysRolePages.pageId
         })
         .from(sysRolePages)
         .where(
           inArray(
             sysRolePages.roleId,
-            rolesWithHome.map((role) => role.id),
-          ),
-        ),
+            rolesWithHome.map(role => role.id)
+          )
+        )
     ]);
 
     homePath = resolveUserHomePath(
-      rolesWithHome.map((role) => ({
+      rolesWithHome.map(role => ({
         roleId: role.id,
         code: role.code,
-        homePageId: role.homePageId,
+        homePageId: role.homePageId
       })),
       allPages,
-      rolePageGrants,
+      rolePageGrants
     );
   }
 
@@ -317,8 +320,8 @@ export async function login(
         eq(sysPages.menuType, 1),
         eq(sysPages.status, 1),
         isNotNull(sysPages.auths),
-        sql`${sysPages.auths} != ''`,
-      ),
+        sql`${sysPages.auths} != ''`
+      )
     );
   const apiPerms = roleIds.length
     ? await db
@@ -326,20 +329,24 @@ export async function login(
         .from(sysRoleApiPermissions)
         .innerJoin(
           sysApiPermissions,
-          eq(sysRoleApiPermissions.apiPermissionId, sysApiPermissions.id),
+          eq(sysRoleApiPermissions.apiPermissionId, sysApiPermissions.id)
         )
-        .where(
-          and(
-            inArray(sysRoleApiPermissions.roleId, roleIds),
-            eq(sysApiPermissions.status, 1),
-          ),
-        )
+        .where(and(inArray(sysRoleApiPermissions.roleId, roleIds), eq(sysApiPermissions.status, 1)))
     : [];
-  const buttonPermissions = buttonPerms.map((p) => p.auths!).filter(Boolean);
-  const apiPermissions = apiPerms.map((p) => p.code);
+  const buttonPermissions = buttonPerms.map(p => p.auths!).filter(Boolean);
+  const apiPermissions = apiPerms.map(p => p.code);
 
   const accessToken = await issueBetterAuthSession(user, password, request);
-  const refreshToken = accessToken;
+  const [currentUser] = await db
+    .select({ password: sysUsers.password, status: sysUsers.status })
+    .from(sysUsers)
+    .where(eq(sysUsers.id, user.id))
+    .limit(1);
+  if (!currentUser || currentUser.password !== user.password || currentUser.status !== 1) {
+    await db.delete(authSessions).where(eq(authSessions.token, accessToken));
+    throw new UnauthorizedException();
+  }
+  const sessionRefreshToken = randomBytes(32).toString("base64url");
   let credentialStored = false;
   let onlineUserId: number | null = null;
 
@@ -370,7 +377,7 @@ export async function login(
         address: "",
         system,
         browser,
-        loginTime: new Date(),
+        loginTime: new Date()
       } as typeof sysOnlineUsers.$inferInsert)
       .$returningId();
 
@@ -381,7 +388,7 @@ export async function login(
         username: user.username,
         onlineUserId: onlineUser.id,
         accessToken,
-        refreshToken,
+        refreshToken: sessionRefreshToken
       });
     }
 
@@ -395,46 +402,52 @@ export async function login(
         system,
         browser,
         status: 1,
-        loginTime: new Date(),
+        loginTime: new Date()
       } as typeof sysLoginLogs.$inferInsert)
       .$returningId();
 
-    if (isPublicIp(ip)) {
-      void lookupIpAddress(ip)
-        .then((address) => {
+    if (env.ENABLE_IP_GEOLOCATION && isPublicIp(ip)) {
+      runBackgroundTask(
+        "auth.address_update_failed",
+        async () => {
+          const address = await lookupIpAddress(ip);
           if (!address) return;
-          void getDb()
-            .then((addressDb) =>
-              Promise.all([
-                onlineUser?.id
-                  ? addressDb
-                      .update(sysOnlineUsers)
-                      .set({ address } as Partial<typeof sysOnlineUsers.$inferInsert>)
-                      .where(eq(sysOnlineUsers.id, onlineUser.id))
-                  : Promise.resolve(),
-                loginLog?.id
-                  ? addressDb
-                      .update(sysLoginLogs)
-                      .set({ address } as Partial<typeof sysLoginLogs.$inferInsert>)
-                      .where(eq(sysLoginLogs.id, loginLog.id))
-                  : Promise.resolve(),
-              ]),
-            )
-            .catch(() => {});
-        })
-        .catch(() => {});
+          const addressDb = await getDb();
+          await Promise.all([
+            onlineUser?.id
+              ? addressDb
+                  .update(sysOnlineUsers)
+                  .set({ address } as Partial<typeof sysOnlineUsers.$inferInsert>)
+                  .where(eq(sysOnlineUsers.id, onlineUser.id))
+              : Promise.resolve(),
+            loginLog?.id
+              ? addressDb
+                  .update(sysLoginLogs)
+                  .set({ address } as Partial<typeof sysLoginLogs.$inferInsert>)
+                  .where(eq(sysLoginLogs.id, loginLog.id))
+              : Promise.resolve()
+          ]);
+        },
+        { actorId: user.id }
+      );
     }
-  } catch {
-    /* 非关键 */
+  } catch (cause) {
+    if (!credentialStored) {
+      if (onlineUserId) {
+        await db.delete(sysOnlineUsers).where(eq(sysOnlineUsers.id, onlineUserId));
+      }
+      await db.delete(authSessions).where(eq(authSessions.token, accessToken));
+      throw new ServiceUnavailableException(undefined, cause);
+    }
+    // 登录审计及地址补全失败不撤销已经创建的会话。
   }
 
   if (!credentialStored) {
     if (onlineUserId) {
-      await db
-        .delete(sysOnlineUsers)
-        .where(eq(sysOnlineUsers.id, onlineUserId));
+      await db.delete(sysOnlineUsers).where(eq(sysOnlineUsers.id, onlineUserId));
     }
-    throw { code: 10002, message: "登录凭证写入失败，请稍后重试", status: 500 };
+    await db.delete(authSessions).where(eq(authSessions.token, accessToken));
+    throw new ServiceUnavailableException();
   }
 
   return {
@@ -444,91 +457,127 @@ export async function login(
     apiPermissions: roleCodes.includes("admin") ? ["*"] : apiPermissions,
     homePath,
     accessToken,
-    refreshToken,
-    expires: formatExpires(
-      new Date(Date.now() + ACCESS_TOKEN_TTL_SECONDS * 1000),
-    ),
+    refreshToken: sessionRefreshToken,
+    expires: formatExpires(new Date(Date.now() + ACCESS_TOKEN_TTL_SECONDS * 1000))
   };
 }
 
-export async function register(
+async function createRegistration(
   username: string,
   email: string,
   password: string,
-  confirmPassword: string,
+  confirmPassword: string
 ) {
+  if (!env.ENABLE_PUBLIC_REGISTRATION) throw new ForbiddenException();
   assertPasswordPolicy(password);
   if (password !== confirmPassword) {
-    throw { code: 10001, message: "两次输入的密码不一致", status: 400 };
+    throw new ParamsException(BIZ_CODE.AUTH_PASSWORD_MISMATCH);
   }
 
   const db = await getDb();
-  const [existingUser] = await db
-    .select({ id: sysUsers.id })
-    .from(sysUsers)
-    .where(eq(sysUsers.username, username))
-    .limit(1);
-  if (existingUser) {
-    throw { code: 10001, message: "用户名已存在", status: 400 };
+  const hashedPassword = await bcrypt.hash(password, PASSWORD_HASH_ROUNDS);
+  try {
+    return await db.transaction(async tx => {
+      const [commonRole] = await tx
+        .select({ id: sysRoles.id })
+        .from(sysRoles)
+        .where(and(eq(sysRoles.code, "common"), eq(sysRoles.status, 1)))
+        .limit(1)
+        .for("share");
+      if (!commonRole) {
+        throw new ServiceUnavailableException();
+      }
+      const [result] = await tx.insert(sysUsers).values({
+        username,
+        email,
+        password: hashedPassword,
+        status: 1
+      } as typeof sysUsers.$inferInsert);
+      const userId = Number(result.insertId);
+      await tx.insert(sysUserRoles).values({ userId, roleId: commonRole.id });
+      return { id: userId };
+    });
+  } catch (cause) {
+    // Drizzle wraps the driver's duplicate-key error in a query error.
+    const driverError = cause instanceof Error && cause.cause ? cause.cause : cause;
+    if (
+      typeof driverError === "object" &&
+      driverError !== null &&
+      "code" in driverError &&
+      driverError.code === "ER_DUP_ENTRY"
+    ) {
+      throw new ApiException(BIZ_CODE.USER_EXISTS, 409);
+    }
+    throw cause;
   }
-
-  const hashedPassword = await bcrypt.hash(password, 10);
-  const [result] = await db.insert(sysUsers).values({
-    username,
-    email,
-    password: hashedPassword,
-    status: 1,
-  } as typeof sysUsers.$inferInsert);
-
-  const userId = Number(result.insertId);
-  const [commonRole] = await db
-    .select({ id: sysRoles.id })
-    .from(sysRoles)
-    .where(eq(sysRoles.code, "common"))
-    .limit(1);
-
-  if (commonRole) {
-    await db.insert(sysUserRoles).values({ userId, roleId: commonRole.id });
-  }
-
-  return { id: userId };
 }
 
-export async function refreshToken(token: string, request: Request) {
+async function renewToken(token: string, request: Request) {
   if (!token) {
-    throw { code: 10001, message: "请求参数缺失或格式不正确", status: 400 };
+    throw new ParamsException();
   }
 
   const oldCredential = await getUserCredentialByRefreshToken(token);
-  if (!oldCredential) {
-    throw { code: 10001, message: "登录状态已过期，请重新登录", status: 401 };
+  if (!oldCredential || oldCredential.accessToken === token) {
+    throw new UnauthorizedException();
   }
 
   const auth = await getAuth(request);
   const session = await auth.api.getSession({
-    headers: new Headers({ Authorization: `Bearer ${token}` }),
+    headers: new Headers({ Authorization: `Bearer ${oldCredential.accessToken}` })
   });
   if (!session || Number(session.user.legacyUserId) !== oldCredential.userId) {
-    throw { code: 10002, message: "登录状态已过期，请重新登录", status: 401 };
+    throw new UnauthorizedException();
   }
 
+  const db = await getDb();
+  const [user] = await db
+    .select({ status: sysUsers.status })
+    .from(sysUsers)
+    .where(eq(sysUsers.id, oldCredential.userId))
+    .limit(1);
+  if (!user || user.status !== 1) throw new UnauthorizedException();
+
+  const nextRefreshToken = randomBytes(32).toString("base64url");
   const replaced = await replaceUserCredential(oldCredential, {
     userId: oldCredential.userId,
     username: oldCredential.username,
     onlineUserId: oldCredential.onlineUserId,
-    accessToken: token,
-    refreshToken: token,
+    accessToken: oldCredential.accessToken,
+    refreshToken: nextRefreshToken
   });
   if (!replaced) {
-    throw { code: 10002, message: "登录凭证刷新失败，请重新登录", status: 500 };
+    throw new ServiceUnavailableException();
   }
 
   return {
-    accessToken: token,
-    refreshToken: token,
-    expires: formatExpires(
-      new Date(Date.now() + ACCESS_TOKEN_TTL_SECONDS * 1000),
-    ),
+    accessToken: oldCredential.accessToken,
+    refreshToken: nextRefreshToken,
+    expires: formatExpires(new Date(Date.now() + ACCESS_TOKEN_TTL_SECONDS * 1000))
   };
 }
 
+/** 认证依赖失败保持可重试语义，不将未知基础设施错误解释为凭证失效。 */
+async function runAuthOperation<T>(operation: () => Promise<T>): Promise<T> {
+  try {
+    return await operation();
+  } catch (cause) {
+    if (cause instanceof ApiException) throw cause;
+    throw new ServiceUnavailableException(undefined, cause);
+  }
+}
+
+/** 校验登录信息并创建可撤销会话。 */
+export function login(...args: Parameters<typeof createLogin>) {
+  return runAuthOperation(() => createLogin(...args));
+}
+
+/** 注册用户，基础设施失败不暴露内部信息。 */
+export function register(...args: Parameters<typeof createRegistration>) {
+  return runAuthOperation(() => createRegistration(...args));
+}
+
+/** 刷新访问凭证，明确失效与暂时不可用分别返回 401 与 503。 */
+export function refreshToken(...args: Parameters<typeof renewToken>) {
+  return runAuthOperation(() => renewToken(...args));
+}

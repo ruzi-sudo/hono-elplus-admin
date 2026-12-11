@@ -17,7 +17,7 @@ const Print = function (dom, options?: object): PrintFunction {
     // Callback before printing
     printBeforeFn: null,
     // Callback after printing
-    printDoneCallBack: null,
+    printDoneCallBack: null
   };
   // @ts-expect-error
   for (const key in this.conf) {
@@ -135,10 +135,7 @@ Print.prototype = {
     const iframe: HTMLIFrameElement = document.createElement("iframe");
     const f: HTMLIFrameElement = document.body.appendChild(iframe);
     iframe.id = "myIframe";
-    iframe.setAttribute(
-      "style",
-      "position:absolute;width:0;height:0;top:-10px;left:-10px;",
-    );
+    iframe.setAttribute("style", "position:absolute;width:0;height:0;top:-10px;left:-10px;");
 
     // eslint-disable-next-line prefer-const
     w = f.contentWindow || f.contentDocument;
@@ -154,22 +151,24 @@ Print.prototype = {
       removes[k].parentNode.removeChild(removes[k]);
     }
 
-    // eslint-disable-next-line @typescript-eslint/no-this-alias
-    const _this = this;
-    iframe.onload = function (): void {
-      // Before popping, callback
-      if (_this.conf.printBeforeFn) {
-        _this.conf.printBeforeFn({ doc });
-      }
-      _this.toPrint(w);
-      setTimeout(function () {
-        document.body.removeChild(iframe);
-        // After popup, callback
-        if (_this.conf.printDoneCallBack) {
-          _this.conf.printDoneCallBack();
+    iframe.addEventListener(
+      "load",
+      () => {
+        // Before popping, callback
+        if (this.conf.printBeforeFn) {
+          this.conf.printBeforeFn({ doc });
         }
-      }, 100);
-    };
+        this.toPrint(w);
+        setTimeout(() => {
+          document.body.removeChild(iframe);
+          // After popup, callback
+          if (this.conf.printDoneCallBack) {
+            this.conf.printDoneCallBack();
+          }
+        }, 100);
+      },
+      { once: true }
+    );
   },
   /**
     Print
@@ -198,10 +197,7 @@ Print.prototype = {
         }
       : function (obj) {
           return (
-            obj &&
-            typeof obj === "object" &&
-            obj.nodeType === 1 &&
-            typeof obj.nodeName === "string"
+            obj && typeof obj === "object" && obj.nodeType === 1 && typeof obj.nodeName === "string"
           );
         },
   /**
@@ -210,14 +206,14 @@ Print.prototype = {
    */
   setDomHeight(arr) {
     if (arr && arr.length) {
-      arr.forEach((name) => {
+      arr.forEach(name => {
         const domArr = document.querySelectorAll(name);
-        domArr.forEach((dom) => {
+        domArr.forEach(dom => {
           dom.style.height = dom.offsetHeight + "px";
         });
       });
     }
-  },
+  }
 };
 
 export default Print;

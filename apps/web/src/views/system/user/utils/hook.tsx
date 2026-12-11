@@ -1,44 +1,27 @@
 import "./reset.css";
+import { i18n } from "@/plugins/i18n";
+const t = i18n.global.t;
+import { statusFilter } from "../../request-payload";
 import dayjs from "dayjs";
 import editForm from "../form/index.vue";
-import { zxcvbn } from "@zxcvbn-ts/core";
+import { getPasswordStrength } from "./password-strength";
 import { message } from "@/utils/message";
 import { usePublicHooks } from "../../hooks";
 import { addDialog } from "@/components/ReDialog";
 import { hasPerms } from "@/utils/auth";
 import type { PaginationProps } from "@pureadmin/table";
 import type { FormItemProps } from "../utils/types";
-import {
-  getKeyList,
-  isAllEmpty,
-  hideTextAtIndex,
-  deviceDetection,
-} from "@pureadmin/utils";
+import { getKeyList, deviceDetection } from "@pureadmin/utils";
 import {
   getUserList,
   createUser,
   updateUser,
   deleteUser,
   batchDeleteUser,
-  resetPassword,
+  resetPassword
 } from "@/api/system";
-import {
-  ElForm,
-  ElInput,
-  ElFormItem,
-  ElProgress,
-  ElMessageBox,
-} from "element-plus";
-import {
-  type Ref,
-  h,
-  ref,
-  toRaw,
-  watch,
-  computed,
-  reactive,
-  onMounted,
-} from "vue";
+import { ElForm, ElInput, ElFormItem, ElProgress, ElMessageBox } from "element-plus";
+import { type Ref, h, ref, toRaw, watch, computed, reactive, onMounted } from "vue";
 
 export function useUser(tableRef: Ref) {
   const canAssignRoles = hasPerms("system-user:assign-role");
@@ -46,7 +29,7 @@ export function useUser(tableRef: Ref) {
   const form = reactive({
     username: "",
     email: "",
-    status: "",
+    status: ""
   });
   const formRef = ref();
   const ruleFormRef = ref();
@@ -59,34 +42,34 @@ export function useUser(tableRef: Ref) {
     total: 0,
     pageSize: 10,
     currentPage: 1,
-    background: true,
+    background: true
   });
   const sortState = reactive<{ sortBy?: "createTime"; sortOrder?: "asc" | "desc" }>({});
-  const columns: TableColumnList = [
+  const columns = computed<TableColumnList>(() => [
     {
-      label: "勾选列", // 如果需要表格多选，此处label必须设置
+      label: t("system.common.selection"), // 如果需要表格多选，此处label必须设置
       type: "selection",
       fixed: "left",
-      reserveSelection: true, // 数据刷新后保留选项
+      reserveSelection: true // 数据刷新后保留选项
     },
     {
-      label: "用户ID",
+      label: t("system.user.id"),
       prop: "id",
-      width: 90,
+      width: 90
     },
     {
-      label: "用户名称",
+      label: t("system.user.username"),
       prop: "username",
-      minWidth: 130,
+      minWidth: 130
     },
     {},
     {
-      label: "邮箱",
+      label: t("system.user.email"),
       prop: "email",
-      minWidth: 150,
+      minWidth: 150
     },
     {
-      label: "角色",
+      label: t("system.user.roles"),
       prop: "roles",
       minWidth: 120,
       cellRenderer: ({ row }) => {
@@ -94,14 +77,14 @@ export function useUser(tableRef: Ref) {
         if (!roles.length)
           return (
             <el-tag type="info" size="small">
-              未分配
+              {t("system.user.unassigned")}
             </el-tag>
           );
         const visible = roles.slice(0, 2);
         const rest = roles.slice(2);
         return (
           <span>
-            {visible.map((r) => (
+            {visible.map(r => (
               <el-tag class="mr-1" size="small">
                 {r}
               </el-tag>
@@ -113,13 +96,13 @@ export function useUser(tableRef: Ref) {
             )}
           </span>
         );
-      },
+      }
     },
     {
-      label: "状态",
+      label: t("system.common.status"),
       prop: "status",
       minWidth: 90,
-      cellRenderer: (scope) =>
+      cellRenderer: scope =>
         canEditUsers ? (
           <el-switch
             size={scope.props.size === "small" ? "small" : "default"}
@@ -127,72 +110,69 @@ export function useUser(tableRef: Ref) {
             v-model={scope.row.status}
             active-value={1}
             inactive-value={0}
-            active-text="已启用"
-            inactive-text="已停用"
+            active-text={t("system.common.enabled")}
+            inactive-text={t("system.common.disabled")}
             inline-prompt
             style={switchStyle.value}
             onChange={() => onChange(scope as any)}
           />
         ) : (
           <el-tag type={scope.row.status === 1 ? "success" : "info"} size="small">
-            {scope.row.status === 1 ? "已启用" : "已停用"}
+            {t(scope.row.status === 1 ? "system.common.enabled" : "system.common.disabled")}
           </el-tag>
-        ),
+        )
     },
     {
-      label: "创建时间",
+      label: t("system.common.createdAt"),
       minWidth: 90,
       prop: "createTime",
       sortable: "custom",
       sortOrders: ["ascending", "descending"],
-      formatter: ({ createTime }) =>
-        dayjs(createTime).format("YYYY-MM-DD HH:mm:ss"),
+      formatter: ({ createTime }) => dayjs(createTime).format("YYYY-MM-DD HH:mm:ss")
     },
     {
-      label: "操作",
+      label: t("system.common.actions"),
       fixed: "right",
       width: 180,
-      slot: "operation",
-    },
-  ];
+      slot: "operation"
+    }
+  ]);
   const buttonClass = computed(() => {
     return [
       "h-5!",
       "reset-margin",
       "text-gray-500!",
       "dark:text-white!",
-      "dark:hover:text-primary!",
+      "dark:hover:text-primary!"
     ];
   });
   // 重置的新密码
   const pwdForm = reactive({
-    newPwd: "",
+    newPwd: ""
   });
-  const pwdProgress = [
-    { color: "#e74242", text: "非常弱" },
-    { color: "#EFBD47", text: "弱" },
-    { color: "#ffa500", text: "一般" },
-    { color: "#1bbf1b", text: "强" },
-    { color: "#008000", text: "非常强" },
-  ];
+  const pwdProgress = computed(() => [
+    { color: "#e74242", text: t("system.user.strengthVeryWeak") },
+    { color: "#EFBD47", text: t("system.user.strengthWeak") },
+    { color: "#ffa500", text: t("system.user.strengthFair") },
+    { color: "#1bbf1b", text: t("system.user.strengthStrong") },
+    { color: "#008000", text: t("system.user.strengthVeryStrong") }
+  ]);
   // 当前密码强度（0-4）
   const curScore = ref();
   async function onChange({ row, index }) {
     try {
       await ElMessageBox.confirm(
-        `确认要<strong>${
-          row.status === 0 ? "停用" : "启用"
-        }</strong><strong style='color:var(--el-color-primary)'>${
-          row.username
-        }</strong>用户吗?`,
-        "系统提示",
+        t("system.user.confirmStatus", {
+          action: t(row.status === 0 ? "system.common.disable" : "system.common.enable"),
+          name: row.username
+        }),
+        t("system.common.notice"),
         {
-          confirmButtonText: "确定",
-          cancelButtonText: "取消",
+          confirmButtonText: t("system.common.confirm"),
+          cancelButtonText: t("system.common.cancel"),
           type: "warning",
-          dangerouslyUseHTMLString: true,
-          draggable: true,
-        },
+          draggable: true
+        }
       );
     } catch {
       row.status === 0 ? (row.status = 1) : (row.status = 0);
@@ -201,15 +181,15 @@ export function useUser(tableRef: Ref) {
 
     switchLoadMap.value[index] = {
       ...switchLoadMap.value[index],
-      loading: true,
+      loading: true
     };
     const { code } = await updateUser({ id: row.id, status: row.status });
     switchLoadMap.value[index] = {
       ...switchLoadMap.value[index],
-      loading: false,
+      loading: false
     };
     if (code === 0) {
-      message("已成功修改用户状态", { type: "success" });
+      message(t("system.user.statusUpdated"), { type: "success" });
     } else {
       row.status === 0 ? (row.status = 1) : (row.status = 0);
     }
@@ -218,7 +198,7 @@ export function useUser(tableRef: Ref) {
   async function handleDelete(row) {
     const { code } = await deleteUser({ id: row.id });
     if (code === 0) {
-      message(`已删除用户 ${row.username}`, { type: "success" });
+      message(t("system.user.deleted", { name: row.username }), { type: "success" });
       onSearch();
     }
   }
@@ -236,7 +216,8 @@ export function useUser(tableRef: Ref) {
 
   function handleSortChange({ prop, order }) {
     sortState.sortBy = order ? prop : undefined;
-    sortState.sortOrder = order === "ascending" ? "asc" : order === "descending" ? "desc" : undefined;
+    sortState.sortOrder =
+      order === "ascending" ? "asc" : order === "descending" ? "desc" : undefined;
     pagination.currentPage = 1;
     onSearch();
   }
@@ -259,11 +240,10 @@ export function useUser(tableRef: Ref) {
   async function onbatchDel() {
     const curSelected = tableRef.value.getTableRef().getSelectionRows();
     const ids = getKeyList(curSelected, "id");
-    if (!ids.length)
-      return message("请先选择要删除的用户", { type: "warning" });
+    if (!ids.length) return message(t("system.user.selectToDelete"), { type: "warning" });
     const { code } = await batchDeleteUser({ ids });
     if (code === 0) {
-      message(`已删除 ${ids.length} 个用户`, { type: "success" });
+      message(t("system.user.batchDeleted", { count: ids.length }), { type: "success" });
       tableRef.value.getTableRef().clearSelection();
       onSearch();
     }
@@ -273,9 +253,10 @@ export function useUser(tableRef: Ref) {
     loading.value = true;
     const { code, data } = await getUserList({
       ...toRaw(form),
+      status: statusFilter(form.status),
       ...sortState,
       pageNum: pagination.currentPage,
-      pageSize: pagination.pageSize,
+      pageSize: pagination.pageSize
     });
     if (code === 0) {
       dataList.value = data.list;
@@ -289,15 +270,17 @@ export function useUser(tableRef: Ref) {
     }, 500);
   }
 
-  const resetForm = (formEl) => {
+  const resetForm = formEl => {
     if (!formEl) return;
     formEl.resetFields();
     onSearch();
   };
 
-  function openDialog(title = "新增", row?: FormItemProps) {
+  function openDialog(title = "add", row?: FormItemProps) {
     addDialog({
-      title: `${title}用户`,
+      get title() {
+        return t(title === "add" ? "system.user.add" : "system.user.edit");
+      },
       props: {
         formInline: {
           title,
@@ -306,11 +289,11 @@ export function useUser(tableRef: Ref) {
           password: row?.password ?? "",
           email: row?.email ?? "",
           roleIds: canAssignRoles
-            ? row?.roleIds ?? (title === "新增" ? [2] : undefined)
+            ? (row?.roleIds ?? (title === "add" ? [2] : undefined))
             : undefined,
           status: row?.status ?? 1,
-          remark: row?.remark ?? "",
-        },
+          remark: row?.remark ?? ""
+        }
       },
       width: "46%",
       draggable: true,
@@ -321,46 +304,44 @@ export function useUser(tableRef: Ref) {
       beforeSure: async (done, { options }) => {
         const FormRef = formRef.value.getRef();
         const curData = options.props.formInline as FormItemProps;
-        FormRef.validate(async (valid) => {
+        FormRef.validate(async valid => {
           if (valid) {
             const payload = { ...curData };
             if (!canAssignRoles) delete payload.roleIds;
-            if (title === "新增") {
-              const { code, message: msg } = await createUser(payload);
+            if (title === "add") {
+              const { code, msg } = await createUser(payload);
               if (code !== 0) {
-                message(msg || "创建失败", { type: "error" });
+                message(msg || t("system.common.createFailed"), { type: "error" });
                 return;
               }
-              message(`已新增用户 ${curData.username}`, { type: "success" });
+              message(t("system.user.created", { name: curData.username }), { type: "success" });
             } else {
-              const { code, message: msg } = await updateUser({
+              const { code, msg } = await updateUser({
                 id: curData.id,
-                ...payload,
+                ...payload
               });
               if (code !== 0) {
-                message(msg || "修改失败", { type: "error" });
+                message(msg || t("system.common.updateFailed"), { type: "error" });
                 return;
               }
-              message(`已修改用户 ${curData.username}`, { type: "success" });
+              message(t("system.user.updated", { name: curData.username }), { type: "success" });
             }
             done();
             onSearch();
           }
         });
-      },
+      }
     });
   }
 
-  watch(
-    pwdForm,
-    ({ newPwd }) =>
-      (curScore.value = isAllEmpty(newPwd) ? -1 : zxcvbn(newPwd).score),
-  );
+  watch(pwdForm, ({ newPwd }) => (curScore.value = getPasswordStrength(newPwd)));
 
   /** 重置密码 */
   function handleReset(row) {
     addDialog({
-      title: `重置 ${row.username} 用户的密码`,
+      get title() {
+        return t("system.user.resetPasswordTitle", { name: row.username });
+      },
       width: "30%",
       draggable: true,
       closeOnClickModal: false,
@@ -373,9 +354,9 @@ export function useUser(tableRef: Ref) {
               rules={[
                 {
                   required: true,
-                  message: "请输入新密码",
-                  trigger: "blur",
-                },
+                  message: t("system.user.enterNewPassword"),
+                  trigger: "blur"
+                }
               ]}
             >
               <ElInput
@@ -383,16 +364,13 @@ export function useUser(tableRef: Ref) {
                 show-password
                 type="password"
                 v-model={pwdForm.newPwd}
-                placeholder="请输入新密码"
+                placeholder={t("system.user.enterNewPassword")}
               />
             </ElFormItem>
           </ElForm>
           <div class="my-4 flex">
-            {pwdProgress.map(({ color, text }, idx) => (
-              <div
-                class="w-[19vw]"
-                style={{ marginLeft: idx !== 0 ? "4px" : 0 }}
-              >
+            {pwdProgress.value.map(({ color, text }, idx) => (
+              <div class="w-[19vw]" style={{ marginLeft: idx !== 0 ? "4px" : 0 }}>
                 <ElProgress
                   striped
                   striped-flow
@@ -402,10 +380,7 @@ export function useUser(tableRef: Ref) {
                   stroke-width={10}
                   show-text={false}
                 />
-                <p
-                  class="text-center"
-                  style={{ color: curScore.value === idx ? color : "" }}
-                >
+                <p class="text-center" style={{ color: curScore.value === idx ? color : "" }}>
                   {text}
                 </p>
               </div>
@@ -414,25 +389,25 @@ export function useUser(tableRef: Ref) {
         </>
       ),
       closeCallBack: () => (pwdForm.newPwd = ""),
-      beforeSure: async (done) => {
-        ruleFormRef.value.validate(async (valid) => {
+      beforeSure: async done => {
+        ruleFormRef.value.validate(async valid => {
           if (valid) {
-            const { code, message: msg } = await resetPassword({
+            const { code, msg } = await resetPassword({
               id: row.id,
-              password: pwdForm.newPwd,
+              password: pwdForm.newPwd
             });
             if (code !== 0) {
-              message(msg || "重置失败", { type: "error" });
+              message(msg || t("system.common.resetFailed"), { type: "error" });
               return;
             }
-            message(`已成功重置 ${row.username} 用户的密码`, {
-              type: "success",
+            message(t("system.user.passwordReset", { name: row.username }), {
+              type: "success"
             });
             done();
             onSearch();
           }
         });
-      },
+      }
     });
   }
 
@@ -459,6 +434,6 @@ export function useUser(tableRef: Ref) {
     onSelectionCancel,
     handleCurrentChange,
     handleSortChange,
-    handleSelectionChange,
+    handleSelectionChange
   };
 }

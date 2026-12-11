@@ -1,15 +1,16 @@
 import type { Context, Next } from "hono";
 import { and, eq } from "drizzle-orm";
+import { BIZ_CODE } from "@hono-elplus-admin/shared";
 import { ForbiddenException } from "../common/exception";
-import { getDb } from "../db";
+import { getDb } from "@hono-elplus-admin/db";
 import {
   sysApiPermissions,
   sysPages,
   sysRoleApiPermissions,
   sysRolePages,
   sysRoles,
-  sysUserRoles,
-} from "../db/schema";
+  sysUserRoles
+} from "@hono-elplus-admin/db/schema";
 import { getAuthenticatedUser, type AuthenticatedUser } from "./auth";
 
 export function isSystemAdmin(user: AuthenticatedUser): boolean {
@@ -18,14 +19,11 @@ export function isSystemAdmin(user: AuthenticatedUser): boolean {
 
 export function assertSystemAdmin(user: AuthenticatedUser): void {
   if (!isSystemAdmin(user)) {
-    throw new ForbiddenException("只有管理员可以执行此操作");
+    throw new ForbiddenException(BIZ_CODE.PERMISSION_ADMIN_ONLY);
   }
 }
 
-export async function hasButtonPermission(
-  userId: number,
-  permission: string,
-): Promise<boolean> {
+export async function hasButtonPermission(userId: number, permission: string): Promise<boolean> {
   const db = await getDb();
   const [row] = await db
     .select({ id: sysPages.id })
@@ -39,8 +37,8 @@ export async function hasButtonPermission(
         eq(sysPages.auths, permission),
         eq(sysPages.menuType, 1),
         eq(sysPages.status, 1),
-        eq(sysRoles.status, 1),
-      ),
+        eq(sysRoles.status, 1)
+      )
     )
     .limit(1);
 
@@ -50,7 +48,7 @@ export async function hasButtonPermission(
 export async function hasApiPermission(
   userId: number,
   method: string,
-  path: string,
+  path: string
 ): Promise<boolean> {
   const db = await getDb();
   const [row] = await db
@@ -58,12 +56,9 @@ export async function hasApiPermission(
     .from(sysApiPermissions)
     .innerJoin(
       sysRoleApiPermissions,
-      eq(sysApiPermissions.id, sysRoleApiPermissions.apiPermissionId),
+      eq(sysApiPermissions.id, sysRoleApiPermissions.apiPermissionId)
     )
-    .innerJoin(
-      sysUserRoles,
-      eq(sysRoleApiPermissions.roleId, sysUserRoles.roleId),
-    )
+    .innerJoin(sysUserRoles, eq(sysRoleApiPermissions.roleId, sysUserRoles.roleId))
     .innerJoin(sysRoles, eq(sysRoleApiPermissions.roleId, sysRoles.id))
     .where(
       and(
@@ -71,8 +66,8 @@ export async function hasApiPermission(
         eq(sysApiPermissions.method, method),
         eq(sysApiPermissions.path, path),
         eq(sysApiPermissions.status, 1),
-        eq(sysRoles.status, 1),
-      ),
+        eq(sysRoles.status, 1)
+      )
     )
     .limit(1);
 
@@ -81,34 +76,29 @@ export async function hasApiPermission(
 
 export async function assertButtonPermission(
   user: AuthenticatedUser,
-  permission: string,
+  permission: string
 ): Promise<void> {
-  if (
-    !isSystemAdmin(user) &&
-    !(await hasButtonPermission(user.userId, permission))
-  ) {
-    throw new ForbiddenException(`缺少按钮权限 ${permission}`);
+  if (!isSystemAdmin(user) && !(await hasButtonPermission(user.userId, permission))) {
+    throw new ForbiddenException();
   }
 }
 
 export async function assertApiPermission(
   user: AuthenticatedUser,
   method: string,
-  path: string,
+  path: string
 ): Promise<void> {
-  if (
-    !isSystemAdmin(user) &&
-    !(await hasApiPermission(user.userId, method, path))
-  ) {
-    throw new ForbiddenException(`缺少接口权限 ${method} ${path}`);
+  if (!isSystemAdmin(user) && !(await hasApiPermission(user.userId, method, path))) {
+    throw new ForbiddenException();
   }
 }
 
-export function requireApiPermission() {
+/** Authorize the registered route template, including parameterized paths. */
+export function requireApiPermission(routePath: string) {
   return async (c: Context, next: Next) => {
     const user = getAuthenticatedUser(c);
-    const method = c.req.method;
-    const path = c.req.path.replace(/^\/api(?=\/|$)/, "") || "/";
+    const method = c.req.method === "HEAD" ? "GET" : c.req.method;
+    const path = routePath.replace(/^\/api(?=\/|$)/, "") || "/";
     await assertApiPermission(user, method, path);
     await next();
   };

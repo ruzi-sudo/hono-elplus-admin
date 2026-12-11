@@ -1,9 +1,23 @@
 import { computed, shallowRef } from "vue";
+import { i18n } from "@/plugins/i18n";
+const t = i18n.global.t;
 import {
   getRoleApiPermissionIds,
   saveRoleApiPermissions,
-  type ApiPermissionRole,
+  type ApiPermissionRole
 } from "@/api/system";
+
+/** 从异常中提取消息，缺少字符串消息时使用回退文案。 */
+function errorMessage(cause: unknown, fallback: string) {
+  if (cause && typeof cause === "object" && "msg" in cause && typeof cause.msg === "string")
+    return cause.msg;
+  return cause &&
+    typeof cause === "object" &&
+    "message" in cause &&
+    typeof cause.message === "string"
+    ? cause.message
+    : fallback;
+}
 
 export function useRoleApiGrants() {
   const role = shallowRef<ApiPermissionRole>();
@@ -19,14 +33,9 @@ export function useRoleApiGrants() {
   const ready = computed(() => role.value !== undefined && loadedRoleId.value === role.value.id);
   const changes = computed(() => ({
     added: [...selectedIds.value].filter(id => !savedIds.value.has(id)).length,
-    removed: [...savedIds.value].filter(id => !selectedIds.value.has(id)).length,
+    removed: [...savedIds.value].filter(id => !selectedIds.value.has(id)).length
   }));
   const dirty = computed(() => changes.value.added + changes.value.removed > 0);
-
-  function errorMessage(cause: unknown, fallback: string) {
-    return cause && typeof cause === "object" && "message" in cause && typeof cause.message === "string"
-      ? cause.message : fallback;
-  }
 
   async function load(nextRole: ApiPermissionRole) {
     if (saving.value) return;
@@ -42,14 +51,15 @@ export function useRoleApiGrants() {
       const result = await getRoleApiPermissionIds({ id: nextRole.id });
       if (version !== requestVersion) return;
       if (result.code !== 0 || !Array.isArray(result.data?.apiPermissionIds)) {
-        throw new Error(result.message || "接口授权加载失败");
+        throw new Error(result.msg || t("system.api.grantsLoadFailed"));
       }
       const ids = new Set(result.data.apiPermissionIds);
       selectedIds.value = ids;
       savedIds.value = ids;
       loadedRoleId.value = nextRole.id;
     } catch (cause) {
-      if (version === requestVersion) loadError.value = errorMessage(cause, "接口授权加载失败");
+      if (version === requestVersion)
+        loadError.value = errorMessage(cause, t("system.api.grantsLoadFailed"));
     } finally {
       if (version === requestVersion) loading.value = false;
     }
@@ -78,12 +88,15 @@ export function useRoleApiGrants() {
     saving.value = true;
     saveError.value = "";
     try {
-      const result = await saveRoleApiPermissions({ id: role.value.id, apiPermissionIds: [...ids] });
-      if (result.code !== 0) throw new Error(result.message || "接口授权保存失败");
+      const result = await saveRoleApiPermissions({
+        id: role.value.id,
+        apiPermissionIds: [...ids]
+      });
+      if (result.code !== 0) throw new Error(result.msg || t("system.api.grantsSaveFailed"));
       savedIds.value = ids;
       return true;
     } catch (cause) {
-      saveError.value = errorMessage(cause, "接口授权保存失败");
+      saveError.value = errorMessage(cause, t("system.api.grantsSaveFailed"));
       return false;
     } finally {
       saving.value = false;
@@ -91,7 +104,18 @@ export function useRoleApiGrants() {
   }
 
   return {
-    role, selectedIds, loading, saving, loadError, saveError,
-    ready, changes, dirty, load, update, discard, save,
+    role,
+    selectedIds,
+    loading,
+    saving,
+    loadError,
+    saveError,
+    ready,
+    changes,
+    dirty,
+    load,
+    update,
+    discard,
+    save
   };
 }

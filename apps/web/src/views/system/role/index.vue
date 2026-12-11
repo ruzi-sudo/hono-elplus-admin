@@ -1,14 +1,11 @@
 <script setup lang="ts">
+import { useI18n } from "vue-i18n";
+const { t } = useI18n();
 import { useRole } from "./utils/hook";
 import { ref, computed, nextTick, onMounted } from "vue";
 import { PureTableBar } from "@/components/RePureTableBar";
 import { useRenderIcon } from "@/components/ReIcon/src/hooks";
-import {
-  delay,
-  subBefore,
-  deviceDetection,
-  useResizeObserver,
-} from "@pureadmin/utils";
+import { delay, subBefore, deviceDetection, useResizeObserver } from "@pureadmin/utils";
 
 // import Database from "~icons/ri/database-2-line";
 // import More from "~icons/ep/more-filled";
@@ -21,7 +18,7 @@ import Close from "~icons/ep/close";
 import Check from "~icons/ep/check";
 
 defineOptions({
-  name: "SystemRole",
+  name: "SystemRole"
 });
 
 const iconClass = computed(() => {
@@ -34,7 +31,7 @@ const iconClass = computed(() => {
     "transition-colors",
     "hover:bg-[#0000000f]",
     "dark:hover:bg-[#ffffff1f]",
-    "dark:hover:text-[#ffffffd9]",
+    "dark:hover:text-[#ffffffd9]"
   ];
 });
 
@@ -80,7 +77,7 @@ const {
   // handleDatabase,
   handleSizeChange,
   handleCurrentChange,
-  handleSortChange,
+  handleSortChange
 } = useRole(treeRef);
 
 onMounted(() => {
@@ -89,10 +86,7 @@ onMounted(() => {
     delay(60).then(() => {
       if (!tableRef.value) return;
       treeHeight.value = parseFloat(
-        subBefore(
-          tableRef.value.getTableDoms().tableWrapper.style.height,
-          "px",
-        ),
+        subBefore(tableRef.value.getTableDoms().tableWrapper.style.height, "px")
       );
     });
   });
@@ -107,18 +101,18 @@ onMounted(() => {
       :model="form"
       class="search-form bg-bg_color w-full pl-8 pt-3 overflow-auto"
     >
-      <el-form-item label="角色名称：" prop="name">
+      <el-form-item :label="t('system.role.name')" prop="name">
         <el-input
           v-model="form.name"
-          placeholder="请输入角色名称"
+          :placeholder="t('system.role.enterName')"
           clearable
           class="w-45!"
         />
       </el-form-item>
-      <el-form-item label="角色标识：" prop="code">
+      <el-form-item :label="t('system.role.code')" prop="code">
         <el-select
           v-model="form.code"
-          placeholder="请选择角色标识"
+          :placeholder="t('system.role.selectCode')"
           clearable
           multiple
           collapse-tags
@@ -128,15 +122,15 @@ onMounted(() => {
           <el-option label="common" value="common" />
         </el-select>
       </el-form-item>
-      <el-form-item label="状态：" prop="status">
+      <el-form-item :label="t('system.common.status')" prop="status">
         <el-select
           v-model="form.status"
-          placeholder="请选择状态"
+          :placeholder="t('system.common.selectStatus')"
           clearable
           class="w-45!"
         >
-          <el-option label="已启用" value="1" />
-          <el-option label="已停用" value="0" />
+          <el-option :label="t('system.common.enabled')" value="1" />
+          <el-option :label="t('system.common.disabled')" value="0" />
         </el-select>
       </el-form-item>
       <el-form-item>
@@ -146,33 +140,26 @@ onMounted(() => {
           :loading="loading"
           @click="onSearch"
         >
-          搜索
+          {{ t("system.common.search") }}
         </el-button>
         <el-button :icon="useRenderIcon(Refresh)" @click="resetForm(formRef)">
-          重置
+          {{ t("system.common.reset") }}
         </el-button>
       </el-form-item>
     </el-form>
 
-    <div
-      ref="contentRef"
-      :class="['flex', deviceDetection() ? 'flex-wrap' : '']"
-    >
+    <div ref="contentRef" :class="['flex', deviceDetection() ? 'flex-wrap' : '']">
       <PureTableBar
         :class="[isShow && !deviceDetection() ? 'w-[60vw]!' : 'w-full']"
         style="transition: width 220ms cubic-bezier(0.4, 0, 0.2, 1)"
-        title="角色管理"
+        :title="t('system.role.management')"
         :columns="columns"
         @refresh="onSearch"
       >
         <template #buttons>
           <Auth value="system-role:add">
-            <el-button
-              type="primary"
-              :icon="useRenderIcon(AddFill)"
-              @click="openDialog()"
-            >
-              新增角色
+            <el-button type="primary" :icon="useRenderIcon(AddFill)" @click="openDialog()">
+              {{ t("system.role.add") }}
             </el-button>
           </Auth>
         </template>
@@ -192,7 +179,7 @@ onMounted(() => {
             :pagination="{ ...pagination, size }"
             :header-cell-style="{
               background: 'var(--el-fill-color-light)',
-              color: 'var(--el-text-color-primary)',
+              color: 'var(--el-text-color-primary)'
             }"
             @page-size-change="handleSizeChange"
             @page-current-change="handleCurrentChange"
@@ -207,14 +194,14 @@ onMounted(() => {
                   :size="size"
                   :icon="useRenderIcon(EditPen)"
                   :disabled="row.code === 'admin' || row.code === 'common'"
-                  @click="openDialog('修改', row)"
+                  @click="openDialog('edit', row)"
                 >
-                  修改
+                  {{ t("system.common.edit") }}
                 </el-button>
               </Auth>
               <Auth value="system-role:delete">
                 <el-popconfirm
-                  :title="`是否确认删除角色名称为${row.name}的这条数据`"
+                  :title="t('system.role.confirmDelete', { name: row.name })"
                   @confirm="handleDelete(row)"
                 >
                   <template #reference>
@@ -226,7 +213,7 @@ onMounted(() => {
                       :disabled="row.code === 'admin' || row.code === 'common'"
                       :icon="useRenderIcon(Delete)"
                     >
-                      删除
+                      {{ t("system.common.delete") }}
                     </el-button>
                   </template>
                 </el-popconfirm>
@@ -240,7 +227,7 @@ onMounted(() => {
                   :icon="useRenderIcon(Menu)"
                   @click="handleMenu(row)"
                 >
-                  权限
+                  {{ t("system.role.permissions") }}
                 </el-button>
               </Auth>
               <!-- <el-dropdown>
@@ -262,7 +249,7 @@ onMounted(() => {
                       :icon="useRenderIcon(Menu)"
                       @click="handleMenu"
                     >
-                      菜单权限
+                      {{ t('system.role.menuPermissions') }}
                     </el-button>
                   </el-dropdown-item>
                   <el-dropdown-item>
@@ -274,7 +261,7 @@ onMounted(() => {
                       :icon="useRenderIcon(Database)"
                       @click="handleDatabase"
                     >
-                      数据权限
+                      {{ t('system.role.dataPermissions') }}
                     </el-button>
                   </el-dropdown-item>
                 </el-dropdown-menu>
@@ -294,7 +281,7 @@ onMounted(() => {
             <span :class="iconClass">
               <IconifyIconOffline
                 v-tippy="{
-                  content: '关闭',
+                  content: t('system.common.close')
                 }"
                 class="dark:text-white"
                 width="18px"
@@ -308,8 +295,8 @@ onMounted(() => {
                 class="ml-2"
                 link
                 type="primary"
-                title="保存权限配置"
-                aria-label="保存权限配置"
+                :title="t('system.role.savePermissions')"
+                :aria-label="t('system.role.savePermissions')"
                 :icon="useRenderIcon(Check)"
                 :disabled="!menuReady || menuSaving"
                 @click="handleSave"
@@ -317,27 +304,29 @@ onMounted(() => {
             </Auth>
           </div>
           <p class="font-bold truncate">
-            权限配置（页面与按钮）
+            {{ t("system.role.permissionSettings") }}
             {{ `${curRow?.name ? `（${curRow.name}）` : ""}` }}
           </p>
         </div>
         <el-alert v-if="menuError" :title="menuError" type="error" show-icon>
-          <el-button link type="primary" @click="handleMenu(curRow)">重试</el-button>
+          <el-button link type="primary" @click="handleMenu(curRow)">{{
+            t("system.common.retry")
+          }}</el-button>
         </el-alert>
         <el-skeleton v-if="menuLoading" :rows="4" animated />
         <el-tabs v-show="menuReady" v-model="menuTab" v-loading="menuSaving" stretch>
-          <el-tab-pane label="页面与按钮权限" name="menu">
+          <el-tab-pane :label="t('system.role.pagePermissions')" name="menu">
             <el-input
               v-model="treeSearchValue"
-              placeholder="请输入菜单进行搜索"
+              :placeholder="t('system.role.searchMenus')"
               class="mb-1"
               clearable
               @input="onQueryChanged"
             />
             <div class="flex flex-wrap">
-              <el-checkbox v-model="isExpandAll" label="展开/折叠" />
-              <el-checkbox v-model="isSelectAll" label="全选/全不选" />
-              <el-checkbox v-model="isLinkage" label="父子联动" />
+              <el-checkbox v-model="isExpandAll" :label="t('system.role.expandCollapse')" />
+              <el-checkbox v-model="isSelectAll" :label="t('system.role.selectAll')" />
+              <el-checkbox v-model="isLinkage" :label="t('system.role.linkParents')" />
             </div>
             <el-tree-v2
               ref="treeRef"
@@ -354,16 +343,16 @@ onMounted(() => {
               </template>
             </el-tree-v2>
           </el-tab-pane>
-          <el-tab-pane label="角色首页" name="home">
+          <el-tab-pane :label="t('system.role.homePage')" name="home">
             <el-form label-position="top" class="pt-2">
-              <el-form-item label="登录首页">
+              <el-form-item :label="t('system.role.loginHome')">
                 <el-select
                   v-if="homePageOptions.length > 0"
                   v-model="homePageId"
                   class="w-full"
                   clearable
                   filterable
-                  placeholder="请选择角色首页"
+                  :placeholder="t('system.role.selectHome')"
                 >
                   <el-option
                     v-for="item in homePageOptions"
@@ -382,7 +371,7 @@ onMounted(() => {
                 <el-empty
                   v-else
                   class="w-full py-6"
-                  description="暂无可用页面"
+                  :description="t('system.role.noPages')"
                   :image-size="72"
                 />
               </el-form-item>

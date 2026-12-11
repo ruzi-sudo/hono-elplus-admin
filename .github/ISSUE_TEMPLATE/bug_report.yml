@@ -1,0 +1,37 @@
+name: Bug 报告
+description: 反馈系统或模板中的 Bug
+title: "fix(<scope>): "
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: module
+    attributes:
+      label: 所属模块
+      options:
+        - apps/web
+        - apps/server
+        - apps/openapi
+        - packages/db
+        - packages/shared
+        - packages/api
+        - scripts / docker / ci
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: 复现步骤
+      placeholder: "1. 执行 ...\n2. 访问 ...\n3. 出现报错 ..."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 预期行为与实际行为
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 报错日志 / X-Request-Id
+      placeholder: 请粘贴脱敏后的日志或 X-Request-Id

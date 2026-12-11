@@ -1,0 +1,25 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Debug Server (8080)",
+      "type": "node",
+      "request": "launch",
+      "cwd": "${workspaceFolder}/apps/server",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["--import", "tsx", "src/bootstrap.ts"],
+      "console": "integratedTerminal",
+      "skipFiles": ["<node_internals>/**"]
+    },
+    {
+      "name": "Debug OpenAPI (8081)",
+      "type": "node",
+      "request": "launch",
+      "cwd": "${workspaceFolder}/apps/openapi",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["--import", "tsx", "src/bootstrap.ts"],
+      "console": "integratedTerminal",
+      "skipFiles": ["<node_internals>/**"]
+    }
+  ]
+}

@@ -1,9 +1,6 @@
-import { createRoute } from "@hono/zod-openapi";
-import { ErrorResponseSchema, ForbiddenResponse } from "../../common/schemas";
-import {
-  ResetMinePasswordSchema,
-  UpdateMineSchema,
-} from "./dashboard.schemas";
+import { createRoute, z } from "@hono/zod-openapi";
+import { ErrorResponseSchema, ForbiddenResponse, successResponse } from "../../common/schemas";
+import { ResetMinePasswordSchema, UpdateMineSchema } from "./dashboard.schemas";
 
 export const getCardList = createRoute({
   method: "post",
@@ -13,10 +10,10 @@ export const getCardList = createRoute({
     "200": { description: "卡片列表" },
     "401": {
       description: "未授权",
-      content: { "application/json": { schema: ErrorResponseSchema } },
+      content: { "application/json": { schema: ErrorResponseSchema } }
     },
-    "403": ForbiddenResponse,
-  },
+    "403": ForbiddenResponse
+  }
 });
 export const getMapInfo = createRoute({
   method: "get",
@@ -26,10 +23,10 @@ export const getMapInfo = createRoute({
     "200": { description: "地图信息" },
     "401": {
       description: "未授权",
-      content: { "application/json": { schema: ErrorResponseSchema } },
+      content: { "application/json": { schema: ErrorResponseSchema } }
     },
-    "403": ForbiddenResponse,
-  },
+    "403": ForbiddenResponse
+  }
 });
 
 export const getMine = createRoute({
@@ -37,12 +34,25 @@ export const getMine = createRoute({
   path: "/mine",
   tags: ["dashboard"],
   responses: {
-    "200": { description: "个人信息" },
+    200: successResponse(
+      "个人信息",
+      z.object({
+        id: z.number(),
+        username: z.string(),
+        email: z.string(),
+        status: z.number(),
+        roleIds: z.array(z.number()),
+        roles: z.array(z.string()),
+        roleNames: z.array(z.string()),
+        remark: z.string(),
+        description: z.string()
+      })
+    ),
     "401": {
       description: "未授权",
-      content: { "application/json": { schema: ErrorResponseSchema } },
-    },
-  },
+      content: { "application/json": { schema: ErrorResponseSchema } }
+    }
+  }
 });
 
 export const updateMine = createRoute({
@@ -53,22 +63,22 @@ export const updateMine = createRoute({
     body: {
       content: {
         "application/json": {
-          schema: UpdateMineSchema,
-        },
-      },
-    },
+          schema: UpdateMineSchema
+        }
+      }
+    }
   },
   responses: {
-    "200": { description: "更新个人信息成功" },
+    200: successResponse("更新个人信息成功", z.object({})),
     "400": {
       description: "参数错误",
-      content: { "application/json": { schema: ErrorResponseSchema } },
+      content: { "application/json": { schema: ErrorResponseSchema } }
     },
     "401": {
       description: "未授权",
-      content: { "application/json": { schema: ErrorResponseSchema } },
-    },
-  },
+      content: { "application/json": { schema: ErrorResponseSchema } }
+    }
+  }
 });
 
 export const resetMinePassword = createRoute({
@@ -79,20 +89,20 @@ export const resetMinePassword = createRoute({
     body: {
       content: {
         "application/json": {
-          schema: ResetMinePasswordSchema,
-        },
-      },
-    },
+          schema: ResetMinePasswordSchema
+        }
+      }
+    }
   },
   responses: {
-    "200": { description: "更新密码成功" },
+    200: successResponse("更新密码成功", z.object({})),
     "400": {
       description: "参数错误",
-      content: { "application/json": { schema: ErrorResponseSchema } },
+      content: { "application/json": { schema: ErrorResponseSchema } }
     },
     "401": {
       description: "未授权",
-      content: { "application/json": { schema: ErrorResponseSchema } },
-    },
-  },
+      content: { "application/json": { schema: ErrorResponseSchema } }
+    }
+  }
 });

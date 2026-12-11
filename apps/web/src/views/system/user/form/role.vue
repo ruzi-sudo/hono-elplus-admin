@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useI18n } from "vue-i18n";
+const { t } = useI18n();
 import { ref } from "vue";
 import ReCol from "@/components/ReCol";
 import { RoleFormProps } from "../utils/types";
@@ -8,8 +10,8 @@ const props = withDefaults(defineProps<RoleFormProps>(), {
     username: "",
     nickname: "",
     roleOptions: [],
-    ids: [],
-  }),
+    ids: []
+  })
 });
 
 const newFormInline = ref(props.formInline);
@@ -19,20 +21,20 @@ const newFormInline = ref(props.formInline);
   <el-form :model="newFormInline">
     <el-row :gutter="30">
       <!-- <re-col>
-        <el-form-item label="用户名称" prop="username">
+        <el-form-item :label="t('system.user.username')" prop="username">
           <el-input disabled v-model="newFormInline.username" />
         </el-form-item>
       </re-col> -->
       <re-col>
-        <el-form-item label="用户昵称" prop="nickname">
+        <el-form-item :label="t('system.user.nickname')" prop="nickname">
           <el-input v-model="newFormInline.nickname" disabled />
         </el-form-item>
       </re-col>
       <re-col>
-        <el-form-item label="角色列表" prop="ids">
+        <el-form-item :label="t('system.role.list')" prop="ids">
           <el-select
             v-model="newFormInline.ids"
-            placeholder="请选择"
+            :placeholder="t('system.common.select')"
             class="w-full"
             clearable
             multiple

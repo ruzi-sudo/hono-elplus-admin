@@ -2,6 +2,7 @@ import Cookies from "js-cookie";
 import { useUserStoreHook } from "@/store/modules/user";
 import { storageLocal, isString, isIncludeAllChildren } from "@pureadmin/utils";
 import { getAsyncRoutesCacheKey } from "@/router/async-route-cache";
+import { parseStoredToken, parseStoredUser } from "./session-schema";
 
 export interface DataInfo<T> {
   /** token */
@@ -34,12 +35,32 @@ export const TokenKey = "authorized-token";
  * */
 export const multipleTabsKey = "multiple-tabs";
 
+/** Parse supported expiration values without treating malformed dates as valid sessions. */
+export function parseExpiration(value: unknown): number {
+  if (typeof value === "number") return Number.isFinite(value) ? value : 0;
+  if (typeof value !== "string" || value.trim() === "") return 0;
+  const timestamp = Date.parse(value);
+  return Number.isFinite(timestamp) ? timestamp : 0;
+}
+
 /** 获取`token` */
-export function getToken(): DataInfo<number> {
-  // 此处与`TokenKey`相同，此写法解决初始化时`Cookies`中不存在`TokenKey`报错
-  return Cookies.get(TokenKey)
-    ? JSON.parse(Cookies.get(TokenKey))
-    : storageLocal().getItem(userKey);
+export function getToken(): DataInfo<number> | undefined {
+  const cookie = Cookies.get(TokenKey);
+  if (cookie !== undefined) return parseStoredToken(cookie);
+  const user = getStoredUser();
+  // user-info deliberately stores only the refresh credential, not the access token.
+  return user
+    ? { ...user, accessToken: "", refreshToken: user.refreshToken, expires: 0 }
+    : undefined;
+}
+
+/** Read and validate identity metadata at the browser storage boundary. */
+export function getStoredUser() {
+  try {
+    return parseStoredUser(storageLocal().getItem<unknown>(userKey));
+  } catch {
+    return undefined;
+  }
 }
 
 /**
@@ -52,34 +73,29 @@ export function setToken(data: DataInfo<Date | string>) {
   let expires = 0;
   const { accessToken, refreshToken } = data;
   const { isRemembered, loginDay } = useUserStoreHook();
-  expires = new Date(data.expires).getTime(); // 如果后端直接设置时间戳，将此处代码改为expires = data.expires，然后把上面的DataInfo<Date>改成DataInfo<number>即可
+  expires = parseExpiration(data.expires);
   const cookieString = JSON.stringify({ accessToken, expires, refreshToken });
 
-  expires > 0
-    ? Cookies.set(TokenKey, cookieString, {
-        expires: (expires - Date.now()) / 86400000,
-      })
-    : Cookies.set(TokenKey, cookieString);
+  if (expires > 0) {
+    Cookies.set(TokenKey, cookieString, {
+      expires: (expires - Date.now()) / 86400000
+    });
+  } else {
+    Cookies.set(TokenKey, cookieString);
+  }
 
   Cookies.set(
     multipleTabsKey,
     "true",
     isRemembered
       ? {
-          expires: loginDay,
+          expires: loginDay
         }
-      : {},
+      : {}
   );
 
-  function setUserKey({
-    username,
-    nickname,
-    roles,
-    permissions,
-    apiPermissions,
-    homePath,
-  }) {
-    const previousUser = storageLocal().getItem<DataInfo<number>>(userKey);
+  function setUserKey({ username, nickname, roles, permissions, apiPermissions, homePath }) {
+    const previousUser = getStoredUser();
     if (previousUser?.username && previousUser.username !== username) {
       storageLocal().removeItem(getAsyncRoutesCacheKey(previousUser.username));
     }
@@ -97,7 +113,7 @@ export function setToken(data: DataInfo<Date | string>) {
       roles,
       permissions,
       apiPermissions,
-      homePath,
+      homePath
     });
   }
 
@@ -109,10 +125,10 @@ export function setToken(data: DataInfo<Date | string>) {
       roles,
       permissions: data?.permissions ?? [],
       apiPermissions: data?.apiPermissions ?? [],
-      homePath: data?.homePath ?? "",
+      homePath: data?.homePath ?? ""
     });
   } else {
-    const storedUser = storageLocal().getItem<DataInfo<number>>(userKey);
+    const storedUser = getStoredUser();
     const username = storedUser?.username ?? "";
     const nickname = storedUser?.nickname ?? "";
     const roles = storedUser?.roles ?? [];
@@ -125,20 +141,37 @@ export function setToken(data: DataInfo<Date | string>) {
       roles,
       permissions,
       apiPermissions,
-      homePath,
+      homePath
     });
   }
 }
 
 /** 删除`token`以及key值为`user-info`的localStorage信息 */
 export function removeToken() {
-  const currentUser = storageLocal().getItem<DataInfo<number>>(userKey);
+  const currentUser = getStoredUser();
   if (currentUser?.username) {
     storageLocal().removeItem(getAsyncRoutesCacheKey(currentUser.username));
   }
   Cookies.remove(TokenKey);
   Cookies.remove(multipleTabsKey);
   storageLocal().removeItem(userKey);
+}
+
+/** Remove stale identity and route state after another tab changes the session. */
+export function clearSessionState() {
+  useUserStoreHook().clearLoginState(false, false);
+}
+
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", event => {
+    if (event.key === userKey) {
+      const previousUsername = parseStoredUser(event.oldValue)?.username;
+      const nextUsername = parseStoredUser(event.newValue)?.username;
+      if (!nextUsername || previousUsername !== nextUsername) {
+        clearSessionState();
+      }
+    }
+  });
 }
 
 /** 格式化token（jwt格式） */
@@ -156,10 +189,10 @@ export const hasPerms = (value: string | Array<string>): boolean => {
   const isAuths = isString(value)
     ? permissions.includes(value)
     : isIncludeAllChildren(value, permissions);
-  return isAuths ? true : false;
+  return Boolean(isAuths);
 };
 
 /** 是否拥有任意一个按钮权限 */
 export const hasAnyPerms = (values: Array<string>): boolean => {
-  return values.some((value) => hasPerms(value));
+  return values.some(value => hasPerms(value));
 };

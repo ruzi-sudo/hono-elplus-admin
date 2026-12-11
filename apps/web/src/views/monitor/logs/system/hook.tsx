@@ -3,15 +3,22 @@ import Detail from "./detail.vue";
 import { message } from "@/utils/message";
 import { addDialog } from "@/components/ReDialog";
 import type { PaginationProps } from "@pureadmin/table";
-import { type Ref, reactive, ref, onMounted, toRaw } from "vue";
+import { type Ref, reactive, ref, onMounted, toRaw, computed } from "vue";
+import { useI18n } from "vue-i18n";
 import { getKeyList, useCopyToClipboard } from "@pureadmin/utils";
-import { getSystemLogsList, getSystemLogsDetail, deleteSystemLogs, clearSystemLogs } from "@/api/system";
+import {
+  getSystemLogsList,
+  getSystemLogsDetail,
+  deleteSystemLogs,
+  clearSystemLogs
+} from "@/api/system";
 import Info from "~icons/ri/question-line";
 
 export function useRole(tableRef: Ref) {
+  const { t } = useI18n();
   const form = reactive({
     module: "",
-    requestTime: "",
+    requestTime: ""
   });
   const dataList = ref([]);
   const loading = ref(true);
@@ -22,7 +29,7 @@ export function useRole(tableRef: Ref) {
     total: 0,
     pageSize: 10,
     currentPage: 1,
-    background: true,
+    background: true
   });
   const sortState = reactive<{ sortBy?: "requestTime"; sortOrder?: "asc" | "desc" }>({});
 
@@ -41,68 +48,68 @@ export function useRole(tableRef: Ref) {
   //   }
   // };
 
-  const columns: TableColumnList = [
+  const columns = computed<TableColumnList>(() => [
     {
-      label: "勾选列", // 如果需要表格多选，此处label必须设置
+      label: t("monitorLogs.selection"), // 如果需要表格多选，此处label必须设置
       type: "selection",
       fixed: "left",
-      reserveSelection: true, // 数据刷新后保留选项
+      reserveSelection: true // 数据刷新后保留选项
     },
     {
       label: "ID",
       prop: "id",
-      minWidth: 70,
+      minWidth: 70
     },
     {
-      label: "用户ID",
+      label: t("ui.userId"),
       prop: "userId",
-      minWidth: 70,
+      minWidth: 70
     },
     {
-      label: "所属模块",
+      label: t("monitorLogs.module"),
       prop: "module",
-      minWidth: 100,
+      minWidth: 100
     },
     {
       headerRenderer: () => (
         <span class="flex-c">
-          请求接口
+          {t("monitorLogs.requestUrl")}
           <iconify-icon-offline
             icon={Info}
             class="ml-1 cursor-help"
             v-tippy={{
-              content: "双击下面请求接口进行拷贝",
+              content: t("monitorLogs.copyUrlHint")
             }}
           />
         </span>
       ),
       prop: "url",
-      minWidth: 140,
+      minWidth: 140
     },
     {
-      label: "请求方法",
+      label: t("monitorLogs.requestMethod"),
       prop: "method",
-      minWidth: 140,
+      minWidth: 140
     },
     {
-      label: "IP 地址",
+      label: t("monitorLogs.ipAddress"),
       prop: "ip",
-      minWidth: 100,
+      minWidth: 100
     },
     {
-      label: "地点",
+      label: t("monitorLogs.location"),
       prop: "address",
-      minWidth: 140,
+      minWidth: 140
     },
     {
-      label: "操作系统",
+      label: t("ui.operatingSystem"),
       prop: "system",
-      minWidth: 100,
+      minWidth: 100
     },
     {
-      label: "浏览器类型",
+      label: t("ui.browser"),
       prop: "browser",
-      minWidth: 100,
+      minWidth: 100
     },
     // {
     //   label: "级别",
@@ -115,7 +122,7 @@ export function useRole(tableRef: Ref) {
     //   )
     // },
     {
-      label: "请求耗时",
+      label: t("monitorLogs.duration"),
       prop: "takesTime",
       minWidth: 100,
       cellRenderer: ({ row, props }) => (
@@ -126,23 +133,22 @@ export function useRole(tableRef: Ref) {
         >
           {row.takesTime} ms
         </el-tag>
-      ),
+      )
     },
     {
-      label: "请求时间",
+      label: t("monitorLogs.requestTime"),
       prop: "requestTime",
       minWidth: 180,
       sortable: "custom",
       sortOrders: ["ascending", "descending"],
-      formatter: ({ requestTime }) =>
-        dayjs(requestTime).format("YYYY-MM-DD HH:mm:ss"),
+      formatter: ({ requestTime }) => dayjs(requestTime).format("YYYY-MM-DD HH:mm:ss")
     },
     {
-      label: "操作",
+      label: t("ui.actions"),
       fixed: "right",
-      slot: "operation",
-    },
-  ];
+      slot: "operation"
+    }
+  ]);
 
   function handleSizeChange(val: number) {
     pagination.pageSize = val;
@@ -157,7 +163,8 @@ export function useRole(tableRef: Ref) {
 
   function handleSortChange({ prop, order }) {
     sortState.sortBy = order ? prop : undefined;
-    sortState.sortOrder = order === "ascending" ? "asc" : order === "descending" ? "desc" : undefined;
+    sortState.sortOrder =
+      order === "ascending" ? "asc" : order === "descending" ? "desc" : undefined;
     pagination.currentPage = 1;
     onSearch();
   }
@@ -181,18 +188,18 @@ export function useRole(tableRef: Ref) {
     if (property !== "url") return;
     update(url);
     copied.value
-      ? message(`${url} 已拷贝`, { type: "success" })
-      : message("拷贝失败", { type: "warning" });
+      ? message(t("common.copySuccess"), { type: "success" })
+      : message(t("common.copyFailed"), { type: "warning" });
   }
 
   /** 批量删除 */
   async function onbatchDel() {
     const curSelected = tableRef.value.getTableRef().getSelectionRows();
     const ids = getKeyList(curSelected, "id");
-    if (!ids.length) return message("请先选择要删除的日志", { type: "warning" });
+    if (!ids.length) return message(t("monitorLogs.selectToDelete"), { type: "warning" });
     const { code } = await deleteSystemLogs({ ids });
     if (code === 0) {
-      message(`已删除 ${ids.length} 条日志`, { type: "success" });
+      message(t("monitorLogs.deleted", { count: ids.length }), { type: "success" });
       tableRef.value.getTableRef().clearSelection();
       onSearch();
     }
@@ -202,28 +209,35 @@ export function useRole(tableRef: Ref) {
   async function clearAll() {
     const { code } = await clearSystemLogs();
     if (code === 0) {
-      message("已清空所有系统日志", { type: "success" });
+      message(t("monitorLogs.systemCleared"), { type: "success" });
       onSearch();
     }
   }
 
   function onDetail(row) {
-    getSystemLogsDetail({ id: row.id }).then((res) => {
+    getSystemLogsDetail({ id: row.id }).then(res => {
       addDialog({
-        title: "系统日志详情",
+        get title() {
+          return t("monitorLogs.systemDetails");
+        },
         fullscreen: true,
         hideFooter: true,
         contentRenderer: () => Detail,
         props: {
-          data: [res],
-        },
+          data: [res]
+        }
       });
     });
   }
 
   async function onSearch() {
     loading.value = true;
-    const { code, data } = await getSystemLogsList({ ...toRaw(form), ...sortState, pageNum: pagination.currentPage, pageSize: pagination.pageSize });
+    const { code, data } = await getSystemLogsList({
+      ...toRaw(form),
+      ...sortState,
+      pageNum: pagination.currentPage,
+      pageSize: pagination.pageSize
+    });
     if (code === 0) {
       dataList.value = data.list;
       pagination.total = data.total;
@@ -236,7 +250,7 @@ export function useRole(tableRef: Ref) {
     }, 500);
   }
 
-  const resetForm = (formEl) => {
+  const resetForm = formEl => {
     if (!formEl) return;
     formEl.resetFields();
     onSearch();
@@ -263,6 +277,6 @@ export function useRole(tableRef: Ref) {
     handleCellDblclick,
     handleCurrentChange,
     handleSortChange,
-    handleSelectionChange,
+    handleSelectionChange
   };
 }

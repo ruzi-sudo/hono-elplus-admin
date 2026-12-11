@@ -37,8 +37,7 @@ export const deleteChildren = (tree: any[], pathList = []): any => {
     node.id = key;
     node.parentId = pathList.length ? pathList[pathList.length - 1] : null;
     node.pathList = [...pathList, node.id];
-    node.uniqueId =
-      node.pathList.length > 1 ? node.pathList.join("-") : node.pathList[0];
+    node.uniqueId = node.pathList.length > 1 ? node.pathList.join("-") : node.pathList[0];
     const hasChildren = node.children && node.children.length > 0;
     if (hasChildren) {
       deleteChildren(node.children, node.pathList);
@@ -77,20 +76,17 @@ export const buildHierarchyTree = (tree: any[], pathList = []): any => {
  * @param uniqueId 唯一uniqueId
  * @returns 当前节点信息
  */
-export const getNodeByUniqueId = (
-  tree: any[],
-  uniqueId: number | string,
-): any => {
+export const getNodeByUniqueId = (tree: any[], uniqueId: number | string): any => {
   if (!Array.isArray(tree)) {
     console.warn("menuTree must be an array");
     return [];
   }
   if (!tree || tree.length === 0) return [];
-  const item = tree.find((node) => node.uniqueId === uniqueId);
+  const item = tree.find(node => node.uniqueId === uniqueId);
   if (item) return item;
   const childrenList = tree
-    .filter((node) => node.children)
-    .map((i) => i.children)
+    .filter(node => node.children)
+    .map(i => i.children)
     .flat(1) as unknown;
   return getNodeByUniqueId(childrenList as any[], uniqueId);
 };
@@ -105,7 +101,7 @@ export const getNodeByUniqueId = (
 export const appendFieldByUniqueId = (
   tree: any[],
   uniqueId: number | string,
-  fields: object,
+  fields: object
 ): any => {
   if (!Array.isArray(tree)) {
     console.warn("menuTree must be an array");
@@ -114,10 +110,7 @@ export const appendFieldByUniqueId = (
   if (!tree || tree.length === 0) return [];
   for (const node of tree) {
     const hasChildren = node.children && node.children.length > 0;
-    if (
-      node.uniqueId === uniqueId &&
-      Object.prototype.toString.call(fields) === "[object Object]"
-    )
+    if (node.uniqueId === uniqueId && Object.prototype.toString.call(fields) === "[object Object]")
       Object.assign(node, fields);
     if (hasChildren) {
       appendFieldByUniqueId(node.children, uniqueId, fields);
@@ -134,12 +127,7 @@ export const appendFieldByUniqueId = (
  * @param children 子节点字段，默认children
  * @returns 追加字段后的树
  */
-export const handleTree = (
-  data: any[],
-  id?: string,
-  parentId?: string,
-  children?: string,
-): any => {
+export const handleTree = (data: any[], id?: string, parentId?: string, children?: string): any => {
   if (!Array.isArray(data)) {
     console.warn("data must be an array");
     return [];
@@ -147,7 +135,7 @@ export const handleTree = (
   const config = {
     id: id || "id",
     parentId: parentId || "parentId",
-    childrenList: children || "children",
+    childrenList: children || "children"
   };
 
   const childrenListMap: any = {};
@@ -155,17 +143,17 @@ export const handleTree = (
   const tree = [];
 
   for (const d of data) {
-    const parentId = d[config.parentId];
-    if (childrenListMap[parentId] == null) {
-      childrenListMap[parentId] = [];
+    const nodeParentId = d[config.parentId];
+    if (childrenListMap[nodeParentId] == null) {
+      childrenListMap[nodeParentId] = [];
     }
     nodeIds[d[config.id]] = d;
-    childrenListMap[parentId].push(d);
+    childrenListMap[nodeParentId].push(d);
   }
 
   for (const d of data) {
-    const parentId = d[config.parentId];
-    if (nodeIds[parentId] == null) {
+    const nodeParentId = d[config.parentId];
+    if (nodeIds[nodeParentId] == null) {
       tree.push(d);
     }
   }

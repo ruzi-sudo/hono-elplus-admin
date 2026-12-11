@@ -1,39 +1,96 @@
 {
   "$schema": "https://turbo.build/schema.json",
+  "cacheDir": ".local/turbo/cache",
+  "globalEnv": ["NODE_ENV"],
+  "globalDependencies": [
+    "packages/typescript-config/*.json",
+    "scripts/load-env.mjs",
+    "scripts/load-env.d.mts"
+  ],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", ".env*"],
       "outputs": ["dist/**"]
     },
     "build:staging": {
       "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", ".env*"],
       "outputs": ["dist/**"]
+    },
+    "@hono-elplus-admin/server#build": {
+      "dependsOn": ["^build"],
+      "outputs": []
+    },
+    "@hono-elplus-admin/openapi#build": {
+      "dependsOn": ["^build"],
+      "outputs": []
+    },
+    "@hono-elplus-admin/queue#build": {
+      "outputs": []
+    },
+    "@hono-elplus-admin/worker#build": {
+      "dependsOn": ["^build"],
+      "outputs": []
+    },
+    "@hono-elplus-admin/all#build": {
+      "dependsOn": ["^build"],
+      "outputs": []
     },
     "dev": {
       "cache": false,
+      "passThroughEnv": ["*"],
       "persistent": true
+    },
+    "@hono-elplus-admin/admin-web#dev": {
+      "cache": false,
+      "persistent": true,
+      "passThroughEnv": ["VITE_*", "API_PROXY_TARGET"]
+    },
+    "@hono-elplus-admin/worker#dev": {
+      "cache": false,
+      "persistent": true,
+      "passThroughEnv": ["*"]
+    },
+    "@hono-elplus-admin/admin-web#build": {
+      "dependsOn": ["^build"],
+      "env": ["VITE_*", "API_PROXY_TARGET"],
+      "inputs": ["$TURBO_DEFAULT$", ".env*"],
+      "outputs": ["dist/**"]
+    },
+    "@hono-elplus-admin/admin-web#build:staging": {
+      "dependsOn": ["^build"],
+      "env": ["VITE_*", "API_PROXY_TARGET"],
+      "inputs": ["$TURBO_DEFAULT$", ".env*"],
+      "outputs": ["dist/**"]
     },
     "preview": {
       "cache": false,
+      "passThroughEnv": ["VITE_*", "API_PROXY_TARGET"],
       "persistent": true
     },
     "preview:build": {
-      "cache": false
+      "cache": false,
+      "passThroughEnv": ["VITE_*", "API_PROXY_TARGET"]
     },
     "typecheck": {
+      "dependsOn": ["^build"],
+      "outputs": []
+    },
+    "test": {
       "dependsOn": ["^build"],
       "outputs": []
     },
     "lint": {
       "outputs": []
     },
-    "lint:eslint": {
-      "outputs": []
-    },
-    "lint:prettier": {
-      "outputs": []
+    "lint:fix": {
+      "cache": false
     },
     "lint:stylelint": {
+      "outputs": []
+    },
+    "format:check": {
       "outputs": []
     },
     "clean": {

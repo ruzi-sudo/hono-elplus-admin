@@ -23,7 +23,7 @@ export function useRenderIcon(icon: any, attrs?: iconType): Component {
       if (svgCache.size > 200) svgCache.clear();
       cleanedSvg = icon.replace(
         /<svg([^>]*)>/,
-        (_, a) => `<svg${a.replace(/\s*(width|height)="[^"]*"/g, "")}>`,
+        (_, a) => `<svg${a.replace(/\s*(width|height)="[^"]*"/g, "")}>`
       );
       svgCache.set(icon, cleanedSvg);
     }
@@ -33,8 +33,8 @@ export function useRenderIcon(icon: any, attrs?: iconType): Component {
         h("span", {
           class: "svg-raw-icon",
           innerHTML: cleanedSvg,
-          ...attrs,
-        }),
+          ...attrs
+        })
     });
   } else if (typeof icon === "string" && imgReg.test(icon)) {
     // 图片 URL
@@ -47,10 +47,10 @@ export function useRenderIcon(icon: any, attrs?: iconType): Component {
             width: "18px",
             height: "18px",
             minWidth: "18px",
-            objectFit: "contain",
+            objectFit: "contain"
           },
-          ...attrs,
-        }),
+          ...attrs
+        })
     });
   } else if (ifReg.test(icon)) {
     // iconfont
@@ -64,9 +64,9 @@ export function useRenderIcon(icon: any, attrs?: iconType): Component {
         return h(FontIcon, {
           icon: iconName,
           iconType,
-          ...attrs,
+          ...attrs
         });
-      },
+      }
     });
   } else if (typeof icon === "function" || typeof icon?.render === "function") {
     // SVG 函数组件
@@ -77,21 +77,21 @@ export function useRenderIcon(icon: any, attrs?: iconType): Component {
       render() {
         return h(IconifyIconOffline, {
           icon: icon,
-          ...attrs,
+          ...attrs
         });
-      },
+      }
     });
   } else {
     // Iconify 使用 `prefix:name`，同时兼容接口返回的 `prefix/name`。
     return defineComponent({
       name: "Icon",
       render() {
-        if (!icon) return;
+        if (!icon) return null;
         return h(IconifyIconOffline, {
           icon: normalizeOfflineIconName(icon),
-          ...attrs,
+          ...attrs
         });
-      },
+      }
     });
   }
 }

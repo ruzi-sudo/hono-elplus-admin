@@ -1,4 +1,145 @@
+monitorLogs:
+  selection: Selection
+  module: Module
+  modulePlaceholder: Enter module
+  requestTime: Request time
+  requestMethod: Request method
+  requestUrl: Request URL
+  copyUrlHint: Double-click a request URL below to copy it
+  ipAddress: IP address
+  location: Location
+  duration: Duration
+  loginStatus: Login status
+  loginBehavior: Login action
+  success: Success
+  failure: Failure
+  select: Select
+  rangeSeparator: to
+  startDateTime: Start date and time
+  endDateTime: End date and time
+  systemLogs: System logs
+  loginLogs: Login logs
+  clearConfirm: Delete all log records?
+  clearLogs: Clear logs
+  selectedCount: "{count} selected"
+  clearSelection: Clear selection
+  deleteConfirm: Confirm deletion?
+  batchDelete: Delete selected
+  details: Details
+  systemDetails: System log details
+  selectToDelete: Select logs to delete first
+  deleted: "Deleted {count} log records"
+  systemCleared: All system logs cleared
+  loginCleared: All login logs cleared
+  responseHeaders: Response headers
+  responseBody: Response body
+  requestHeaders: Request headers
+  requestBody: Request body
+common:
+  copySuccess: Copied
+  copyFailed: Copy failed
+  language: Language
+ui:
+  sequence: No.
+  userId: User ID
+  loginIp: Login IP
+  loginLocation: Login location
+  operatingSystem: Operating system
+  browser: Browser
+  loginTime: Login time
+  actions: Actions
+  offlineSuccess: "{username} has been signed out"
+  offlineConfirm: "Force {username} to sign out?"
+  forceOffline: Sign out
+  search: Search
+  reset: Reset
+  onlineUsers: Online users
+  requirements: Users with requests
+  questions: Questions
+  resolved: Resolved questions
+  satisfaction: User satisfaction
+  monday: Mon
+  tuesday: Tue
+  wednesday: Wed
+  thursday: Thu
+  friday: Fri
+  saturday: Sat
+  sunday: Sun
+  lastWeek: Last week
+  thisWeek: This week
+  overview: Overview
+  resolutionRate: Resolution rate
+  statistics: Statistics
+  latestActivity: Latest activity
+  activitySummary: "{added} new questions, {resolved} resolved"
+  statisticsDate: Date
+  noData: No data
+  viewDetails: "View details for #{id}"
+  forbidden: Sorry, you do not have permission to access this page
+  notFound: Sorry, this page does not exist
+  serverError: Sorry, something went wrong on the server
+  backHome: Back to home
+  selectAnimation: Select an animation
+  animationNotFound: "No animation found for {name}"
+  searchIcon: Search icons
+  iconNotFound: "No icon found for {name}"
+  clear: Clear
+  cropperHint: Right-click the crop area above to open the tools menu
+  imageSize: "Image size: {width} × {height} pixels"
+  fileSize: "File size: {size} ({bytes} bytes)"
+  today: Today
+  yesterday: Yesterday
+  dayBeforeYesterday: Two days ago
+  thisMonth: This month
+  lastMonth: Last month
+  thisYear: This year
+  upload: Upload
+  download: Download
+  cropShape: Toggle circular or rectangular crop
+  moveUp: Move up (hold to repeat)
+  moveDown: Move down (hold to repeat)
+  moveLeft: Move left (hold to repeat)
+  moveRight: Move right (hold to repeat)
+  flipHorizontal: Flip horizontally
+  flipVertical: Flip vertically
+  rotateLeft: Rotate counterclockwise
+  rotateRight: Rotate clockwise
+  zoomIn: Zoom in (hold to repeat)
+  zoomOut: Zoom out (hold to repeat)
+routeFeedback:
+  menuLoadFailed: Unable to load menus
+  menuLoadHint: Your session is preserved. Check your connection or permissions and try again.
+  retry: Retry
+profile:
+  title: Personal information
+  avatar: Avatar
+  username: Username
+  usernamePlaceholder: Enter username
+  email: Email
+  emailPlaceholder: Enter email
+  roles: Roles
+  status: Status
+  enabled: Enabled
+  disabled: Disabled
+  description: About
+  descriptionPlaceholder: Enter a description
+  update: Update information
+  updateSuccess: Information updated
+  updateFailed: Unable to update information
+  loadFailed: Unable to load personal information
+  resetPassword: Reset password
+  currentPassword: Current password
+  currentPasswordPlaceholder: Enter current password
+  newPassword: New password
+  newPasswordPlaceholder: Enter new password
+  confirmPassword: Confirm password
+  confirmPasswordPlaceholder: Enter new password again
+  passwordSuccess: Password updated. Please log in again.
+  passwordFailed: Unable to reset password
+  cancel: Cancel
 buttons:
+  pureCancel: Cancel
+  pureBack: Back
   pureAccountSettings: Account
   pureLoginOut: LoginOut
   pureLogin: Login
@@ -203,7 +344,24 @@ status:
   pureNoMessage: No Message
   pureNoNotify: No Notify
   pureNoTodo: No Todo
+validation:
+  currentPassword: Enter your current password
+  required: This field is required
+  username: Username must be 2–64 characters
+  email: Enter a valid email address of at most 128 characters
+  password: Password must be 6–128 characters and at most 72 UTF-8 bytes
+  passwordMismatch: Passwords do not match
+  roleField: Enter 1–64 characters
+  apiName: API name must be 1–128 characters
+  apiCode: Permission code must be 1–128 characters
+  apiModule: Module must be 1–64 characters
+  apiMethod: Request method must be 1–16 characters
+  apiPath: API path must be 1–255 characters
+  apiDescription: Description must be at most 255 characters
+  integer: Enter an integer
+  status: Select an enabled or disabled status
 login:
+  registerFailed: Registration failed
   pureUsername: Username
   purePassword: Password
   pureVerifyCode: VerifyCode
@@ -263,3 +421,225 @@ tableBar:
   purePinLeft: Pin Left
   purePinRight: Pin Right
   pureUnpin: Unpin
+system:
+  common:
+    status: "Status"
+    select: "Select an option"
+    selectStatus: "Select status"
+    enabled: "Enabled"
+    disabled: "Disabled"
+    enable: "Enable"
+    disable: "Disable"
+    search: "Search"
+    reset: "Reset"
+    selectedCount: "{count} selected"
+    clearSelection: "Clear selection"
+    confirmDelete: "Confirm deletion?"
+    batchDelete: "Delete selected"
+    edit: "Edit"
+    delete: "Delete"
+    add: "Add"
+    selection: "Selection"
+    createdAt: "Created at"
+    actions: "Actions"
+    notice: "Notice"
+    confirm: "Confirm"
+    cancel: "Cancel"
+    createFailed: "Creation failed"
+    updateFailed: "Update failed"
+    deleteFailed: "Deletion failed"
+    resetFailed: "Reset failed"
+    operationFailed: "Operation failed"
+    remark: "Remarks"
+    enterRemark: "Enter remarks"
+    close: "Close"
+    retry: "Retry"
+    reload: "Reload"
+    sort: "Sort order"
+    show: "Show"
+    hide: "Hide"
+    yes: "Yes"
+    no: "No"
+    gotIt: "Got it"
+    all: "All"
+  user:
+    username: "Username"
+    enterUsername: "Enter username"
+    email: "Email"
+    enterEmail: "Enter email"
+    management: "User management"
+    add: "Add user"
+    edit: "Edit user"
+    confirmDelete: "Delete user with ID {id}?"
+    resetPassword: "Reset password"
+    password: "Password"
+    enterPassword: "Enter password"
+    selectRoles: "Select roles"
+    nickname: "Nickname"
+    id: "User ID"
+    roles: "Roles"
+    unassigned: "Unassigned"
+    strengthVeryWeak: "Very weak"
+    strengthWeak: "Weak"
+    strengthFair: "Fair"
+    strengthStrong: "Strong"
+    strengthVeryStrong: "Very strong"
+    confirmStatus: "{action} user {name}?"
+    statusUpdated: "User status updated"
+    deleted: "User {name} deleted"
+    selectToDelete: "Select users to delete first"
+    batchDeleted: "Deleted {count} users"
+    created: "User {name} created"
+    updated: "User {name} updated"
+    resetPasswordTitle: "Reset password for {name}"
+    enterNewPassword: "Enter a new password"
+    passwordReset: "Password reset for {name}"
+  role:
+    list: "Roles"
+    name: "Role name"
+    enterName: "Enter role name"
+    code: "Role code"
+    enterCode: "Enter role code"
+    selectCode: "Select role code"
+    id: "Role ID"
+    management: "Role management"
+    add: "Add role"
+    edit: "Edit role"
+    confirmDelete: "Delete role {name}?"
+    confirmStatus: "{action} role {name}?"
+    statusUpdated: "Status updated for role {name}"
+    deleted: "Role {name} deleted"
+    created: "Role {name} created"
+    updated: "Role {name} updated"
+    permissions: "Permissions"
+    menuPermissions: "Menu permissions"
+    dataPermissions: "Data permissions"
+    savePermissions: "Save permissions"
+    permissionSettings: "Page and button permissions"
+    pagePermissions: "Pages and buttons"
+    searchMenus: "Search menus"
+    expandCollapse: "Expand / collapse"
+    selectAll: "Select / clear all"
+    linkParents: "Link parent and child selection"
+    homePage: "Role home page"
+    loginHome: "Login home page"
+    selectHome: "Select role home page"
+    noPages: "No available pages"
+    catalogLoadFailed: "Failed to load menu catalog"
+    permissionsLoadFailed: "Failed to load menu permissions"
+    treeLoadFailed: "Failed to load menu tree"
+    permissionsSaveFailed: "Failed to save menu permissions"
+    permissionsSaved: "Menu permissions saved for role {name}"
+  menu:
+    menu: "Menu"
+    button: "Button"
+    type: "Menu type"
+    parent: "Parent menu"
+    selectParent: "Select parent menu"
+    name: "Menu name"
+    enterName: "Enter menu name"
+    routeName: "Route name"
+    enterRouteName: "Enter route name"
+    routePath: "Route path"
+    enterRoutePath: "Enter route path"
+    component: "Component path"
+    enterComponent: "Enter component path"
+    redirect: "Redirect"
+    enterRedirect: "Enter default redirect URL"
+    icon: "Menu icon"
+    extraIcon: "Extra icon"
+    enterExtraIcon: "Extra icon beside the menu name"
+    enterAnimation: "Enter animation"
+    selectEnterAnimation: "Select page enter animation"
+    leaveAnimation: "Leave animation"
+    selectLeaveAnimation: "Select page leave animation"
+    activeMenu: "Active menu"
+    enterActiveMenu: "Enter menu to activate"
+    permission: "Permission code"
+    enterPermission: "Enter permission code"
+    cachePage: "Cache page"
+    tab: "Tab"
+    pinnedTab: "Pinned tab"
+    management: "Menu management"
+    add: "Add menu"
+    edit: "Edit menu"
+    confirmDelete: "Delete menu {name}?"
+    confirmDeleteChildren: "Delete menu {name} and all its child menus? This action affects the entire subtree."
+    showTip: "Show in the navigation menu"
+    hideTip: "Hide from the navigation menu"
+    pin: "Pin"
+    pinTip: "Keep this tab pinned and prevent closing it"
+    unpin: "Unpin"
+    unpinTip: "Allow this tab to be closed"
+    cache: "Cache"
+    cacheTip: "Preserve page state until the browser is refreshed"
+    noCache: "Do not cache"
+    noCacheTip: "Do not preserve page state"
+    allow: "Allow"
+    allowTagTip: "Allow this menu or custom information to appear as a tab"
+    deny: "Disallow"
+    denyTagTip: "Prevent this menu or custom information from appearing as a tab"
+    showParentTip: "Show the parent menu"
+    hideParentTip: "Hide the parent menu"
+    created: "Menu {name} created"
+    updated: "Menu {name} updated"
+    deleted: "Menu {name} deleted"
+    cannotDisable: "Cannot disable menu"
+    cannotDelete: "Cannot delete menu"
+  api:
+    grant: "Grant"
+    name: "API name"
+    method: "Method"
+    endpoint: "Path / permission code"
+    module: "Module"
+    confirmDiscard: "API grants for this role have unsaved changes. Discard them?"
+    unsavedChanges: "Unsaved changes"
+    discardChanges: "Discard changes"
+    keepEditing: "Keep editing"
+    grantsSaved: "API grants saved"
+    rolesLoadFailed: "Failed to load roles"
+    catalogLoadFailed: "Failed to load API catalog"
+    grantsLoadFailed: "Failed to load API grants"
+    grantsSaveFailed: "Failed to save API grants"
+    searchRolePlaceholder: "Search role name or code"
+    searchRoles: "Search roles"
+    noRoles: "No matching roles"
+    search: "Search APIs"
+    searchPlaceholder: "Name / path / permission code"
+    allModules: "All modules"
+    allMethods: "All methods"
+    filterMethod: "Filter by method"
+    grantStatus: "Grant status"
+    filterGrantStatus: "Filter by grant status"
+    granted: "Granted"
+    ungranted: "Not granted"
+    list: "APIs"
+    add: "Add API"
+    saveGrants: "Save grants"
+    selectRoleHint: "Select a role on the left to configure API grants"
+    adminHint: "Super administrator API grants can be edited. Save to apply your selection."
+    disabledRoleHint: "This role is disabled. Saved grants take effect when the role is enabled."
+    grantHint: "Select the APIs this role can access and save to apply. Disabled APIs reject requests."
+    selectFiltered: "Select all filtered APIs"
+    total: "{count} APIs"
+    undoChanges: "Undo changes"
+    cannotAssign: "You cannot assign API permissions you do not have"
+    grantName: "Grant access to {name}"
+    noApis: "No matching APIs"
+    pendingChanges: "Unsaved: {added} grants added, {removed} removed. Selections are preserved when filtering or changing pages."
+    editDefinition: "Edit API definition"
+    addDefinition: "Add API definition"
+    catalogSaveFailed: "Failed to save API catalog"
+    catalogSaved: "API catalog saved"
+    catalogSaveRetry: "Failed to save API catalog. Check the form and try again."
+    definitionNotice: "The method and path match actual requests. They cannot be changed for APIs assigned to roles. Unassigned APIs can be adjusted, subject to server validation."
+    enterName: "Enter API name"
+    code: "Permission code"
+    enterCode: "Enter permission code"
+    enterModule: "Enter module"
+    selectMethod: "Select request method"
+    path: "API path"
+    pathExample: "For example, /users/:id"
+    description: "Description"
+    enterDescription: "Describe API usage or grant requirements"
+    saveDefinition: "Save API definition"

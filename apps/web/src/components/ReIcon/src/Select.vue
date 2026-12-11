@@ -1,13 +1,15 @@
 <script setup lang="ts">
+import { useI18n } from "vue-i18n";
 import { IconJson } from "@/components/ReIcon/data";
 import { cloneDeep, isAllEmpty } from "@pureadmin/utils";
 import { ref, computed, CSSProperties, watch } from "vue";
 import Search from "~icons/ri/search-eye-line";
 
+const { t } = useI18n();
 type ParameterCSSProperties = (item?: string) => CSSProperties | undefined;
 
 defineOptions({
-  name: "IconSelect",
+  name: "IconSelect"
 });
 
 const inputValue = defineModel({ type: String });
@@ -28,16 +30,16 @@ const filterValue = ref("");
 const tabsList = [
   {
     label: "Element Plus",
-    name: "ep:",
+    name: "ep:"
   },
   {
     label: "Remix Icon",
-    name: "ri:",
+    name: "ri:"
   },
   {
     label: "Font Awesome 5 Solid",
-    name: "fa-solid:",
-  },
+    name: "fa-solid:"
+  }
 ];
 
 function parseIconValue(value?: string) {
@@ -50,23 +52,17 @@ function parseIconValue(value?: string) {
 
 const pageList = computed(() =>
   (copyIconList[currentActiveType.value] ?? [])
-    .filter((i) => i.includes(filterValue.value))
-    .slice(
-      (currentPage.value - 1) * pageSize.value,
-      currentPage.value * pageSize.value,
-    ),
+    .filter(i => i.includes(filterValue.value))
+    .slice((currentPage.value - 1) * pageSize.value, currentPage.value * pageSize.value)
 );
 
 const iconItemStyle = computed((): ParameterCSSProperties => {
-  return (item) => {
+  return item => {
     const selectedIcon = parseIconValue(inputValue.value);
-    if (
-      selectedIcon?.iconType === currentActiveType.value &&
-      selectedIcon.iconName === item
-    ) {
+    if (selectedIcon?.iconType === currentActiveType.value && selectedIcon.iconName === item) {
       return {
         borderColor: "var(--el-color-primary)",
-        color: "var(--el-color-primary)",
+        color: "var(--el-color-primary)"
       };
     }
   };
@@ -93,10 +89,9 @@ function onBeforeEnter() {
   setVal();
   // 寻找当前图标在第几页
   const curIconIndex = (copyIconList[currentActiveType.value] ?? []).findIndex(
-    (i) => i === icon.value,
+    i => i === icon.value
   );
-  currentPage.value =
-    curIconIndex === -1 ? 1 : Math.floor(curIconIndex / pageSize.value) + 1;
+  currentPage.value = curIconIndex === -1 ? 1 : Math.floor(curIconIndex / pageSize.value) + 1;
 }
 
 function onAfterLeave() {
@@ -125,19 +120,19 @@ function onClear() {
 watch(
   () => pageList.value,
   () =>
-    (totalPage.value = (copyIconList[currentActiveType.value] ?? []).filter(
-      (i) => i.includes(filterValue.value),
+    (totalPage.value = (copyIconList[currentActiveType.value] ?? []).filter(i =>
+      i.includes(filterValue.value)
     ).length),
-  { immediate: true },
+  { immediate: true }
 );
 watch(
   () => inputValue.value,
-  (val) => val && setVal(),
-  { immediate: true },
+  val => val && setVal(),
+  { immediate: true }
 );
 watch(
   () => filterValue.value,
-  () => (currentPage.value = 1),
+  () => (currentPage.value = 1)
 );
 </script>
 
@@ -150,7 +145,7 @@ watch(
           trigger="click"
           popper-class="pure-popper"
           :popper-options="{
-            placement: 'auto',
+            placement: 'auto'
           }"
           @before-enter="onBeforeEnter"
           @after-leave="onAfterLeave"
@@ -165,7 +160,7 @@ watch(
           <el-input
             v-model="filterValue"
             class="px-2 pt-2"
-            placeholder="搜索图标"
+            :placeholder="t('ui.searchIcon')"
             clearable
           />
 
@@ -195,16 +190,14 @@ watch(
                 </ul>
                 <el-empty
                   v-show="pageList.length === 0"
-                  :description="`${filterValue} 图标不存在`"
+                  :description="t('ui.iconNotFound', { name: filterValue })"
                   :image-size="60"
                 />
               </el-scrollbar>
             </el-tab-pane>
           </el-tabs>
 
-          <div
-            class="w-full h-9 flex items-center overflow-auto border-t border-[#e5e7eb]"
-          >
+          <div class="w-full h-9 flex items-center overflow-auto border-t border-[#e5e7eb]">
             <el-pagination
               class="flex-auto ml-2"
               :total="totalPage"
@@ -224,7 +217,7 @@ watch(
               bg
               @click="onClear"
             >
-              清空
+              {{ t("ui.clear") }}
             </el-button>
           </div>
         </el-popover>

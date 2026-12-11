@@ -17,25 +17,25 @@ import en from "element-plus/es/locale/lang/en";
 import zhCn from "element-plus/es/locale/lang/zh-cn";
 import plusEn from "plus-pro-components/es/locale/lang/en";
 import plusZhCn from "plus-pro-components/es/locale/lang/zh-cn";
+import { useI18n } from "vue-i18n";
 
 export default defineComponent({
   name: "app",
   components: {
     [ElConfigProvider.name]: ElConfigProvider,
     ReDialog,
-    ReDrawer,
+    ReDrawer
   },
   setup() {
     const route = useRoute();
     const router = useRouter();
+    const { locale } = useI18n();
     const { setWatermark, clear } = useWatermark();
     const { $storage } = useGlobal<GlobalPropertiesApi>();
     const watermarkEnable = computed(() => $storage.configure?.watermark);
     const watermarkText = computed(() => $storage.configure?.watermarkText);
     const currentLocale = computed(() => {
-      return $storage.locale?.locale === "zh"
-        ? { ...zhCn, ...plusZhCn }
-        : { ...en, ...plusEn };
+      return locale.value === "zh" ? { ...zhCn, ...plusZhCn } : { ...en, ...plusEn };
     });
 
     router.beforeEach(() => {
@@ -54,17 +54,17 @@ export default defineComponent({
         }
       },
       {
-        immediate: true,
-      },
+        immediate: true
+      }
     );
 
     return {
-      currentLocale,
+      currentLocale
     };
   },
   beforeCreate() {
     const { VITE_PUBLIC_PATH, MODE } = import.meta.env;
     // 生产环境版本检测已移除
-  },
+  }
 });
 </script>

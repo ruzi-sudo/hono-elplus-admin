@@ -1,0 +1,24 @@
+{
+  "name": "@hono-elplus-admin/api",
+  "version": "7.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./server": "./src/server.d.ts",
+    "./openapi": "./src/openapi.d.ts",
+    "./server.d.ts": "./src/server.d.ts"
+  },
+  "devDependencies": {
+    "@hono-elplus-admin/typescript-config": "workspace:*"
+  },
+  "dependencies": {
+    "@hono-elplus-admin/shared": "workspace:*"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit --skipLibCheck",
+    "lint": "oxlint -c ../../.oxlintrc.json src"
+  }
+}

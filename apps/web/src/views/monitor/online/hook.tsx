@@ -1,12 +1,14 @@
 import dayjs from "dayjs";
 import { message } from "@/utils/message";
 import { getOnlineLogsList, forceOffline } from "@/api/system";
-import { reactive, ref, onMounted, toRaw } from "vue";
+import { reactive, ref, onMounted, toRaw, computed } from "vue";
+import { useI18n } from "vue-i18n";
 import type { PaginationProps } from "@pureadmin/table";
 
 export function useRole() {
+  const { t } = useI18n();
   const form = reactive({
-    username: "",
+    username: ""
   });
   const dataList = ref([]);
   const loading = ref(true);
@@ -14,61 +16,60 @@ export function useRole() {
     total: 0,
     pageSize: 10,
     currentPage: 1,
-    background: true,
+    background: true
   });
   const sortState = reactive<{ sortBy?: "loginTime"; sortOrder?: "asc" | "desc" }>({});
-  const columns: TableColumnList = [
+  const columns = computed<TableColumnList>(() => [
     {
-      label: "序号",
+      label: t("ui.sequence"),
       prop: "id",
-      minWidth: 60,
+      minWidth: 60
     },
     {
-      label: "用户ID",
+      label: t("ui.userId"),
       prop: "userId",
-      minWidth: 70,
+      minWidth: 70
     },
     {
-      label: "用户名",
+      label: t("profile.username"),
       prop: "username",
-      minWidth: 100,
+      minWidth: 100
     },
     {
-      label: "登录 IP",
+      label: t("ui.loginIp"),
       prop: "ip",
-      minWidth: 140,
+      minWidth: 140
     },
     {
-      label: "登录地点",
+      label: t("ui.loginLocation"),
       prop: "address",
-      minWidth: 140,
+      minWidth: 140
     },
     {
-      label: "操作系统",
+      label: t("ui.operatingSystem"),
       prop: "system",
-      minWidth: 100,
+      minWidth: 100
     },
     {
-      label: "浏览器类型",
+      label: t("ui.browser"),
       prop: "browser",
-      minWidth: 100,
+      minWidth: 100
     },
     {
-      label: "登录时间",
+      label: t("ui.loginTime"),
       prop: "loginTime",
       minWidth: 180,
       sortable: "custom",
       sortOrders: ["ascending", "descending"],
-      formatter: ({ loginTime }) =>
-        dayjs(loginTime).format("YYYY-MM-DD HH:mm:ss"),
+      formatter: ({ loginTime }) => dayjs(loginTime).format("YYYY-MM-DD HH:mm:ss")
     },
     {
-      label: "操作",
+      label: t("ui.actions"),
       fixed: "right",
       width: 100,
-      slot: "operation",
-    },
-  ];
+      slot: "operation"
+    }
+  ]);
 
   function handleSizeChange(val: number) {
     pagination.pageSize = val;
@@ -83,7 +84,8 @@ export function useRole() {
 
   function handleSortChange({ prop, order }) {
     sortState.sortBy = order ? prop : undefined;
-    sortState.sortOrder = order === "ascending" ? "asc" : order === "descending" ? "desc" : undefined;
+    sortState.sortOrder =
+      order === "ascending" ? "asc" : order === "descending" ? "desc" : undefined;
     pagination.currentPage = 1;
     onSearch();
   }
@@ -91,14 +93,19 @@ export function useRole() {
   async function handleOffline(row) {
     const { code } = await forceOffline({ id: row.id });
     if (code === 0) {
-      message(`${row.username}已被强制下线`, { type: "success" });
+      message(t("ui.offlineSuccess", { username: row.username }), { type: "success" });
       onSearch();
     }
   }
 
   async function onSearch() {
     loading.value = true;
-    const { code, data } = await getOnlineLogsList({ ...toRaw(form), ...sortState, pageNum: pagination.currentPage, pageSize: pagination.pageSize });
+    const { code, data } = await getOnlineLogsList({
+      ...toRaw(form),
+      ...sortState,
+      pageNum: pagination.currentPage,
+      pageSize: pagination.pageSize
+    });
     if (code === 0) {
       dataList.value = data.list;
       pagination.total = data.total;
@@ -111,7 +118,7 @@ export function useRole() {
     }, 500);
   }
 
-  const resetForm = (formEl) => {
+  const resetForm = formEl => {
     if (!formEl) return;
     formEl.resetFields();
     onSearch();
@@ -132,6 +139,6 @@ export function useRole() {
     handleOffline,
     handleSizeChange,
     handleCurrentChange,
-    handleSortChange,
+    handleSortChange
   };
 }

@@ -1,0 +1,58 @@
+name: Quality gates
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  images:
+    name: Build ${{ matrix.service }} image
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [server, openapi, web, worker, all]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate production image build
+        run: docker build -f docker/${{ matrix.service }}.Dockerfile -t hono-admin-${{ matrix.service }}:quality .
+
+  nginx-config:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and validate production Nginx image
+        run: |
+          docker build -f docker/web.Dockerfile -t hono-admin-web:nginx-check .
+          docker run --rm --network none hono-admin-web:nginx-check nginx -t
+
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: ".node-version"
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Check generated API contract drift and consumers
+        run: pnpm api:check
+      - name: Static checks and workspace boundaries
+        run: pnpm check
+      - name: Unit and route tests
+        run: pnpm test
+      - name: Build
+        run: pnpm build
+      - name: Isolated MySQL and Redis integration
+        run: pnpm test:integration
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Isolated browser smoke tests
+        run: pnpm test:e2e

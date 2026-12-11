@@ -1,19 +1,23 @@
 import { http } from "@/utils/http";
+import { LoginDataSchema, RefreshDataSchema } from "@hono-elplus-admin/shared/validation";
+import { parseAuthResponse } from "./validation";
 import type {
   LoginRequest,
   OperationResult,
   RefreshTokenRequest,
-  RefreshTokenResult,
   RegisterRequest,
   ResetMinePasswordRequest,
   UpdateMineRequest,
   UserInfoResult,
   UserResult,
+  RefreshTokenResult
 } from "./schema";
 
 /** 登录 */
-export const getLogin = (data: LoginRequest) => {
-  return http.request<UserResult>("post", "/api/login", { data });
+export const getLogin = (data: LoginRequest): Promise<UserResult> => {
+  return http
+    .request<unknown>("post", "/api/login", { data })
+    .then(response => parseAuthResponse(response, LoginDataSchema));
 };
 
 /** 注册 */
@@ -22,10 +26,12 @@ export const registerApi = (data: RegisterRequest) => {
 };
 
 /** 刷新`token` */
-export const refreshTokenApi = (data: RefreshTokenRequest) => {
-  return http.request<RefreshTokenResult>("post", "/api/refresh-token", {
-    data,
-  });
+export const refreshTokenApi = (data: RefreshTokenRequest): Promise<RefreshTokenResult> => {
+  return http
+    .request<unknown>("post", "/api/refresh-token", {
+      data
+    })
+    .then(response => parseAuthResponse(response, RefreshDataSchema));
 };
 
 /** 退出登录 */
@@ -46,7 +52,7 @@ export const updateMine = (data: UpdateMineRequest) => {
 /** 更新当前登录用户的密码 */
 export const resetMinePassword = (data: ResetMinePasswordRequest) => {
   return http.request<OperationResult>("post", "/api/mine/reset-password", {
-    data,
+    data
   });
 };
 

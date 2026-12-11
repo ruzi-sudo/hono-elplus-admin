@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from "vue";
+import { useI18n } from "vue-i18n";
 import { useRole } from "./hook";
 import { getPickerShortcuts } from "../../utils";
 import { PureTableBar } from "@/components/RePureTableBar";
@@ -10,10 +11,11 @@ import Delete from "~icons/ep/delete";
 import Refresh from "~icons/ep/refresh";
 
 defineOptions({
-  name: "SystemLog",
+  name: "SystemLog"
 });
 
 const formRef = ref();
+const { t } = useI18n();
 const tableRef = ref();
 
 const {
@@ -33,7 +35,7 @@ const {
   handleCellDblclick,
   handleCurrentChange,
   handleSortChange,
-  handleSelectionChange,
+  handleSelectionChange
 } = useRole(tableRef);
 </script>
 
@@ -45,22 +47,22 @@ const {
       :model="form"
       class="search-form bg-bg_color w-full pl-8 pt-3 overflow-auto"
     >
-      <el-form-item label="所属模块" prop="module">
+      <el-form-item :label="t('monitorLogs.module')" prop="module">
         <el-input
           v-model="form.module"
-          placeholder="请输入所属模块"
+          :placeholder="t('monitorLogs.modulePlaceholder')"
           clearable
           class="w-42.5!"
         />
       </el-form-item>
-      <el-form-item label="请求时间" prop="requestTime">
+      <el-form-item :label="t('monitorLogs.requestTime')" prop="requestTime">
         <el-date-picker
           v-model="form.requestTime"
           :shortcuts="getPickerShortcuts()"
           type="datetimerange"
-          range-separator="至"
-          start-placeholder="开始日期时间"
-          end-placeholder="结束日期时间"
+          :range-separator="t('monitorLogs.rangeSeparator')"
+          :start-placeholder="t('monitorLogs.startDateTime')"
+          :end-placeholder="t('monitorLogs.endDateTime')"
         />
       </el-form-item>
       <el-form-item>
@@ -70,21 +72,21 @@ const {
           :loading="loading"
           @click="onSearch"
         >
-          搜索
+          {{ t("ui.search") }}
         </el-button>
         <el-button :icon="useRenderIcon(Refresh)" @click="resetForm(formRef)">
-          重置
+          {{ t("ui.reset") }}
         </el-button>
       </el-form-item>
     </el-form>
 
-    <PureTableBar title="系统日志" :columns="columns" @refresh="onSearch">
+    <PureTableBar :title="t('monitorLogs.systemLogs')" :columns="columns" @refresh="onSearch">
       <template #buttons>
         <Auth value="system-log:clear">
-          <el-popconfirm title="确定要删除所有日志数据吗？" @confirm="clearAll">
+          <el-popconfirm :title="t('monitorLogs.clearConfirm')" @confirm="clearAll">
             <template #reference>
               <el-button type="danger" :icon="useRenderIcon(Delete)">
-                清空日志
+                {{ t("monitorLogs.clearLogs") }}
               </el-button>
             </template>
           </el-popconfirm>
@@ -101,17 +103,17 @@ const {
               style="font-size: var(--el-font-size-base)"
               class="text-[rgba(42,46,54,0.5)] dark:text-[rgba(220,220,242,0.5)]"
             >
-              已选 {{ selectedNum }} 项
+              {{ t("monitorLogs.selectedCount", { count: selectedNum }) }}
             </span>
             <el-button type="primary" text @click="onSelectionCancel">
-              取消选择
+              {{ t("monitorLogs.clearSelection") }}
             </el-button>
           </div>
           <Auth value="system-log:batch-delete">
-            <el-popconfirm title="是否确认删除?" @confirm="onbatchDel">
+            <el-popconfirm :title="t('monitorLogs.deleteConfirm')" @confirm="onbatchDel">
               <template #reference>
                 <el-button type="danger" text class="mr-1!">
-                  批量删除
+                  {{ t("monitorLogs.batchDelete") }}
                 </el-button>
               </template>
             </el-popconfirm>
@@ -131,7 +133,7 @@ const {
           :pagination="{ ...pagination, size }"
           :header-cell-style="{
             background: 'var(--el-fill-color-light)',
-            color: 'var(--el-text-color-primary)',
+            color: 'var(--el-text-color-primary)'
           }"
           @selection-change="handleSelectionChange"
           @page-size-change="handleSizeChange"
@@ -149,7 +151,7 @@ const {
                 :icon="useRenderIcon(View)"
                 @click="onDetail(row)"
               >
-                详情
+                {{ t("monitorLogs.details") }}
               </el-button>
             </Auth>
           </template>

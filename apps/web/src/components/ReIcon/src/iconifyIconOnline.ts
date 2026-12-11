@@ -8,8 +8,8 @@ export default defineComponent({
   props: {
     icon: {
       type: String,
-      default: "",
-    },
+      default: ""
+    }
   },
   render() {
     const attrs = this.$attrs;
@@ -18,14 +18,12 @@ export default defineComponent({
       {
         icon: `${this.icon}`,
         "aria-hidden": false,
-        style: attrs?.style
-          ? Object.assign(attrs.style, { outline: "none" })
-          : { outline: "none" },
-        ...attrs,
+        style: attrs?.style ? Object.assign(attrs.style, { outline: "none" }) : { outline: "none" },
+        ...attrs
       },
       {
-        default: () => [],
-      },
+        default: () => []
+      }
     );
-  },
+  }
 });

@@ -16,8 +16,61 @@ import { usePermissionStoreHook } from "@/store/modules/permission";
 import ExitFullscreen from "~icons/ri/fullscreen-exit-fill";
 import Fullscreen from "~icons/ri/fullscreen-fill";
 
-const errorInfo =
-  "The current routing configuration is incorrect, please check the configuration";
+const errorInfo = "The current routing configuration is incorrect, please check the configuration";
+
+/** 根据路由元信息更新页面标题。 */
+function changeTitle(meta: routeMetaType) {
+  const Title = getConfig().Title;
+  if (Title) document.title = `${transformI18n(meta.title)} | ${Title}`;
+  else document.title = transformI18n(meta.title);
+}
+
+/** 退出当前用户会话。 */
+function logout() {
+  useUserStoreHook().logOut();
+}
+
+/** 返回角色首页，未配置时进入根路由。 */
+function backTopMenu() {
+  router.push(getRoleHomeMenu()?.path ?? "/");
+}
+
+/** 打开布局设置面板。 */
+function onPanel() {
+  emitter.emit("openPanel");
+}
+
+/** 前往账号设置页面。 */
+function toAccountSettings() {
+  router.push({ name: "AccountSettings" });
+}
+
+/** 通知菜单组件重新计算尺寸。 */
+function handleResize(menuRef) {
+  menuRef?.handleResize();
+}
+
+/** 解析首个子路由路径，缺少子路由时保留错误提示。 */
+function resolvePath(route) {
+  if (!route.children) return console.error(errorInfo);
+  const httpReg = /^http(s?):\/\//;
+  const routeChildPath = route.children[0]?.path;
+  if (httpReg.test(routeChildPath)) {
+    return route.path + "/" + routeChildPath;
+  } else {
+    return routeChildPath;
+  }
+}
+
+/** 判断路径是否参与菜单。 */
+function isRemaining(path: string) {
+  return remainingPaths.includes(path);
+}
+
+/** 获取布局 Logo 地址。 */
+function getLogo() {
+  return new URL("/logo.svg", import.meta.url).href;
+}
 
 export function useNav() {
   const pureApp = useAppStoreHook();
@@ -33,13 +86,13 @@ export function useNav() {
       display: "flex",
       alignItems: "center",
       justifyContent: "space-between",
-      overflow: "hidden",
+      overflow: "hidden"
     };
   });
 
   /** 使用用户名首字符作为头像 */
   const userAvatar = computed(() =>
-    Array.from(useUserStoreHook()?.username?.trim() || "?")[0].toUpperCase(),
+    Array.from(useUserStoreHook()?.username?.trim() || "?")[0].toUpperCase()
   );
 
   /** 昵称（如果昵称为空则显示用户名） */
@@ -54,7 +107,7 @@ export function useNav() {
     return (locale, t) => {
       return {
         background: locale === t ? useEpThemeStoreHook().epThemeColor : "",
-        color: locale === t ? "#f4f4f5" : "#000",
+        color: locale === t ? "#f4f4f5" : "#000"
       };
     };
   });
@@ -86,62 +139,13 @@ export function useNav() {
     return $config.Title;
   });
 
-  /** 动态title */
-  function changeTitle(meta: routeMetaType) {
-    const Title = getConfig().Title;
-    if (Title) document.title = `${transformI18n(meta.title)} | ${Title}`;
-    else document.title = transformI18n(meta.title);
-  }
-
-  /** 退出登录 */
-  function logout() {
-    useUserStoreHook().logOut();
-  }
-
-  function backTopMenu() {
-    router.push(getRoleHomeMenu()?.path ?? "/");
-  }
-
-  function onPanel() {
-    emitter.emit("openPanel");
-  }
-
-  function toAccountSettings() {
-    router.push({ name: "AccountSettings" });
-  }
-
   function toggleSideBar() {
     pureApp.toggleSideBar();
-  }
-
-  function handleResize(menuRef) {
-    menuRef?.handleResize();
-  }
-
-  function resolvePath(route) {
-    if (!route.children) return console.error(errorInfo);
-    const httpReg = /^http(s?):\/\//;
-    const routeChildPath = route.children[0]?.path;
-    if (httpReg.test(routeChildPath)) {
-      return route.path + "/" + routeChildPath;
-    } else {
-      return routeChildPath;
-    }
   }
 
   function menuSelect(indexPath: string) {
     if (wholeMenus.value.length === 0 || isRemaining(indexPath)) return;
     emitter.emit("changLayoutRoute", indexPath);
-  }
-
-  /** 判断路径是否参与菜单 */
-  function isRemaining(path: string) {
-    return remainingPaths.includes(path);
-  }
-
-  /** 获取`logo` */
-  function getLogo() {
-    return new URL("/logo.svg", import.meta.url).href;
   }
 
   return {
@@ -172,6 +176,6 @@ export function useNav() {
     tooltipEffect,
     toAccountSettings,
     getDropdownItemStyle,
-    getDropdownItemClass,
+    getDropdownItemClass
   };
 }

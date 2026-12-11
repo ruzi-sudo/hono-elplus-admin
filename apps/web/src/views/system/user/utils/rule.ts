@@ -1,22 +1,30 @@
 import { reactive } from "vue";
 import type { FormRules } from "element-plus";
-import { isEmail } from "@pureadmin/utils";
+import { EmailSchema, PasswordSchema, UsernameSchema } from "@hono-elplus-admin/shared/validation";
+import { transformI18n } from "@/plugins/i18n";
+import { zodFormRule } from "@/utils/zod-form";
 
-/** 自定义表单规则校验 */
-export const formRules = reactive(<FormRules>{
-  username: [{ required: true, message: "用户名称为必填项", trigger: "blur" }],
-  password: [{ required: true, message: "用户密码为必填项", trigger: "blur" }],
-  email: [
-    { required: true, message: "邮箱为必填项", trigger: "blur" },
+/** User fields follow the shared creation policy. */
+export const formRules = reactive<FormRules>({
+  username: [
     {
-      validator: (rule, value, callback) => {
-        if (!isEmail(value)) {
-          callback(new Error("请输入正确的邮箱格式"));
-        } else {
-          callback();
-        }
-      },
-      trigger: "blur",
-    },
+      ...zodFormRule(UsernameSchema, () => transformI18n("validation.username")),
+      required: true,
+      trigger: "blur"
+    }
   ],
+  password: [
+    {
+      ...zodFormRule(PasswordSchema, () => transformI18n("validation.password")),
+      required: true,
+      trigger: "blur"
+    }
+  ],
+  email: [
+    {
+      ...zodFormRule(EmailSchema, () => transformI18n("validation.email")),
+      required: true,
+      trigger: "blur"
+    }
+  ]
 });

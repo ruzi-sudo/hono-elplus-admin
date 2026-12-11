@@ -1,36 +1,53 @@
 import { reactive } from "vue";
 import type { FormRules } from "element-plus";
-import { $t, transformI18n } from "@/plugins/i18n";
+import {
+  EmailSchema,
+  ExistingPasswordSchema,
+  PasswordSchema,
+  UsernameSchema
+} from "@hono-elplus-admin/shared/validation";
+import { transformI18n } from "@/plugins/i18n";
+import { zodFormRule } from "@/utils/zod-form";
 
-/** 密码正则（密码格式应为8-18位数字、字母、符号的任意两种组合） */
-export const REGEXP_PWD =
-  /^(?![0-9]+$)(?![a-z]+$)(?![A-Z]+$)(?!([^(0-9a-zA-Z)]|[()])+$)(?!^.*[\u4E00-\u9FA5].*$)([^(0-9a-zA-Z)]|[()]|[a-z]|[A-Z]|[0-9]){8,18}$/;
-
-const passwordRule = {
-  validator: (rule, value, callback) => {
-    if (value === "") {
-      callback(new Error(transformI18n($t("login.purePassWordReg"))));
-    } else if (!REGEXP_PWD.test(value)) {
-      callback(new Error(transformI18n($t("login.purePassWordRuleReg"))));
-    } else {
-      callback();
+/** Login shares the server's username and password rules. */
+export const loginRules = reactive<FormRules>({
+  username: [
+    {
+      ...zodFormRule(UsernameSchema, () => transformI18n("validation.username")),
+      required: true,
+      trigger: "blur"
     }
-  },
-  trigger: "blur",
-};
-
-/** 登录校验 */
-const loginRules = reactive<FormRules>({
-  password: [passwordRule],
-});
-
-/** 注册校验 */
-const registerRules = reactive<FormRules>({
-  email: [
-    { required: true, message: "请输入邮箱", trigger: "blur" },
-    { type: "email", message: "邮箱格式不正确", trigger: ["blur", "change"] },
   ],
-  password: [passwordRule],
+  password: [
+    {
+      ...zodFormRule(ExistingPasswordSchema, () => transformI18n("validation.currentPassword")),
+      required: true,
+      trigger: "blur"
+    }
+  ]
 });
 
-export { loginRules, registerRules };
+/** Registration shares the server's username, email and new-password rules. */
+export const registerRules = reactive<FormRules>({
+  username: [
+    {
+      ...zodFormRule(UsernameSchema, () => transformI18n("validation.username")),
+      required: true,
+      trigger: "blur"
+    }
+  ],
+  email: [
+    {
+      ...zodFormRule(EmailSchema, () => transformI18n("validation.email")),
+      required: true,
+      trigger: ["blur", "change"]
+    }
+  ],
+  password: [
+    {
+      ...zodFormRule(PasswordSchema, () => transformI18n("validation.password")),
+      required: true,
+      trigger: "blur"
+    }
+  ]
+});

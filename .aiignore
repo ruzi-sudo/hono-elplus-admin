@@ -1,0 +1,14 @@
+# 排除高噪音大文件与生成产物，避免 AI 检索浪费 Token
+node_modules/
+dist/
+.turbo/
+.local/
+coverage/
+pnpm-lock.yaml
+*.tsbuildinfo
+*.log
+packages/api/*.json
+apps/server/drizzle/meta/
+apps/web/src/assets/
+apps/web/src/**/iconfont/
+apps/web/public/

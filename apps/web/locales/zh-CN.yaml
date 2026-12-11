@@ -1,4 +1,145 @@
+monitorLogs:
+  selection: 勾选列
+  module: 所属模块
+  modulePlaceholder: 请输入所属模块
+  requestTime: 请求时间
+  requestMethod: 请求方法
+  requestUrl: 请求接口
+  copyUrlHint: 双击下面请求接口进行拷贝
+  ipAddress: IP 地址
+  location: 地点
+  duration: 请求耗时
+  loginStatus: 登录状态
+  loginBehavior: 登录行为
+  success: 成功
+  failure: 失败
+  select: 请选择
+  rangeSeparator: 至
+  startDateTime: 开始日期时间
+  endDateTime: 结束日期时间
+  systemLogs: 系统日志
+  loginLogs: 登录日志
+  clearConfirm: 确定要删除所有日志数据吗？
+  clearLogs: 清空日志
+  selectedCount: "已选 {count} 项"
+  clearSelection: 取消选择
+  deleteConfirm: 是否确认删除？
+  batchDelete: 批量删除
+  details: 详情
+  systemDetails: 系统日志详情
+  selectToDelete: 请先选择要删除的日志
+  deleted: "已删除 {count} 条日志"
+  systemCleared: 已清空所有系统日志
+  loginCleared: 已清空所有登录日志
+  responseHeaders: 响应头
+  responseBody: 响应体
+  requestHeaders: 请求头
+  requestBody: 请求体
+common:
+  copySuccess: 复制成功
+  copyFailed: 复制失败
+  language: 语言
+ui:
+  sequence: 序号
+  userId: 用户 ID
+  loginIp: 登录 IP
+  loginLocation: 登录地点
+  operatingSystem: 操作系统
+  browser: 浏览器类型
+  loginTime: 登录时间
+  actions: 操作
+  offlineSuccess: "{username} 已被强制下线"
+  offlineConfirm: "是否强制下线 {username}？"
+  forceOffline: 强退
+  search: 搜索
+  reset: 重置
+  onlineUsers: 在线用户
+  requirements: 需求人数
+  questions: 提问数量
+  resolved: 解决数量
+  satisfaction: 用户满意度
+  monday: 周一
+  tuesday: 周二
+  wednesday: 周三
+  thursday: 周四
+  friday: 周五
+  saturday: 周六
+  sunday: 周日
+  lastWeek: 上周
+  thisWeek: 本周
+  overview: 分析概览
+  resolutionRate: 解决概率
+  statistics: 数据统计
+  latestActivity: 最新动态
+  activitySummary: "新增 {added} 条问题，{resolved} 条已解决"
+  statisticsDate: 统计日期
+  noData: 暂无数据
+  viewDetails: "查看序号为 {id} 的详情"
+  forbidden: 抱歉，你无权访问该页面
+  notFound: 抱歉，你访问的页面不存在
+  serverError: 抱歉，服务器出错了
+  backHome: 返回首页
+  selectAnimation: 请选择动画
+  animationNotFound: "{name} 动画不存在"
+  searchIcon: 搜索图标
+  iconNotFound: "{name} 图标不存在"
+  clear: 清空
+  cropperHint: 温馨提示：右键上方裁剪区可开启功能菜单
+  imageSize: "图像大小：{width} × {height} 像素"
+  fileSize: "文件大小：{size}（{bytes} 字节）"
+  today: 今天
+  yesterday: 昨天
+  dayBeforeYesterday: 前天
+  thisMonth: 本月
+  lastMonth: 上个月
+  thisYear: 本年
+  upload: 上传
+  download: 下载
+  cropShape: 圆形、矩形裁剪
+  moveUp: 上移（可长按）
+  moveDown: 下移（可长按）
+  moveLeft: 左移（可长按）
+  moveRight: 右移（可长按）
+  flipHorizontal: 水平翻转
+  flipVertical: 垂直翻转
+  rotateLeft: 逆时针旋转
+  rotateRight: 顺时针旋转
+  zoomIn: 放大（可长按）
+  zoomOut: 缩小（可长按）
+routeFeedback:
+  menuLoadFailed: 菜单加载失败
+  menuLoadHint: 登录状态已保留，请检查网络或权限后重试。
+  retry: 重试
+profile:
+  title: 个人信息
+  avatar: 头像
+  username: 用户名
+  usernamePlaceholder: 请输入用户名
+  email: 邮箱
+  emailPlaceholder: 请输入邮箱
+  roles: 角色
+  status: 状态
+  enabled: 启用
+  disabled: 停用
+  description: 简介
+  descriptionPlaceholder: 请输入简介
+  update: 更新信息
+  updateSuccess: 更新信息成功
+  updateFailed: 更新信息失败
+  loadFailed: 个人信息加载失败
+  resetPassword: 重置密码
+  currentPassword: 当前密码
+  currentPasswordPlaceholder: 请输入当前密码
+  newPassword: 新密码
+  newPasswordPlaceholder: 请输入新密码
+  confirmPassword: 确认密码
+  confirmPasswordPlaceholder: 请再次输入新密码
+  passwordSuccess: 密码已更新，请重新登录
+  passwordFailed: 重置密码失败
+  cancel: 取消
 buttons:
+  pureCancel: 取消
+  pureBack: 返回
   pureAccountSettings: 账户设置
   pureLoginOut: 退出系统
   pureLogin: 登录
@@ -203,7 +344,24 @@ status:
   pureNoMessage: 暂无消息
   pureNoNotify: 暂无通知
   pureNoTodo: 暂无待办
+validation:
+  currentPassword: 请输入当前密码
+  required: 此项为必填项
+  username: 用户名须为 2–64 位
+  email: 请输入格式正确且不超过 128 位的邮箱
+  password: 密码须为 6–128 位，且不超过 72 个 UTF-8 字节
+  passwordMismatch: 两次输入的密码不一致
+  roleField: 请输入 1–64 位字符
+  apiName: 接口名称须为 1–128 位
+  apiCode: 权限编码须为 1–128 位
+  apiModule: 所属模块须为 1–64 位
+  apiMethod: 请求方法须为 1–16 位
+  apiPath: 接口路径须为 1–255 位
+  apiDescription: 描述不能超过 255 位
+  integer: 请输入整数
+  status: 请选择启用或停用状态
 login:
+  registerFailed: 注册失败
   pureUsername: 账号
   purePassword: 密码
   pureVerifyCode: 验证码
@@ -263,3 +421,225 @@ tableBar:
   purePinLeft: 固定在左边
   purePinRight: 固定在右边
   pureUnpin: 取消固定
+system:
+  common:
+    status: "状态"
+    select: "请选择"
+    selectStatus: "请选择状态"
+    enabled: "已启用"
+    disabled: "已停用"
+    enable: "启用"
+    disable: "停用"
+    search: "搜索"
+    reset: "重置"
+    selectedCount: "已选 {count} 项"
+    clearSelection: "取消选择"
+    confirmDelete: "是否确认删除？"
+    batchDelete: "批量删除"
+    edit: "修改"
+    delete: "删除"
+    add: "新增"
+    selection: "勾选列"
+    createdAt: "创建时间"
+    actions: "操作"
+    notice: "系统提示"
+    confirm: "确定"
+    cancel: "取消"
+    createFailed: "创建失败"
+    updateFailed: "修改失败"
+    deleteFailed: "删除失败"
+    resetFailed: "重置失败"
+    operationFailed: "操作失败"
+    remark: "备注"
+    enterRemark: "请输入备注信息"
+    close: "关闭"
+    retry: "重试"
+    reload: "重新加载"
+    sort: "排序"
+    show: "显示"
+    hide: "隐藏"
+    yes: "是"
+    no: "否"
+    gotIt: "知道了"
+    all: "全部"
+  user:
+    username: "用户名"
+    enterUsername: "请输入用户名称"
+    email: "邮箱"
+    enterEmail: "请输入邮箱"
+    management: "用户管理"
+    add: "新增用户"
+    edit: "修改用户"
+    confirmDelete: "是否确认删除编号为 {id} 的用户？"
+    resetPassword: "重置密码"
+    password: "用户密码"
+    enterPassword: "请输入用户密码"
+    selectRoles: "请选择角色"
+    nickname: "用户昵称"
+    id: "用户ID"
+    roles: "角色"
+    unassigned: "未分配"
+    strengthVeryWeak: "非常弱"
+    strengthWeak: "弱"
+    strengthFair: "一般"
+    strengthStrong: "强"
+    strengthVeryStrong: "非常强"
+    confirmStatus: "确认要{action}用户 {name} 吗？"
+    statusUpdated: "已成功修改用户状态"
+    deleted: "已删除用户 {name}"
+    selectToDelete: "请先选择要删除的用户"
+    batchDeleted: "已删除 {count} 个用户"
+    created: "已新增用户 {name}"
+    updated: "已修改用户 {name}"
+    resetPasswordTitle: "重置用户 {name} 的密码"
+    enterNewPassword: "请输入新密码"
+    passwordReset: "已成功重置用户 {name} 的密码"
+  role:
+    list: "角色列表"
+    name: "角色名称"
+    enterName: "请输入角色名称"
+    code: "角色标识"
+    enterCode: "请输入角色标识"
+    selectCode: "请选择角色标识"
+    id: "角色编号"
+    management: "角色管理"
+    add: "新增角色"
+    edit: "修改角色"
+    confirmDelete: "是否确认删除角色 {name}？"
+    confirmStatus: "确认要{action}角色 {name} 吗？"
+    statusUpdated: "已修改角色 {name} 的状态"
+    deleted: "已删除角色 {name}"
+    created: "已新增角色 {name}"
+    updated: "已修改角色 {name}"
+    permissions: "权限"
+    menuPermissions: "菜单权限"
+    dataPermissions: "数据权限"
+    savePermissions: "保存权限配置"
+    permissionSettings: "权限配置（页面与按钮）"
+    pagePermissions: "页面与按钮权限"
+    searchMenus: "请输入菜单进行搜索"
+    expandCollapse: "展开/折叠"
+    selectAll: "全选/全不选"
+    linkParents: "父子联动"
+    homePage: "角色首页"
+    loginHome: "登录首页"
+    selectHome: "请选择角色首页"
+    noPages: "暂无可用页面"
+    catalogLoadFailed: "菜单目录加载失败"
+    permissionsLoadFailed: "菜单权限加载失败"
+    treeLoadFailed: "菜单树加载失败"
+    permissionsSaveFailed: "菜单权限保存失败"
+    permissionsSaved: "角色 {name} 的菜单权限修改成功"
+  menu:
+    menu: "菜单"
+    button: "按钮"
+    type: "菜单类型"
+    parent: "上级菜单"
+    selectParent: "请选择上级菜单"
+    name: "菜单名称"
+    enterName: "请输入菜单名称"
+    routeName: "路由名称"
+    enterRouteName: "请输入路由名称"
+    routePath: "路由路径"
+    enterRoutePath: "请输入路由路径"
+    component: "组件路径"
+    enterComponent: "请输入组件路径"
+    redirect: "路由重定向"
+    enterRedirect: "请输入默认跳转地址"
+    icon: "菜单图标"
+    extraIcon: "右侧图标"
+    enterExtraIcon: "菜单名称右侧的额外图标"
+    enterAnimation: "进场动画"
+    selectEnterAnimation: "请选择页面进场加载动画"
+    leaveAnimation: "离场动画"
+    selectLeaveAnimation: "请选择页面离场加载动画"
+    activeMenu: "菜单激活"
+    enterActiveMenu: "请输入需要激活的菜单"
+    permission: "权限标识"
+    enterPermission: "请输入权限标识"
+    cachePage: "缓存页面"
+    tab: "标签页"
+    pinnedTab: "固定标签页"
+    management: "菜单管理"
+    add: "新增菜单"
+    edit: "修改菜单"
+    confirmDelete: "是否确认删除菜单 {name}？"
+    confirmDeleteChildren: "是否确认删除菜单 {name}？下级菜单也会一并删除，请谨慎操作。"
+    showTip: "会在菜单中显示"
+    hideTip: "不会在菜单中显示"
+    pin: "固定"
+    pinTip: "当前菜单名称固定显示在标签页且不可关闭"
+    unpin: "不固定"
+    unpinTip: "当前菜单名称不固定显示在标签页且可关闭"
+    cache: "缓存"
+    cacheTip: "会保存该页面的整体状态，刷新后会清空状态"
+    noCache: "不缓存"
+    noCacheTip: "不会保存该页面的整体状态"
+    allow: "允许"
+    allowTagTip: "当前菜单名称或自定义信息允许添加到标签页"
+    deny: "禁止"
+    denyTagTip: "当前菜单名称或自定义信息禁止添加到标签页"
+    showParentTip: "会显示父级菜单"
+    hideParentTip: "不会显示父级菜单"
+    created: "已新增菜单 {name}"
+    updated: "已修改菜单 {name}"
+    deleted: "已删除菜单 {name}"
+    cannotDisable: "无法停用菜单"
+    cannotDelete: "无法删除菜单"
+  api:
+    grant: "授权"
+    name: "接口名称"
+    method: "请求方法"
+    endpoint: "接口路径 / 权限编码"
+    module: "所属模块"
+    confirmDiscard: "当前角色的接口授权尚未保存，是否放弃修改？"
+    unsavedChanges: "未保存的修改"
+    discardChanges: "放弃修改"
+    keepEditing: "继续编辑"
+    grantsSaved: "接口授权已保存"
+    rolesLoadFailed: "角色列表加载失败"
+    catalogLoadFailed: "接口目录加载失败"
+    grantsLoadFailed: "接口授权加载失败"
+    grantsSaveFailed: "接口授权保存失败"
+    searchRolePlaceholder: "搜索角色名称或标识"
+    searchRoles: "搜索角色"
+    noRoles: "暂无匹配角色"
+    search: "接口搜索"
+    searchPlaceholder: "名称 / 路径 / 权限编码"
+    allModules: "全部模块"
+    allMethods: "全部方法"
+    filterMethod: "请求方法筛选"
+    grantStatus: "授权状态"
+    filterGrantStatus: "授权状态筛选"
+    granted: "已授权"
+    ungranted: "未授权"
+    list: "接口列表"
+    add: "新增接口"
+    saveGrants: "保存授权"
+    selectRoleHint: "请选择左侧角色后配置接口授权"
+    adminHint: "超级管理员接口授权可编辑，勾选后保存生效。"
+    disabledRoleHint: "该角色已停用，保存的授权将在角色启用后生效。"
+    grantHint: "勾选角色可访问的接口，保存后生效。禁用的接口不会放行请求。"
+    selectFiltered: "全选当前筛选结果"
+    total: "共 {count} 个接口"
+    undoChanges: "撤销本次修改"
+    cannotAssign: "不能分配自身未拥有的接口权限"
+    grantName: "授权 {name}"
+    noApis: "暂无匹配接口"
+    pendingChanges: "待保存：新增 {added} 项授权，取消 {removed} 项授权。筛选和翻页不会丢失勾选。"
+    editDefinition: "编辑接口定义"
+    addDefinition: "新增接口定义"
+    catalogSaveFailed: "接口目录保存失败"
+    catalogSaved: "接口目录保存成功"
+    catalogSaveRetry: "接口目录保存失败，请检查填写内容后重试"
+    definitionNotice: "接口方法和路径用于匹配实际请求。已分配给角色的接口不能修改方法或路径；未分配的接口可以调整，具体限制由服务端校验。"
+    enterName: "请输入接口名称"
+    code: "权限编码"
+    enterCode: "请输入权限编码"
+    enterModule: "请输入所属模块"
+    selectMethod: "请选择请求方法"
+    path: "接口路径"
+    pathExample: "例如 /users/:id"
+    description: "描述"
+    enterDescription: "补充接口用途或授权说明"
+    saveDefinition: "保存接口定义"

@@ -1,0 +1,28 @@
+{
+  "name": "@hono-elplus-admin/all",
+  "version": "7.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit --skipLibCheck",
+    "start": "node --import tsx src/bootstrap.ts",
+    "test": "node --import tsx --test \"tests/**/*.test.ts\"",
+    "typecheck": "tsc --noEmit --skipLibCheck"
+  },
+  "dependencies": {
+    "@hono-elplus-admin/db": "workspace:*",
+    "@hono-elplus-admin/openapi": "workspace:*",
+    "@hono-elplus-admin/server": "workspace:*",
+    "@hono-elplus-admin/shared": "workspace:*",
+    "@hono-elplus-admin/worker": "workspace:*",
+    "@hono/node-server": "catalog:",
+    "hono": "catalog:",
+    "tsx": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@hono-elplus-admin/typescript-config": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:"
+  }
+}

@@ -29,16 +29,15 @@ export function useRenderFlicker(attrs?: attrsType): Component {
           style: {
             "--point-width": attrs?.width ?? "12px",
             "--point-height": attrs?.height ?? "12px",
-            "--point-background":
-              attrs?.background ?? "var(--el-color-primary)",
+            "--point-background": attrs?.background ?? "var(--el-color-primary)",
             "--point-border-radius": attrs?.borderRadius ?? "50%",
-            "--point-scale": attrs?.scale ?? "2",
-          },
+            "--point-scale": attrs?.scale ?? "2"
+          }
         },
         {
-          default: () => [],
-        },
+          default: () => []
+        }
       );
-    },
+    }
   });
 }

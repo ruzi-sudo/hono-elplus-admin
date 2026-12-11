@@ -32,7 +32,7 @@ import type {
   UserIdRequest,
   UserListItem,
   UserListQuery,
-  UserRoleIdsRequest,
+  UserRoleIdsRequest
 } from "./schema";
 
 /** 获取系统管理-用户管理列表 */
@@ -58,14 +58,14 @@ export const deleteUser = (data: UserIdRequest) => {
 /** 批量删除用户 */
 export const batchDeleteUser = (data: BatchUserRequest) => {
   return http.request<OperationResult>("post", "/api/user/batch-delete", {
-    data,
+    data
   });
 };
 
 /** 重置密码 */
 export const resetPassword = (data: ResetUserPasswordRequest) => {
   return http.request<OperationResult>("post", "/api/user/reset-password", {
-    data,
+    data
   });
 };
 
@@ -107,61 +107,38 @@ export const saveRoleMenu = (data: RoleMenuRequest) => {
 /** 获取角色菜单权限ID */
 export const getRoleMenuIds = (data: RolePermissionRequest) => {
   return http.request<RoleMenuPermissionResult>("post", "/api/role-menu-ids", {
-    data,
+    data
   });
 };
 
 /** 获取接口权限目录。 */
 export const listApiPermissions = () => {
-  return http.request<Result<ApiPermission[]>>(
-    "get",
-    "/api/role-api-permissions",
-  );
+  return http.request<Result<ApiPermission[]>>("get", "/api/role-api-permissions");
 };
 
 export const createApiPermission = (data: ApiPermissionDefinition) => {
   return http.request<IdResult>("post", "/api/role-api-permissions/create", {
-    data,
+    data
   });
 };
 
-export const updateApiPermission = (
-  data: Partial<ApiPermissionDefinition> & { id: number },
-) => {
-  return http.request<OperationResult>(
-    "post",
-    "/api/role-api-permissions/update",
-    { data },
-  );
+export const updateApiPermission = (data: Partial<ApiPermissionDefinition> & { id: number }) => {
+  return http.request<OperationResult>("post", "/api/role-api-permissions/update", { data });
 };
 
 /** 获取可配置的角色列表。 */
 export const listApiPermissionRoles = () => {
-  return http.request<ApiPermissionRolesResult>(
-    "get",
-    "/api/role-api-permissions/roles",
-  );
+  return http.request<ApiPermissionRolesResult>("get", "/api/role-api-permissions/roles");
 };
 
 /** 查询角色已分配的接口权限。 */
 export const getRoleApiPermissionIds = (data: RolePermissionRequest) => {
-  return http.request<RoleApiPermissionResult>(
-    "post",
-    "/api/role-api-permission-ids",
-    { data },
-  );
+  return http.request<RoleApiPermissionResult>("post", "/api/role-api-permission-ids", { data });
 };
 
 /** 保存角色接口权限。 */
-export const saveRoleApiPermissions = (data: {
-  id: number;
-  apiPermissionIds: number[];
-}) => {
-  return http.request<OperationResult>(
-    "post",
-    "/api/role/save-api-permissions",
-    { data },
-  );
+export const saveRoleApiPermissions = (data: { id: number; apiPermissionIds: number[] }) => {
+  return http.request<OperationResult>("post", "/api/role/save-api-permissions", { data });
 };
 
 /** 获取系统管理-菜单管理列表 */
@@ -187,46 +164,38 @@ export const deleteMenu = (data: UserIdRequest) => {
 /** 获取系统监控-在线用户列表 */
 export const getOnlineLogsList = (data?: MonitorListQuery) => {
   return http.request<ResultTable<OnlineUser>>("post", "/api/online-logs", {
-    data,
+    data
   });
 };
 
 /** 获取系统监控-登录日志列表 */
 export const getLoginLogsList = (data?: MonitorListQuery) => {
   return http.request<ResultTable<LoginLog>>("post", "/api/login-logs", {
-    data,
+    data
   });
 };
 
 /** 获取系统监控-系统日志列表 */
 export const getSystemLogsList = (data?: MonitorListQuery) => {
   return http.request<ResultTable<SystemLog>>("post", "/api/system-logs", {
-    data,
+    data
   });
 };
 
 /** 获取系统监控-系统日志-根据 id 查日志详情 */
 export const getSystemLogsDetail = (data: UserIdRequest) => {
-  return http.request<SystemLogDetailResult>(
-    "post",
-    "/api/system-logs-detail",
-    { data },
-  );
+  return http.request<SystemLogDetailResult>("post", "/api/system-logs-detail", { data });
 };
 
 /** 强退在线用户 */
 export const forceOffline = (data: UserIdRequest) => {
-  return http.request<OperationResult>(
-    "post",
-    "/api/online-logs/force-offline",
-    { data },
-  );
+  return http.request<OperationResult>("post", "/api/online-logs/force-offline", { data });
 };
 
 /** 删除系统日志 */
 export const deleteSystemLogs = (data: BatchUserRequest) => {
   return http.request<OperationResult>("post", "/api/system-logs/delete", {
-    data,
+    data
   });
 };
 
@@ -238,7 +207,7 @@ export const clearSystemLogs = () => {
 /** 删除登录日志 */
 export const deleteLoginLogs = (data: BatchUserRequest) => {
   return http.request<OperationResult>("post", "/api/login-logs/delete", {
-    data,
+    data
   });
 };
 

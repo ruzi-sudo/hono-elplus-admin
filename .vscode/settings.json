@@ -1,0 +1,40 @@
+{
+  "editor.formatOnSave": true,
+  "editor.defaultFormatter": "oxc.oxc-vscode",
+  "editor.codeActionsOnSave": {
+    "source.fixAll.oxc": "explicit"
+  },
+  "oxc.enable": true,
+  "oxc.lint.run": "onType",
+  "oxc.fmt.experimental": true,
+  "stylelint.validate": ["css", "scss", "vue"],
+  "files.eol": "\n",
+  "files.insertFinalNewline": true,
+  "files.trimTrailingWhitespace": true,
+  "typescript.tsdk": "node_modules/typescript/lib",
+  "explorer.sortOrder": "default",
+  "explorer.compactFolders": true,
+  "files.exclude": {
+    "**/.git": false,
+    ".local": false
+  },
+  "explorer.fileNesting.enabled": true,
+  "explorer.fileNesting.expand": false,
+  "explorer.fileNesting.patterns": {
+    "package.json": "pnpm-lock.yaml, pnpm-workspace.yaml, turbo.json, .oxlintrc.json, .oxfmtrc.json, commitlint.config.*, tsconfig*.json, .editorconfig, .gitattributes, .gitignore, .dockerignore, .aiignore, .npmrc, .node-version, .mcp.json, skills-lock.json",
+    "README.md": "CHANGELOG.md, LICENSE, AGENTS.md, CLAUDE.md, DESIGN.md",
+    ".env.example": ".env, .env.*",
+    "vite.config.*": "postcss.config.*, stylelint.config.*, tsconfig*.json",
+    "*.ts": "${capture}.test.ts, ${capture}.spec.ts"
+  },
+  "search.exclude": {
+    "**/node_modules": true,
+    "**/dist": true,
+    "**/.turbo": true,
+    "**/.local": true,
+    "**/pnpm-lock.yaml": true,
+    "**/drizzle/meta": true,
+    "packages/api/*.json": true,
+    "apps/web/src/**/iconfont": true
+  }
+}

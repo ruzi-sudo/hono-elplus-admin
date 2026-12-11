@@ -1,26 +1,13 @@
 import "./circled.css";
 import Cropper from "cropperjs";
+import { transformI18n } from "@/plugins/i18n";
 import { ElUpload } from "element-plus";
 import type { CSSProperties } from "vue";
 import { useEventListener } from "@vueuse/core";
 import { longpress } from "@/directives/longpress";
 import { useTippy, directive as tippy } from "vue-tippy";
-import {
-  type PropType,
-  ref,
-  unref,
-  computed,
-  onMounted,
-  onUnmounted,
-  defineComponent,
-} from "vue";
-import {
-  delay,
-  debounce,
-  isArray,
-  downloadByBase64,
-  useResizeObserver,
-} from "@pureadmin/utils";
+import { type PropType, ref, unref, computed, onMounted, onUnmounted, defineComponent } from "vue";
+import { delay, debounce, isArray, downloadByBase64, useResizeObserver } from "@pureadmin/utils";
 import {
   Reload,
   Upload,
@@ -35,7 +22,7 @@ import {
   SearchPlus,
   RotateRight,
   SearchMinus,
-  DownloadIcon,
+  DownloadIcon
 } from "./svg";
 
 type Options = Cropper.Options;
@@ -60,10 +47,10 @@ const defaultOptions: Options = {
   modal: true,
   guides: true,
   movable: true,
-  rotatable: true,
+  rotatable: true
 };
 
-const props = {
+const cropperProps = {
   src: { type: String, required: true },
   alt: { type: String },
   circled: { type: Boolean, default: false },
@@ -73,15 +60,15 @@ const props = {
   height: { type: [String, Number], default: "360px" },
   crossorigin: {
     type: String as PropType<"" | "anonymous" | "use-credentials" | undefined>,
-    default: undefined,
+    default: undefined
   },
   imageStyle: { type: Object as PropType<CSSProperties>, default: () => ({}) },
-  options: { type: Object as PropType<Options>, default: () => ({}) },
+  options: { type: Object as PropType<Options>, default: () => ({}) }
 };
 
 export default defineComponent({
   name: "ReCropper",
-  props,
+  props: cropperProps,
   setup(props, { attrs, emit }) {
     const tippyElRef = ref<ElRef<HTMLImageElement>>();
     const imgElRef = ref<ElRef<HTMLImageElement>>();
@@ -101,7 +88,7 @@ export default defineComponent({
       return {
         height: props.height,
         maxWidth: "100%",
-        ...props.imageStyle,
+        ...props.imageStyle
       };
     });
 
@@ -109,8 +96,8 @@ export default defineComponent({
       return [
         attrs.class,
         {
-          ["re-circled"]: inCircled.value,
-        },
+          ["re-circled"]: inCircled.value
+        }
       ];
     });
 
@@ -121,7 +108,7 @@ export default defineComponent({
         "rounded-sm",
         "outline-hidden",
         "cursor-pointer",
-        "hover:bg-[rgba(0,0,0,0.06)]",
+        "hover:bg-[rgba(0,0,0,0.06)]"
       ];
     });
 
@@ -161,7 +148,7 @@ export default defineComponent({
         cropmove() {
           debounceRealTimeCroppered();
         },
-        ...props.options,
+        ...props.options
       });
     }
 
@@ -171,26 +158,28 @@ export default defineComponent({
 
     function croppered() {
       if (!cropper.value) return;
-      const canvas = inCircled.value
-        ? getRoundedCanvas()
-        : cropper.value.getCroppedCanvas();
+      const canvas = inCircled.value ? getRoundedCanvas() : cropper.value.getCroppedCanvas();
       // https://developer.mozilla.org/zh-CN/docs/Web/API/HTMLCanvasElement/toBlob
-      canvas.toBlob((blob) => {
+      canvas.toBlob(blob => {
         if (!blob) return;
         const fileReader: FileReader = new FileReader();
         fileReader.readAsDataURL(blob);
-        fileReader.onloadend = (e) => {
+        fileReader.onloadend = e => {
           if (!e.target?.result || !blob) return;
           imgBase64.value = e.target.result;
           emit("cropper", {
             base64: e.target.result,
             blob,
-            info: { size: blob.size, ...cropper.value.getData() },
+            info: { size: blob.size, ...cropper.value.getData() }
           });
         };
-        fileReader.onerror = () => {
-          emit("error");
-        };
+        fileReader.addEventListener(
+          "error",
+          () => {
+            emit("error");
+          },
+          { once: true }
+        );
       });
     }
 
@@ -206,14 +195,7 @@ export default defineComponent({
       context.drawImage(sourceCanvas, 0, 0, width, height);
       context.globalCompositeOperation = "destination-in";
       context.beginPath();
-      context.arc(
-        width / 2,
-        height / 2,
-        Math.min(width, height) / 2,
-        0,
-        2 * Math.PI,
-        true,
-      );
+      context.arc(width / 2, height / 2, Math.min(width, height) / 2, 0, 2 * Math.PI, true);
       context.fill();
       return canvas;
     }
@@ -226,18 +208,20 @@ export default defineComponent({
       if (event === "scaleY") {
         scaleY = arg = scaleY === -1 ? 1 : -1;
       }
-      arg && isArray(arg)
-        ? cropper.value?.[event]?.(...arg)
-        : cropper.value?.[event]?.(arg);
+      arg && isArray(arg) ? cropper.value?.[event]?.(...arg) : cropper.value?.[event]?.(arg);
     }
 
     function beforeUpload(file) {
       const reader = new FileReader();
       reader.readAsDataURL(file);
       inSrc.value = "";
-      reader.onload = (e) => {
-        inSrc.value = e.target?.result as string;
-      };
+      reader.addEventListener(
+        "load",
+        e => {
+          inSrc.value = e.target?.result as string;
+        },
+        { once: true }
+      );
       reader.onloadend = () => {
         init();
       };
@@ -247,37 +231,33 @@ export default defineComponent({
     const menuContent = defineComponent({
       directives: {
         tippy,
-        longpress,
+        longpress
       },
       setup() {
         return () => (
           <div class="flex flex-wrap w-15 justify-between">
-            <ElUpload
-              accept="image/*"
-              show-file-list={false}
-              before-upload={beforeUpload}
-            >
+            <ElUpload accept="image/*" show-file-list={false} before-upload={beforeUpload}>
               <Upload
                 class={iconClass.value}
                 v-tippy={{
-                  content: "上传",
-                  placement: "left-start",
+                  content: transformI18n("ui.upload"),
+                  placement: "left-start"
                 }}
               />
             </ElUpload>
             <DownloadIcon
               class={iconClass.value}
               v-tippy={{
-                content: "下载",
-                placement: "right-start",
+                content: transformI18n("ui.download"),
+                placement: "right-start"
               }}
               onClick={() => downloadByBase64(imgBase64.value, "cropping.png")}
             />
             <ChangeIcon
               class={iconClass.value}
               v-tippy={{
-                content: "圆形、矩形裁剪",
-                placement: "left-start",
+                content: transformI18n("ui.cropShape"),
+                placement: "left-start"
               }}
               onClick={() => {
                 inCircled.value = !inCircled.value;
@@ -287,94 +267,94 @@ export default defineComponent({
             <Reload
               class={iconClass.value}
               v-tippy={{
-                content: "重置",
-                placement: "right-start",
+                content: transformI18n("ui.reset"),
+                placement: "right-start"
               }}
               onClick={() => handCropper("reset")}
             />
             <ArrowUp
               class={iconClass.value}
               v-tippy={{
-                content: "上移（可长按）",
-                placement: "left-start",
+                content: transformI18n("ui.moveUp"),
+                placement: "left-start"
               }}
               v-longpress={[() => handCropper("move", [0, -10]), "0:100"]}
             />
             <ArrowDown
               class={iconClass.value}
               v-tippy={{
-                content: "下移（可长按）",
-                placement: "right-start",
+                content: transformI18n("ui.moveDown"),
+                placement: "right-start"
               }}
               v-longpress={[() => handCropper("move", [0, 10]), "0:100"]}
             />
             <ArrowLeft
               class={iconClass.value}
               v-tippy={{
-                content: "左移（可长按）",
-                placement: "left-start",
+                content: transformI18n("ui.moveLeft"),
+                placement: "left-start"
               }}
               v-longpress={[() => handCropper("move", [-10, 0]), "0:100"]}
             />
             <ArrowRight
               class={iconClass.value}
               v-tippy={{
-                content: "右移（可长按）",
-                placement: "right-start",
+                content: transformI18n("ui.moveRight"),
+                placement: "right-start"
               }}
               v-longpress={[() => handCropper("move", [10, 0]), "0:100"]}
             />
             <ArrowH
               class={iconClass.value}
               v-tippy={{
-                content: "水平翻转",
-                placement: "left-start",
+                content: transformI18n("ui.flipHorizontal"),
+                placement: "left-start"
               }}
               onClick={() => handCropper("scaleX", -1)}
             />
             <ArrowV
               class={iconClass.value}
               v-tippy={{
-                content: "垂直翻转",
-                placement: "right-start",
+                content: transformI18n("ui.flipVertical"),
+                placement: "right-start"
               }}
               onClick={() => handCropper("scaleY", -1)}
             />
             <RotateLeft
               class={iconClass.value}
               v-tippy={{
-                content: "逆时针旋转",
-                placement: "left-start",
+                content: transformI18n("ui.rotateLeft"),
+                placement: "left-start"
               }}
               onClick={() => handCropper("rotate", -45)}
             />
             <RotateRight
               class={iconClass.value}
               v-tippy={{
-                content: "顺时针旋转",
-                placement: "right-start",
+                content: transformI18n("ui.rotateRight"),
+                placement: "right-start"
               }}
               onClick={() => handCropper("rotate", 45)}
             />
             <SearchPlus
               class={iconClass.value}
               v-tippy={{
-                content: "放大（可长按）",
-                placement: "left-start",
+                content: transformI18n("ui.zoomIn"),
+                placement: "left-start"
               }}
               v-longpress={[() => handCropper("zoom", 0.1), "0:100"]}
             />
             <SearchMinus
               class={iconClass.value}
               v-tippy={{
-                content: "缩小（可长按）",
-                placement: "right-start",
+                content: transformI18n("ui.zoomOut"),
+                placement: "right-start"
               }}
               v-longpress={[() => handCropper("zoom", -0.1), "0:100"]}
             />
           </div>
         );
-      },
+      }
     });
 
     function onContextmenu(event) {
@@ -388,7 +368,7 @@ export default defineComponent({
         interactive: true,
         appendTo: "parent",
         // hideOnClick: false,
-        placement: "bottom-end",
+        placement: "bottom-end"
       });
 
       setProps({
@@ -398,8 +378,8 @@ export default defineComponent({
           top: event.clientY,
           bottom: event.clientY,
           left: event.clientX,
-          right: event.clientX,
-        }),
+          right: event.clientX
+        })
       });
 
       show();
@@ -420,19 +400,12 @@ export default defineComponent({
       getImageStyle,
       isReady,
       croppered,
-      onContextmenu,
+      onContextmenu
     };
   },
 
   render() {
-    const {
-      inSrc,
-      isReady,
-      getClass,
-      getImageStyle,
-      onContextmenu,
-      getWrapperStyle,
-    } = this;
+    const { inSrc, isReady, getClass, getImageStyle, onContextmenu, getWrapperStyle } = this;
     const { alt, crossorigin } = this.props;
 
     return inSrc ? (
@@ -440,7 +413,7 @@ export default defineComponent({
         ref="tippyElRef"
         class={getClass}
         style={getWrapperStyle}
-        onContextmenu={(event) => onContextmenu(event)}
+        onContextmenu={event => onContextmenu(event)}
       >
         <img
           v-show={isReady}
@@ -452,5 +425,5 @@ export default defineComponent({
         />
       </div>
     ) : null;
-  },
+  }
 });

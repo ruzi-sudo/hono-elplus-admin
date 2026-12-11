@@ -13,6 +13,11 @@
   },
   "files": [],
   "references": [
-    { "path": "apps/web" }
+    { "path": "apps/web" },
+    { "path": "apps/server" },
+    { "path": "apps/openapi" },
+    { "path": "packages/db" },
+    { "path": "packages/shared" },
+    { "path": "packages/api" }
   ]
 }

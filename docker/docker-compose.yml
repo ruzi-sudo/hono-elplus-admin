@@ -1,27 +1,51 @@
 name: hono-elplus-admin
 
 services:
-  infra:
-    build:
-      context: ..
-      dockerfile: docker/Dockerfile
-      args:
-        MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root123}
-    container_name: hono-elplus-admin
+  mysql:
+    image: mysql:8.0
     ports:
-      - "3308:3306"
-      - "6381:6379"
-    env_file:
-      - ../.env.dev
+      - "127.0.0.1:${DB_PORT:-3308}:3306"
     environment:
       MYSQL_DATABASE: ${DB_NAME:-hono_elplus_admin}
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:?Run dev:setup or configure docker/.env}
+      MYSQL_ROOT_HOST: "%"
     volumes:
-      - hono_elplus_admin_mysql_data:/var/lib/mysql
-      - hono_elplus_admin_redis_data:/data
+      - ../.local/docker/mysql:/var/lib/mysql
+      - ./mysql/db.cnf:/etc/mysql/conf.d/db.cnf:ro
+      - ./mysql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "MYSQL_PWD=$$MYSQL_ROOT_PASSWORD mysql --protocol=TCP -h127.0.0.1 -uroot -e 'SELECT 1' >/dev/null"
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
     restart: unless-stopped
 
-volumes:
-  hono_elplus_admin_mysql_data:
-    name: hono_elplus_admin_mysql_data
-  hono_elplus_admin_redis_data:
-    name: hono_elplus_admin_redis_data
+  redis:
+    image: redis:8.12.2-alpine3.23
+    command:
+      [
+        "redis-server",
+        "--appendonly",
+        "yes",
+        "--notify-keyspace-events",
+        "Ex",
+        "--protected-mode",
+        "no",
+        "--bind",
+        "0.0.0.0"
+      ]
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6381}:6379"
+    volumes:
+      - ../.local/docker/redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "PING"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped

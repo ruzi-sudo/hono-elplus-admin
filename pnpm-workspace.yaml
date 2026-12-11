@@ -2,34 +2,59 @@ packages:
   - "apps/*"
   - "packages/*"
 
-shellEmulator: true
-shamefullyHoist: true
-enablePrePostScripts: false
-strictPeerDependencies: false
-minimumReleaseAge: 0
-
-allowedDeprecatedVersions:
-  are-we-there-yet: '*'
-  sourcemap-codec: '*'
-  lodash.isequal: '*'
-  domexception: '*'
-  w3c-hr-time: '*'
-  inflight: '*'
-  npmlog: '*'
-  rimraf: '*'
-  stable: '*'
-  gauge: '*'
-  abab: '*'
-  glob: '*'
-  ini: '*'
-
 allowBuilds:
-  '@parcel/watcher': true
+  "@logicflow/core": false
+  "@parcel/watcher": true
+  "@tailwindcss/oxide": false
   core-js: true
   es5-ext: true
   esbuild: true
+  msgpackr-extract: false
+  node-pty: false
+  simple-git-hooks: true
   typeit: true
   vue-demi: true
-  '@tailwindcss/oxide': false
   vue3-danmaku: false
-  '@logicflow/core': false
+
+allowedDeprecatedVersions:
+  abab: "*"
+  are-we-there-yet: "*"
+  domexception: "*"
+  gauge: "*"
+  glob: "*"
+  inflight: "*"
+  ini: "*"
+  lodash.isequal: "*"
+  npmlog: "*"
+  rimraf: "*"
+  sourcemap-codec: "*"
+  stable: "*"
+  w3c-hr-time: "*"
+
+catalog:
+  "@hono/node-server": "^2.1.11"
+  "@hono/zod-openapi": "^1.6.4"
+  "@scalar/hono-api-reference": "^0.12.30"
+  "@types/node": "^22.20.7"
+  drizzle-orm: "^0.45.4"
+  hono: "^5.0.0"
+  mysql2: "^3.26.3"
+  rimraf: "^6.1.4"
+  tsx: "^4.23.15"
+  typescript: "^6.0.3"
+  zod: "^4.6.7"
+enablePrePostScripts: false
+minimumReleaseAge: 0
+
+# Compiler-API consumers require the JS compiler; application builds retain TypeScript 7.
+overrides:
+  "openapi-typescript>typescript": "6.0.3"
+
+peerDependencyRules:
+  allowedVersions:
+    "@scalar/hono-api-reference>hono": "^5.0.0"
+    "stylelint-config-recess-order>stylelint": "^18.0.0"
+shamefullyHoist: true
+
+shellEmulator: true
+strictPeerDependencies: false

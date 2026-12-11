@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from "vue";
+import { useI18n } from "vue-i18n";
 import { useRole } from "./hook";
 import { getPickerShortcuts } from "../../utils";
 import { PureTableBar } from "@/components/RePureTableBar";
@@ -9,10 +10,11 @@ import Delete from "~icons/ep/delete";
 import Refresh from "~icons/ep/refresh";
 
 defineOptions({
-  name: "LoginLog",
+  name: "LoginLog"
 });
 
 const formRef = ref();
+const { t } = useI18n();
 const tableRef = ref();
 
 const {
@@ -30,7 +32,7 @@ const {
   onSelectionCancel,
   handleCurrentChange,
   handleSortChange,
-  handleSelectionChange,
+  handleSelectionChange
 } = useRole(tableRef);
 </script>
 
@@ -42,33 +44,33 @@ const {
       :model="form"
       class="search-form bg-bg_color w-full pl-8 pt-3 overflow-auto"
     >
-      <el-form-item label="用户名" prop="username">
+      <el-form-item :label="t('profile.username')" prop="username">
         <el-input
           v-model="form.username"
-          placeholder="请输入用户名"
+          :placeholder="t('profile.usernamePlaceholder')"
           clearable
           class="w-37.5!"
         />
       </el-form-item>
-      <el-form-item label="登录状态" prop="status">
+      <el-form-item :label="t('monitorLogs.loginStatus')" prop="status">
         <el-select
           v-model="form.status"
-          placeholder="请选择"
+          :placeholder="t('monitorLogs.select')"
           clearable
           class="w-37.5!"
         >
-          <el-option label="成功" value="1" />
-          <el-option label="失败" value="0" />
+          <el-option :label="t('monitorLogs.success')" value="1" />
+          <el-option :label="t('monitorLogs.failure')" value="0" />
         </el-select>
       </el-form-item>
-      <el-form-item label="登录时间" prop="loginTime">
+      <el-form-item :label="t('ui.loginTime')" prop="loginTime">
         <el-date-picker
           v-model="form.loginTime"
           :shortcuts="getPickerShortcuts()"
           type="datetimerange"
-          range-separator="至"
-          start-placeholder="开始日期时间"
-          end-placeholder="结束日期时间"
+          :range-separator="t('monitorLogs.rangeSeparator')"
+          :start-placeholder="t('monitorLogs.startDateTime')"
+          :end-placeholder="t('monitorLogs.endDateTime')"
         />
       </el-form-item>
       <el-form-item>
@@ -78,21 +80,21 @@ const {
           :loading="loading"
           @click="onSearch"
         >
-          搜索
+          {{ t("ui.search") }}
         </el-button>
         <el-button :icon="useRenderIcon(Refresh)" @click="resetForm(formRef)">
-          重置
+          {{ t("ui.reset") }}
         </el-button>
       </el-form-item>
     </el-form>
 
-    <PureTableBar title="登录日志" :columns="columns" @refresh="onSearch">
+    <PureTableBar :title="t('monitorLogs.loginLogs')" :columns="columns" @refresh="onSearch">
       <template #buttons>
         <Auth value="login-log:clear">
-          <el-popconfirm title="确定要删除所有日志数据吗？" @confirm="clearAll">
+          <el-popconfirm :title="t('monitorLogs.clearConfirm')" @confirm="clearAll">
             <template #reference>
               <el-button type="danger" :icon="useRenderIcon(Delete)">
-                清空日志
+                {{ t("monitorLogs.clearLogs") }}
               </el-button>
             </template>
           </el-popconfirm>
@@ -109,17 +111,17 @@ const {
               style="font-size: var(--el-font-size-base)"
               class="text-[rgba(42,46,54,0.5)] dark:text-[rgba(220,220,242,0.5)]"
             >
-              已选 {{ selectedNum }} 项
+              {{ t("monitorLogs.selectedCount", { count: selectedNum }) }}
             </span>
             <el-button type="primary" text @click="onSelectionCancel">
-              取消选择
+              {{ t("monitorLogs.clearSelection") }}
             </el-button>
           </div>
           <Auth value="login-log:batch-delete">
-            <el-popconfirm title="是否确认删除?" @confirm="onbatchDel">
+            <el-popconfirm :title="t('monitorLogs.deleteConfirm')" @confirm="onbatchDel">
               <template #reference>
                 <el-button type="danger" text class="mr-1!">
-                  批量删除
+                  {{ t("monitorLogs.batchDelete") }}
                 </el-button>
               </template>
             </el-popconfirm>
@@ -139,7 +141,7 @@ const {
           :pagination="{ ...pagination, size }"
           :header-cell-style="{
             background: 'var(--el-fill-color-light)',
-            color: 'var(--el-text-color-primary)',
+            color: 'var(--el-text-color-primary)'
           }"
           @selection-change="handleSelectionChange"
           @page-size-change="handleSizeChange"

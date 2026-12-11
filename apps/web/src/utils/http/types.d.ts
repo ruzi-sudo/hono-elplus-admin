@@ -1,13 +1,4 @@
-import type {
-  Method,
-  AxiosError,
-  AxiosResponse,
-  AxiosRequestConfig,
-} from "axios";
-
-export type resultType = {
-  accessToken?: string;
-};
+import type { Method, AxiosError, AxiosResponse, AxiosRequestConfig } from "axios";
 
 export type RequestMethods = Extract<
   Method,
@@ -22,26 +13,15 @@ export interface PureHttpResponse extends AxiosResponse {
   config: PureHttpRequestConfig;
 }
 
-export interface PureHttpRequestConfig extends AxiosRequestConfig {
-  beforeRequestCallback?: (request: PureHttpRequestConfig) => void;
-  beforeResponseCallback?: (response: PureHttpResponse) => void;
-}
+export type PureHttpRequestConfig = AxiosRequestConfig;
 
 export default class PureHttp {
   request<T>(
     method: RequestMethods,
     url: string,
     param?: AxiosRequestConfig,
-    axiosConfig?: PureHttpRequestConfig,
+    axiosConfig?: PureHttpRequestConfig
   ): Promise<T>;
-  post<T, P>(
-    url: string,
-    params?: P,
-    config?: PureHttpRequestConfig,
-  ): Promise<T>;
-  get<T, P>(
-    url: string,
-    params?: P,
-    config?: PureHttpRequestConfig,
-  ): Promise<T>;
+  post<T, P>(url: string, params?: P, config?: PureHttpRequestConfig): Promise<T>;
+  get<T, P>(url: string, params?: P, config?: PureHttpRequestConfig): Promise<T>;
 }

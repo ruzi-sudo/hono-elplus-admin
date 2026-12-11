@@ -1,67 +1,43 @@
-export type Result<T> = {
-  code: number;
-  message: string;
-  data: T;
-};
+import type { z } from "zod";
+import type { ApiResult } from "@hono-elplus-admin/shared/api";
+import type { ApiResponse } from "../contract";
+import type {
+  LoginBodySchema,
+  RegisterBodySchema,
+  RefreshBodySchema,
+  LoginDataSchema,
+  RefreshDataSchema,
+  UpdateMineSchema,
+  ResetMinePasswordSchema
+} from "@hono-elplus-admin/shared/validation";
+
+export type Result<T> = ApiResult<T>;
 
 export type OperationResult = Result<Record<string, never>>;
 
-export type LoginRequest = {
-  username: string;
-  password: string;
-};
+/** Login input derived from the runtime contract. */
+export type LoginRequest = Required<z.infer<typeof LoginBodySchema>>;
 
-export type RegisterRequest = {
-  username: string;
-  email: string;
-  password: string;
-  confirmPassword: string;
-};
+/** Registration input derived from the runtime contract. */
+export type RegisterRequest = Required<z.infer<typeof RegisterBodySchema>>;
 
-export type RefreshTokenRequest = {
-  refreshToken: string;
-};
+/** Refresh input derived from the runtime contract. */
+export type RefreshTokenRequest = Required<z.infer<typeof RefreshBodySchema>>;
 
-export type LoginResult = {
-  username: string;
-  roles: string[];
-  permissions: string[];
-  apiPermissions: string[];
-  homePath: string;
-  accessToken: string;
-  refreshToken: string;
-  expires: string;
-};
+/** Validated login success payload. */
+export type LoginResult = Required<z.infer<typeof LoginDataSchema>>;
 
 export type UserResult = Result<LoginResult>;
 
-export type RefreshTokenResult = Result<{
-  accessToken: string;
-  refreshToken: string;
-  expires: string;
-}>;
+/** Validated refresh success payload. */
+export type RefreshTokenResult = Result<Required<z.infer<typeof RefreshDataSchema>>>;
 
-export type UserInfo = {
-  id: number;
-  username: string;
-  email: string;
-  status: number;
-  roleIds: number[];
-  roles: string[];
-  roleNames: string[];
-  remark: string;
-  description: string;
-};
+export type UserInfo = ApiResponse<"/api/mine", "get">["data"];
 
 export type UserInfoResult = Result<UserInfo>;
 
-export type UpdateMineRequest = {
-  username?: string;
-  email?: string;
-  remark?: string;
-};
+/** Profile update input derived from the runtime contract. */
+export type UpdateMineRequest = z.infer<typeof UpdateMineSchema>;
 
-export type ResetMinePasswordRequest = {
-  currentPassword: string;
-  password: string;
-};
+/** Password update input derived from the runtime contract. */
+export type ResetMinePasswordRequest = Required<z.infer<typeof ResetMinePasswordSchema>>;

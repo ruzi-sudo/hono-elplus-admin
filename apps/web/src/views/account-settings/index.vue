@@ -3,7 +3,8 @@ import { getMine } from "@/api/user";
 import { useRouter } from "vue-router";
 import { ReText } from "@/components/ReText";
 import Profile from "./components/Profile.vue";
-import { ref, onMounted, onBeforeMount } from "vue";
+import { ref, computed, onMounted, onBeforeMount } from "vue";
+import { useI18n } from "vue-i18n";
 import { useGlobal, deviceDetection } from "@pureadmin/utils";
 import { useDataThemeChange } from "@/layout/hooks/useDataThemeChange";
 import LaySidebarTopCollapse from "@/layout/components/lay-sidebar/components/SidebarTopCollapse.vue";
@@ -12,27 +13,28 @@ import leftLine from "~icons/ri/arrow-left-s-line";
 import ProfileIcon from "~icons/ri/user-3-line";
 
 defineOptions({
-  name: "AccountSettings",
+  name: "AccountSettings"
 });
 
 const router = useRouter();
-const isOpen = ref(deviceDetection() ? false : true);
+const { t } = useI18n();
+const isOpen = ref(!deviceDetection());
 const { $storage } = useGlobal<GlobalPropertiesApi>();
 onBeforeMount(() => {
   useDataThemeChange().dataThemeChange($storage.layout?.themeMode);
 });
 
 const userInfo = ref({
-  username: "",
+  username: ""
 });
-const panes = [
+const panes = computed(() => [
   {
     key: "profile",
-    label: "个人信息",
+    label: t("profile.title"),
     icon: ProfileIcon,
-    component: Profile,
-  },
-];
+    component: Profile
+  }
+]);
 const witchPane = ref("profile");
 
 onMounted(async () => {
@@ -55,11 +57,9 @@ onMounted(async () => {
           class="h-12.5! text-(--pure-theme-menu-text) cursor-pointer text-sm transition-all duration-300 ease-in-out hover:scale-105 will-change-transform transform-gpu origin-center hover:text-base! hover:text-(--pure-theme-menu-title-hover)!"
           @click="router.go(-1)"
         >
-          <div
-            class="h-full flex items-center px-(--el-menu-base-level-padding)"
-          >
+          <div class="h-full flex items-center px-(--el-menu-base-level-padding)">
             <IconifyIconOffline :icon="leftLine" />
-            <span class="ml-2">返回</span>
+            <span class="ml-2">{{ t("buttons.pureBack") }}</span>
           </div>
         </div>
         <div class="flex items-center ml-8 my-4">
@@ -100,7 +100,7 @@ onMounted(async () => {
         @toggleClick="isOpen = !isOpen"
       />
       <component
-        :is="panes.find((item) => item.key === witchPane).component"
+        :is="panes.find(item => item.key === witchPane).component"
         :class="[!deviceDetection() && 'ml-30']"
       />
     </el-main>

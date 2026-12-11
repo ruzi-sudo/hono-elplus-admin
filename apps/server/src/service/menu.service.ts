@@ -1,7 +1,10 @@
-import { eq, and, ne, inArray, isNotNull, count, desc, asc } from "drizzle-orm";
-import { getDb } from "../db";
-import { sysPages, sysRoles, sysRolePages } from "../db/schema";
+import { ApiException } from "../common/exception";
+import { BIZ_CODE } from "@hono-elplus-admin/shared";
+import { eq, and, ne, inArray, asc } from "drizzle-orm";
+import { getDb } from "@hono-elplus-admin/db";
+import { sysPages, sysRoles, sysRolePages } from "@hono-elplus-admin/db/schema";
 import { isReachableHomePage } from "./home-page";
+import { collectDescendantIds } from "./menu-graph";
 
 function mapPage(p: {
   id: number;
@@ -47,10 +50,9 @@ function mapPage(p: {
     fixedTag: p.fixedTag === 1,
     showLink: p.showLink !== 0,
     showParent: p.showParent === 1,
-    status: p.status ?? 1,
+    status: p.status ?? 1
   };
 }
-
 export async function listAllMenus() {
   const db = await getDb();
   const rows = await db
@@ -71,11 +73,11 @@ export async function getRoleMenuTree() {
       path: sysPages.path,
       component: sysPages.component,
       showLink: sysPages.showLink,
-      status: sysPages.status,
+      status: sysPages.status
     })
     .from(sysPages)
     .orderBy(asc(sysPages.parentId), asc(sysPages.id));
-  return rows.map((r) => ({
+  return rows.map(r => ({
     parentId: r.parentId ?? 0,
     id: r.id,
     menuType: r.menuType ?? 0,
@@ -83,7 +85,7 @@ export async function getRoleMenuTree() {
     path: r.path || "",
     component: r.component || "",
     showLink: r.showLink !== 0,
-    status: r.status ?? 1,
+    status: r.status ?? 1
   }));
 }
 
@@ -93,7 +95,7 @@ export async function getMenuIdsByRoleId(roleId: number) {
     .select({ pageId: sysRolePages.pageId })
     .from(sysRolePages)
     .where(eq(sysRolePages.roleId, roleId));
-  return rows.map((r) => r.pageId);
+  return rows.map(r => r.pageId);
 }
 
 export async function getAsyncRoutes(roles: string[]) {
@@ -113,7 +115,7 @@ export async function getAsyncRoutes(roles: string[]) {
       .from(sysRoles)
       .where(inArray(sysRoles.code, roles));
 
-    const roleIds = roleRows.map((r) => r.id);
+    const roleIds = roleRows.map(r => r.id);
     if (roleIds.length === 0) return [];
 
     const pageRows = await db
@@ -121,14 +123,10 @@ export async function getAsyncRoutes(roles: string[]) {
       .from(sysPages)
       .innerJoin(sysRolePages, eq(sysPages.id, sysRolePages.pageId))
       .where(
-        and(
-          inArray(sysRolePages.roleId, roleIds),
-          ne(sysPages.menuType, 1),
-          eq(sysPages.status, 1),
-        ),
+        and(inArray(sysRolePages.roleId, roleIds), ne(sysPages.menuType, 1), eq(sysPages.status, 1))
       );
 
-    const pageIds = pageRows.map((r) => r.id);
+    const pageIds = pageRows.map(r => r.id);
     if (pageIds.length === 0) return [];
 
     const allActivePages = await db
@@ -138,20 +136,15 @@ export async function getAsyncRoutes(roles: string[]) {
       .orderBy(asc(sysPages.parentId), asc(sysPages.rank), asc(sysPages.id));
 
     const includeIds = collectPageIdsWithAncestors(allActivePages, pageIds);
-    pages = allActivePages.filter(
-      (p) => includeIds.has(p.id) && p.menuType !== 1,
-    );
+    pages = allActivePages.filter(p => includeIds.has(p.id) && p.menuType !== 1);
   }
 
   return buildRouterTree(pages);
 }
 
-function collectPageIdsWithAncestors(
-  pages: (typeof sysPages.$inferSelect)[],
-  pageIds: number[],
-) {
+function collectPageIdsWithAncestors(pages: (typeof sysPages.$inferSelect)[], pageIds: number[]) {
   const includeIds = new Set(pageIds);
-  const pageMap = new Map(pages.map((p) => [p.id, p]));
+  const pageMap = new Map(pages.map(p => [p.id, p]));
 
   for (const pageId of pageIds) {
     let cursor = pageMap.get(pageId);
@@ -166,10 +159,10 @@ function collectPageIdsWithAncestors(
 
 function buildRouterTree(pages: (typeof sysPages.$inferSelect)[]) {
   // 排除根 Layout（path="/"），home.ts 已定义
-  const filteredPages = pages.filter((p) => p.path !== "/" && p.menuType !== 1);
-  const layoutId = pages.find((p) => p.path === "/")?.id;
+  const filteredPages = pages.filter(p => p.path !== "/" && p.menuType !== 1);
+  const layoutId = pages.find(p => p.path === "/")?.id;
 
-  const layoutPage = pages.find((p) => p.path === "/");
+  const layoutPage = pages.find(p => p.path === "/");
   const childrenMap = new Map<number, (typeof sysPages.$inferSelect)[]>();
   for (const page of filteredPages) {
     const parentId = page.parentId ?? 0;
@@ -192,15 +185,15 @@ function buildRouterTree(pages: (typeof sysPages.$inferSelect)[]) {
         keepAlive: page.keepAlive === 1,
         hiddenTag: page.hiddenTag === 1,
         fixedTag: page.fixedTag === 1,
-        auths: page.auths ? page.auths.split(",").filter(Boolean) : undefined,
+        auths: page.auths ? page.auths.split(",").filter(Boolean) : undefined
       },
-      ...(children.length > 0 ? { children } : {}),
+      ...(children.length > 0 ? { children } : {})
     };
   };
 
   const topLevelParentIds = layoutId ? [layoutId, 0] : [0];
   const seenIds = new Set<number>();
-  const routes = [];
+  const routes: ReturnType<typeof toRoute>[] = [];
   for (const parentId of topLevelParentIds) {
     for (const page of childrenMap.get(parentId) || []) {
       if (seenIds.has(page.id)) continue;
@@ -214,68 +207,41 @@ function buildRouterTree(pages: (typeof sysPages.$inferSelect)[]) {
 
 export async function createMenu(params: Record<string, any>) {
   const db = await getDb();
-  await assertValidParent(db, params.parentId ?? 0);
-  await assertUniqueRouteFields(db, params);
-
-  const [result] = await db.insert(sysPages).values({
-    parentId: params.parentId ?? 0,
-    menuType: params.menuType ?? 0,
-    title: params.title,
-    name: params.name || null,
-    path: params.path || null,
-    component: params.component || null,
-    rank: params.rank ?? 99,
-    redirect: params.redirect || null,
-    icon: params.icon || null,
-    extraIcon: params.extraIcon || null,
-    enterTransition: params.enterTransition || null,
-    leaveTransition: params.leaveTransition || null,
-    activePath: params.activePath || null,
-    auths: params.auths || null,
-    keepAlive: params.keepAlive ?? 0,
-    hiddenTag: params.hiddenTag ?? 0,
-    fixedTag: params.fixedTag ?? 0,
-    showLink: params.showLink ?? 1,
-    showParent: params.showParent ?? 0,
-    status: params.status ?? 1,
-  } as typeof sysPages.$inferInsert);
-  return { id: Number(result.insertId) };
+  return db.transaction(async tx => {
+    await tx.select({ id: sysPages.id }).from(sysPages).for("update");
+    await assertValidParent(tx, params.parentId ?? 0);
+    await assertUniqueRouteFields(tx, params);
+    const [result] = await tx.insert(sysPages).values({
+      parentId: params.parentId ?? 0,
+      menuType: params.menuType ?? 0,
+      title: params.title,
+      name: params.name || null,
+      path: params.path || null,
+      component: params.component || null,
+      rank: params.rank ?? 99,
+      redirect: params.redirect || null,
+      icon: params.icon || null,
+      extraIcon: params.extraIcon || null,
+      enterTransition: params.enterTransition || null,
+      leaveTransition: params.leaveTransition || null,
+      activePath: params.activePath || null,
+      auths: params.auths || null,
+      keepAlive: params.keepAlive ?? 0,
+      hiddenTag: params.hiddenTag ?? 0,
+      fixedTag: params.fixedTag ?? 0,
+      showLink: params.showLink ?? 1,
+      showParent: params.showParent ?? 0,
+      status: params.status ?? 1
+    } as typeof sysPages.$inferInsert);
+    return { id: Number(result.insertId) };
+  });
 }
 
 export async function updateMenu(params: Record<string, any>) {
   const db = await getDb();
-  const [existing] = await db
-    .select({
-      id: sysPages.id,
-      parentId: sysPages.parentId,
-      menuType: sysPages.menuType,
-      path: sysPages.path,
-      component: sysPages.component,
-      status: sysPages.status,
-      showLink: sysPages.showLink,
-    })
-    .from(sysPages)
-    .where(eq(sysPages.id, params.id))
-    .limit(1);
-  if (!existing) {
-    throw { code: 10003, message: "菜单不存在", status: 404 };
-  }
-
-  if (params.parentId !== undefined) {
-    await assertValidParent(db, params.parentId, params.id);
-  }
-  await assertUniqueRouteFields(db, params, params.id);
-
-  const affectsReachability =
-    params.parentId !== undefined ||
-    params.menuType !== undefined ||
-    params.path !== undefined ||
-    params.component !== undefined ||
-    params.status !== undefined ||
-    params.showLink !== undefined;
-
-  if (affectsReachability) {
-    const allPages = await db
+  return db.transaction(async tx => {
+    await tx.select({ id: sysPages.id }).from(sysPages).for("update");
+    const [existing] = await tx
       .select({
         id: sysPages.id,
         parentId: sysPages.parentId,
@@ -283,71 +249,100 @@ export async function updateMenu(params: Record<string, any>) {
         path: sysPages.path,
         component: sysPages.component,
         status: sysPages.status,
-        showLink: sysPages.showLink,
+        showLink: sysPages.showLink
       })
-      .from(sysPages);
-    const affectedIds = collectDescendantIds(allPages, params.id);
-    const nextPages = allPages.map((page) => {
-      if (page.id !== params.id) return page;
-      return {
-        ...page,
-        parentId: params.parentId !== undefined ? params.parentId : page.parentId,
-        menuType: params.menuType !== undefined ? params.menuType : page.menuType,
-        path: params.path !== undefined ? params.path : page.path,
-        component:
-          params.component !== undefined ? params.component : page.component,
-        status: params.status !== undefined ? params.status : page.status,
-        showLink: params.showLink !== undefined ? params.showLink : page.showLink,
-      };
-    });
-    const invalidatedIds = affectedIds.filter(
-      (pageId) => !isReachableHomePage(pageId, nextPages),
-    );
-    await assertRoleHomePagesNotInUse(db, invalidatedIds);
-  }
+      .from(sysPages)
+      .where(eq(sysPages.id, params.id))
+      .limit(1);
+    if (!existing) {
+      throw new ApiException(BIZ_CODE.MENU_NOT_FOUND, 404);
+    }
 
-  const updateData: Record<string, any> = {};
-  const fields = [
-    "parentId",
-    "menuType",
-    "title",
-    "name",
-    "path",
-    "component",
-    "rank",
-    "redirect",
-    "icon",
-    "extraIcon",
-    "enterTransition",
-    "leaveTransition",
-    "activePath",
-    "auths",
-    "keepAlive",
-    "hiddenTag",
-    "fixedTag",
-    "showLink",
-    "showParent",
-    "status",
-  ];
-  for (const f of fields) {
-    if (params[f] !== undefined) updateData[f] = params[f];
-  }
-  if (Object.keys(updateData).length > 0) {
-    await db.update(sysPages).set(updateData).where(eq(sysPages.id, params.id));
-  }
+    if (params.parentId !== undefined) {
+      await assertValidParent(tx, params.parentId, params.id);
+    }
+    await assertUniqueRouteFields(tx, params, params.id);
+
+    const affectsReachability =
+      params.parentId !== undefined ||
+      params.menuType !== undefined ||
+      params.path !== undefined ||
+      params.component !== undefined ||
+      params.status !== undefined ||
+      params.showLink !== undefined;
+
+    if (affectsReachability) {
+      const allPages = await tx
+        .select({
+          id: sysPages.id,
+          parentId: sysPages.parentId,
+          menuType: sysPages.menuType,
+          path: sysPages.path,
+          component: sysPages.component,
+          status: sysPages.status,
+          showLink: sysPages.showLink
+        })
+        .from(sysPages);
+      const affectedIds = collectDescendantIds(allPages, params.id);
+      const nextPages = allPages.map(page => {
+        if (page.id !== params.id) return page;
+        return {
+          ...page,
+          parentId: params.parentId !== undefined ? params.parentId : page.parentId,
+          menuType: params.menuType !== undefined ? params.menuType : page.menuType,
+          path: params.path !== undefined ? params.path : page.path,
+          component: params.component !== undefined ? params.component : page.component,
+          status: params.status !== undefined ? params.status : page.status,
+          showLink: params.showLink !== undefined ? params.showLink : page.showLink
+        };
+      });
+      const invalidatedIds = affectedIds.filter(pageId => !isReachableHomePage(pageId, nextPages));
+      await assertRoleHomePagesNotInUse(tx, invalidatedIds);
+    }
+
+    const updateData: Record<string, any> = {};
+    const fields = [
+      "parentId",
+      "menuType",
+      "title",
+      "name",
+      "path",
+      "component",
+      "rank",
+      "redirect",
+      "icon",
+      "extraIcon",
+      "enterTransition",
+      "leaveTransition",
+      "activePath",
+      "auths",
+      "keepAlive",
+      "hiddenTag",
+      "fixedTag",
+      "showLink",
+      "showParent",
+      "status"
+    ];
+    for (const f of fields) {
+      if (params[f] !== undefined) updateData[f] = params[f];
+    }
+    if (Object.keys(updateData).length > 0) {
+      await tx.update(sysPages).set(updateData).where(eq(sysPages.id, params.id));
+    }
+  });
 }
 
 export async function deleteMenu(id: number) {
   const db = await getDb();
-  const allPages = await db
-    .select({ id: sysPages.id, parentId: sysPages.parentId })
-    .from(sysPages);
-  const ids = collectDescendantIds(allPages, id);
-  if (ids.length === 0) {
-    throw { code: 10003, message: "菜单不存在", status: 404 };
-  }
-
-  await db.transaction(async (tx) => {
+  await db.transaction(async tx => {
+    await tx.select({ id: sysPages.id }).from(sysPages).for("update");
+    const allPages = await tx
+      .select({ id: sysPages.id, parentId: sysPages.parentId })
+      .from(sysPages);
+    const ids = collectDescendantIds(allPages, id);
+    if (ids.length === 0) {
+      throw new ApiException(BIZ_CODE.MENU_NOT_FOUND, 404);
+    }
     await assertRoleHomePagesNotInUse(tx, ids);
     await tx.delete(sysRolePages).where(inArray(sysRolePages.pageId, ids));
     await tx.delete(sysPages).where(inArray(sysPages.id, ids));
@@ -362,7 +357,7 @@ async function assertRoleHomePagesNotInUse(db: any, pageIds: number[]) {
       roleId: sysRoles.id,
       roleName: sysRoles.name,
       pageId: sysPages.id,
-      pageTitle: sysPages.title,
+      pageTitle: sysPages.title
     })
     .from(sysRoles)
     .innerJoin(sysPages, eq(sysRoles.homePageId, sysPages.id))
@@ -370,65 +365,38 @@ async function assertRoleHomePagesNotInUse(db: any, pageIds: number[]) {
 
   if (assignments.length === 0) return;
 
-  const visibleAssignments = assignments
-    .slice(0, 5)
-    .map((item) => `“${item.pageTitle}”（角色：${item.roleName}）`)
-    .join("、");
-  const hiddenCount = assignments.length - 5;
-  const suffix = hiddenCount > 0 ? `等 ${assignments.length} 项` : "";
-
-  throw {
-    code: 10001,
-    message: `${visibleAssignments}${suffix}已被设置为角色首页，请先在角色权限中取消首页设置`,
-    status: 400,
-    data: {
-      reason: "ROLE_HOME_PAGE_IN_USE",
-      assignments,
-    },
-  };
+  throw new ApiException(BIZ_CODE.MENU_HOME_IN_USE, 400);
 }
 
-async function assertValidParent(
-  db: any,
-  parentId: number,
-  currentId?: number,
-) {
+async function assertValidParent(db: any, parentId: number, currentId?: number) {
   if (!parentId) return;
   if (currentId && parentId === currentId) {
-    throw { code: 10001, message: "上级菜单不能选择自身", status: 400 };
+    throw new ApiException(BIZ_CODE.MENU_SELF_PARENT, 400);
   }
 
   const allPages = await db
     .select({
       id: sysPages.id,
       parentId: sysPages.parentId,
-      menuType: sysPages.menuType,
+      menuType: sysPages.menuType
     })
     .from(sysPages);
-  const parent = allPages.find((p) => p.id === parentId);
+  const parent = allPages.find(p => p.id === parentId);
   if (!parent) {
-    throw { code: 10003, message: "上级菜单不存在", status: 404 };
+    throw new ApiException(BIZ_CODE.MENU_PARENT_MISSING, 404);
   }
   if (parent.menuType === 1) {
-    throw { code: 10001, message: "按钮不能作为上级菜单", status: 400 };
+    throw new ApiException(BIZ_CODE.MENU_BUTTON_CANNOT_PARENT, 400);
   }
   if (currentId) {
     const descendantIds = collectDescendantIds(allPages, currentId);
     if (descendantIds.includes(parentId)) {
-      throw {
-        code: 10001,
-        message: "上级菜单不能选择自身或下级菜单",
-        status: 400,
-      };
+      throw new ApiException(BIZ_CODE.MENU_SELF_OR_DESCENDANT, 400);
     }
   }
 }
 
-async function assertUniqueRouteFields(
-  db: any,
-  params: Record<string, any>,
-  currentId?: number,
-) {
+async function assertUniqueRouteFields(db: any, params: Record<string, any>, currentId?: number) {
   if (params.menuType === 1) return;
   if (params.name) {
     const rows = await db
@@ -437,7 +405,7 @@ async function assertUniqueRouteFields(
       .where(eq(sysPages.name, params.name))
       .limit(1);
     if (rows[0] && rows[0].id !== currentId) {
-      throw { code: 10001, message: "路由名称已存在", status: 400 };
+      throw new ApiException(BIZ_CODE.MENU_NAME_EXISTS, 400);
     }
   }
   if (params.path) {
@@ -447,31 +415,7 @@ async function assertUniqueRouteFields(
       .where(eq(sysPages.path, params.path))
       .limit(1);
     if (rows[0] && rows[0].id !== currentId) {
-      throw { code: 10001, message: "路由路径已存在", status: 400 };
+      throw new ApiException(BIZ_CODE.MENU_PATH_EXISTS, 400);
     }
   }
-}
-
-function collectDescendantIds(
-  rows: { id: number; parentId: number | null }[],
-  rootId: number,
-) {
-  const childrenMap = new Map<number, number[]>();
-  const existingIds = new Set(rows.map((row) => row.id));
-  if (!existingIds.has(rootId)) return [];
-
-  for (const row of rows) {
-    const parentId = row.parentId ?? 0;
-    if (!childrenMap.has(parentId)) childrenMap.set(parentId, []);
-    childrenMap.get(parentId)!.push(row.id);
-  }
-
-  const result: number[] = [];
-  const stack = [rootId];
-  while (stack.length > 0) {
-    const currentId = stack.pop()!;
-    result.push(currentId);
-    stack.push(...(childrenMap.get(currentId) || []));
-  }
-  return result;
 }

@@ -1,195 +1,99 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
+import { success } from "../common/response";
+import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
+import { secureHeaders } from "hono/secure-headers";
+import { timeout } from "hono/timeout";
 import { route as authRoute } from "./auth/auth.handlers";
 import { route as userRoute } from "./user/user.handlers";
 import { route as roleRoute } from "./role/role.handlers";
 import { route as menuRoute } from "./menu/menu.handlers";
 import { route as monitorRoute } from "./monitor/monitor.handlers";
 import { route as dashboardRoute } from "./dashboard/dashboard.handlers";
-import { authMiddleware } from "../middlewares/auth";
-import { requireApiPermission } from "../middlewares/rbac";
+import { accessPolicyMiddleware, assertRoutePolicies } from "./access-policy";
 import { systemLogMiddleware } from "../middlewares/systemLog";
 import { errorHandler } from "../middlewares/error";
+import { requestContextMiddleware } from "../middlewares/request-context";
 import { setupOpenapi } from "../common/openapi";
-const app = new OpenAPIHono().basePath("/api");
+import { checkReadiness } from "../service/readiness.service";
+import { apiEnvelope, apiLocale, BIZ_CODE } from "@hono-elplus-admin/shared";
+import { env } from "../env";
+const app = new OpenAPIHono<{ Variables: { requestId: string } }>().basePath("/api");
 
-// CORS
+// Request ID, Security Headers, Body Limit & Timeout
+app.use("*", requestContextMiddleware("server"));
+app.use("*", secureHeaders());
+app.use(
+  "*",
+  bodyLimit({
+    maxSize: 2 * 1024 * 1024,
+    onError: c =>
+      c.json(
+        apiEnvelope(
+          BIZ_CODE.PAYLOAD_TOO_LARGE,
+          c.get("requestId") as string,
+          apiLocale(c.req.header("accept-language"))
+        ),
+        413
+      )
+  })
+);
+app.use("*", timeout(15_000));
+app.onError(errorHandler);
+
+// CORS (from CORS_ORIGINS env, comma-separated)
+const corsOrigins = env.CORS_ORIGINS;
+
 app.use(
   "*",
   cors({
-    origin: ["http://localhost:8848", "http://127.0.0.1:8848"],
+    origin: corsOrigins,
     credentials: true,
+    maxAge: 600,
     allowMethods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-    allowHeaders: ["Content-Type", "Authorization", "X-Client-Public-IP"],
-  }),
+    allowHeaders: ["Content-Type", "Authorization", "X-Request-Id"],
+    exposeHeaders: ["X-Request-Id"]
+  })
+);
+app.use("*", systemLogMiddleware);
+app.use("*", accessPolicyMiddleware);
+// Preserve registration identity: a later app.all("*") is a business route, not middleware.
+const middlewareRoutes = app.routes.slice();
+
+// Health check probe (no auth required)
+app.get("/health", c =>
+  c.json(success(c, { service: "server", status: "ok", timestamp: new Date().toISOString() }))
 );
 
 // Auth routes (no auth required)
+app.get("/ready", async c => {
+  await checkReadiness();
+  return c.json(success(c, { status: "ready" }));
+});
 app.route("/", authRoute);
 
-// Protected routes - user
-app.use("/user/*", authMiddleware);
-app.use("/user/*", systemLogMiddleware);
-app.use("/list-all-role", authMiddleware);
-app.use("/list-role-ids", authMiddleware);
-app.use("/user", requireApiPermission());
-app.use(
-  "/user/create",
-  requireApiPermission(),
-);
-app.use(
-  "/user/update",
-  requireApiPermission(),
-);
-app.use(
-  "/user/delete",
-  requireApiPermission(),
-);
-app.use(
-  "/user/batch-delete",
-  requireApiPermission(),
-);
-app.use(
-  "/user/reset-password",
-  requireApiPermission(),
-);
-app.use("/list-all-role", requireApiPermission());
-app.use("/list-role-ids", requireApiPermission());
 app.route("/", userRoute);
-
-// Protected routes - role
-app.use("/role/*", authMiddleware);
-app.use("/role/*", systemLogMiddleware);
-app.use("/role-menu", authMiddleware);
-app.use("/role-menu-ids", authMiddleware);
-app.use("/role-api-permissions", authMiddleware, requireApiPermission());
-app.use("/role-api-permissions/roles", authMiddleware, requireApiPermission());
-app.use("/role-api-permissions/create", authMiddleware, requireApiPermission());
-app.use("/role-api-permissions/update", authMiddleware, requireApiPermission());
-app.use("/role-api-permission-ids", authMiddleware, requireApiPermission());
-app.use("/role", requireApiPermission());
-app.use(
-  "/role/create",
-  requireApiPermission(),
-);
-app.use(
-  "/role/update",
-  requireApiPermission(),
-);
-app.use(
-  "/role/delete",
-  requireApiPermission(),
-);
-app.use("/role-menu", requireApiPermission());
-app.use("/role-menu-ids", requireApiPermission());
-app.use(
-  "/role/save-menu",
-  requireApiPermission(),
-);
-app.use(
-  "/role/save-api-permissions",
-  requireApiPermission(),
-);
 app.route("/", roleRoute);
-
-// Protected routes - menu
-app.use("/menu/*", authMiddleware);
-app.use("/menu/*", systemLogMiddleware);
-app.use("/get-async-routes", authMiddleware);
-app.use("/menu", requireApiPermission());
-app.use(
-  "/menu/create",
-  requireApiPermission(),
-);
-app.use(
-  "/menu/update",
-  requireApiPermission(),
-);
-app.use(
-  "/menu/delete",
-  requireApiPermission(),
-);
-app.use(
-  "/get-async-routes",
-  requireApiPermission(),
-);
 app.route("/", menuRoute);
-
-// Protected routes - monitor (跳过系统日志本身，避免递归)
-app.use("/online-logs", authMiddleware);
-app.use("/online-logs/force-offline", authMiddleware);
-app.use("/login-logs/*", authMiddleware);
-app.use("/system-logs/*", authMiddleware);
-app.use("/system-logs-detail", authMiddleware);
-app.use("/logout", authMiddleware, requireApiPermission());
-app.use(
-  "/online-logs",
-  requireApiPermission(),
-);
-app.use(
-  "/online-logs/force-offline",
-  requireApiPermission(),
-);
-app.use(
-  "/login-logs",
-  requireApiPermission(),
-);
-app.use(
-  "/login-logs/delete",
-  requireApiPermission(),
-);
-app.use(
-  "/login-logs/clear",
-  requireApiPermission(),
-);
-app.use(
-  "/system-logs",
-  requireApiPermission(),
-);
-app.use("/system-logs-detail", requireApiPermission());
-app.use(
-  "/system-logs/delete",
-  requireApiPermission(),
-);
-app.use(
-  "/system-logs/clear",
-  requireApiPermission(),
-);
 app.route("/", monitorRoute);
-
-// Protected routes - dashboard
-app.use("/mine/*", authMiddleware);
-app.use("/mine/*", systemLogMiddleware);
-app.use("/mine", requireApiPermission());
-app.use(
-  "/mine/update",
-  requireApiPermission(),
-);
-app.use(
-  "/mine/reset-password",
-  requireApiPermission(),
-);
-app.use("/get-card-list", authMiddleware);
-app.use("/get-map-info", authMiddleware);
-app.use(
-  "/get-card-list",
-  requireApiPermission(),
-);
-app.use(
-  "/get-map-info",
-  requireApiPermission(),
-);
 app.route("/", dashboardRoute);
 
 // 404
-app.notFound((c) =>
-  c.json({ code: 10004, message: "接口不存在", data: {} }, 404),
+app.notFound(c =>
+  c.json(
+    apiEnvelope(
+      BIZ_CODE.NOT_FOUND,
+      c.get("requestId") as string,
+      apiLocale(c.req.header("accept-language"))
+    ),
+    404
+  )
 );
 
 // Error handler
-app.onError(errorHandler);
 
 // OpenAPI docs
 setupOpenapi(app, "PureAdmin API", "7.0.0");
+assertRoutePolicies(app.routes, middlewareRoutes);
 
-export { app };
+export { app, middlewareRoutes };

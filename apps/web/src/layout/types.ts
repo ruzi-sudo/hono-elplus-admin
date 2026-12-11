@@ -9,9 +9,9 @@ export const routerArrays: Array<RouteConfigs> =
           name: "Welcome",
           meta: {
             title: "menus.pureHome",
-            icon: "ep/home-filled",
-          },
-        },
+            icon: "ep/home-filled"
+          }
+        }
       ]
     : [];
 

@@ -1,34 +1,32 @@
 import vue from "@vitejs/plugin-vue";
-import { pathResolve } from "./utils";
+import { pathResolve } from "./utils.ts";
 import svgLoader from "vite-svg-loader";
 import Icons from "unplugin-icons/vite";
 import type { PluginOption } from "vite";
 import vueJsx from "@vitejs/plugin-vue-jsx";
 import tailwindcss from "@tailwindcss/vite";
-import { configCompressPlugin } from "./compress";
+import { configCompressPlugin } from "./compress.ts";
 import removeNoMatch from "vite-plugin-router-warn";
 import { visualizer } from "rollup-plugin-visualizer";
 import removeConsole from "vite-plugin-remove-console";
 import VueI18nPlugin from "@intlify/unplugin-vue-i18n/vite";
 import { codeInspectorPlugin } from "code-inspector-plugin";
 
-export async function getPluginsList(
-  VITE_COMPRESSION: ViteCompression,
-): Promise<PluginOption[]> {
+export async function getPluginsList(VITE_COMPRESSION: ViteCompression): Promise<PluginOption[]> {
   const lifecycle = process.env.npm_lifecycle_event;
   return [
     tailwindcss(),
     vue({
       template: {
         compilerOptions: {
-          isCustomElement: (tag) => tag === "deep-chat",
-        },
-      },
+          isCustomElement: tag => tag === "deep-chat"
+        }
+      }
     }),
     // jsx、tsx语法支持
     vueJsx(),
     VueI18nPlugin({
-      include: [pathResolve("../locales/**")],
+      include: [pathResolve("../locales/**")]
     }),
     /**
      * 在页面上按住组合键时，鼠标在页面移动即会在 DOM 上出现遮罩层并显示相关信息，点击一下将自动打开 IDE 并将光标定位到元素对应的代码位置
@@ -38,7 +36,7 @@ export async function getPluginsList(
      */
     codeInspectorPlugin({
       bundler: "vite",
-      hideConsole: true,
+      hideConsole: true
     }),
     /**
      * 开发环境下移除非必要的vue-router动态路由警告No match found for location with path
@@ -51,7 +49,7 @@ export async function getPluginsList(
     // 自动按需加载图标
     Icons({
       compiler: "vue3",
-      scale: 1,
+      scale: 1
     }),
     configCompressPlugin(VITE_COMPRESSION),
     // 线上环境删除console
@@ -59,6 +57,6 @@ export async function getPluginsList(
     // 打包分析
     lifecycle === "report"
       ? visualizer({ open: true, brotliSize: true, filename: "report.html" })
-      : (null as any),
+      : (null as any)
   ];
 }

@@ -1,24 +1,32 @@
-import { existsSync } from 'node:fs';
-import { dirname, join, parse } from 'node:path';
+import { loadWorkspaceEnv } from "../../../scripts/load-env.mjs";
+import { serverEnvSchema } from "@hono-elplus-admin/shared/env/server";
+import { fileURLToPath } from "node:url";
 
-function findWorkspaceEnv(startDir: string): string | null {
-  let currentDir = startDir;
-  const rootDir = parse(currentDir).root;
-  const envFileNames =
-    !process.env.NODE_ENV || process.env.NODE_ENV === 'development' ? ['.env.dev', '.env'] : ['.env'];
+const envPath = loadWorkspaceEnv(
+  process.env.APP_ENV_DIR ?? fileURLToPath(new URL("../", import.meta.url))
+);
 
-  while (true) {
-    for (const envFileName of envFileNames) {
-      const envPath = join(currentDir, envFileName);
-      if (existsSync(envPath)) return envPath;
-    }
-    if (currentDir === rootDir) return null;
-    currentDir = dirname(currentDir);
-  }
+/** Highest-priority loaded application file, or null when using process variables only. */
+export const loadedEnvFile = envPath;
+
+/**
+ * 脱敏 Redis 连接串中的密码
+ */
+export function maskConnectionUrl(url: string): string {
+  if (!URL.canParse(url)) return "[invalid URL]";
+  const parsed = new URL(url);
+  return `${parsed.protocol}//${parsed.host}`;
 }
 
-const envPath = findWorkspaceEnv(process.cwd());
-
-if (envPath) {
-  process.loadEnvFile(envPath);
+const parsed = serverEnvSchema.safeParse(process.env);
+if (!parsed.success) {
+  const fields = [...new Set(parsed.error.issues.map(issue => issue.path.join(".")))];
+  throw new Error(
+    `[env] Invalid server environment fields: ${fields.join(", ")}. ` +
+      "Check apps/server/.env or process variables; BETTER_AUTH_SECRET requires at least 32 characters. " +
+      "For missing local configuration, run: pnpm dev:setup --skip-docker --skip-seed"
+  );
 }
+
+/** Validated startup configuration; explicit invalid values always reject startup. */
+export const env = parsed.data;

@@ -1,8 +1,23 @@
 import { reactive } from "vue";
 import type { FormRules } from "element-plus";
+import { RoleFieldsSchema } from "@hono-elplus-admin/shared/validation";
+import { transformI18n } from "@/plugins/i18n";
+import { zodFormRule } from "@/utils/zod-form";
 
-/** 自定义表单规则校验 */
-export const formRules = reactive(<FormRules>{
-  name: [{ required: true, message: "角色名称为必填项", trigger: "blur" }],
-  code: [{ required: true, message: "角色标识为必填项", trigger: "blur" }],
+/** Role names and codes share the server's length limits. */
+export const formRules = reactive<FormRules>({
+  name: [
+    {
+      ...zodFormRule(RoleFieldsSchema.shape.name, () => transformI18n("validation.roleField")),
+      required: true,
+      trigger: "blur"
+    }
+  ],
+  code: [
+    {
+      ...zodFormRule(RoleFieldsSchema.shape.code, () => transformI18n("validation.roleField")),
+      required: true,
+      trigger: "blur"
+    }
+  ]
 });

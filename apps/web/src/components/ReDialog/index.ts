@@ -2,13 +2,7 @@ import { ref, toRaw } from "vue";
 import reDialog from "./index.vue";
 import { useTimeoutFn } from "@vueuse/core";
 import { withInstall } from "@pureadmin/utils";
-import type {
-  EventType,
-  ArgsType,
-  DialogProps,
-  ButtonProps,
-  DialogOptions,
-} from "./type";
+import type { EventType, ArgsType, DialogProps, ButtonProps, DialogOptions } from "./type";
 
 const dialogStore = ref<Array<DialogOptions>>([]);
 const closingDialogs = new Set<DialogOptions>();
@@ -18,13 +12,12 @@ const findDialogIndex = (options: DialogOptions, index: number) => {
   const indexedDialog = dialogStore.value[index];
 
   if (indexedDialog && toRaw(indexedDialog) === rawOptions) return index;
-  return dialogStore.value.findIndex((dialog) => toRaw(dialog) === rawOptions);
+  return dialogStore.value.findIndex(dialog => toRaw(dialog) === rawOptions);
 };
 
 /** 打开弹框 */
 const addDialog = (options: DialogOptions) => {
-  const open = () =>
-    dialogStore.value.push(Object.assign(options, { visible: true }));
+  const open = () => dialogStore.value.push(Object.assign(options, { visible: true }));
   if (options?.openDelay) {
     useTimeoutFn(() => {
       open();
@@ -78,11 +71,4 @@ const closeAllDialog = () => {
 const ReDialog = withInstall(reDialog);
 
 export type { EventType, ArgsType, DialogProps, ButtonProps, DialogOptions };
-export {
-  ReDialog,
-  dialogStore,
-  addDialog,
-  closeDialog,
-  updateDialog,
-  closeAllDialog,
-};
+export { ReDialog, dialogStore, addDialog, closeDialog, updateDialog, closeAllDialog };

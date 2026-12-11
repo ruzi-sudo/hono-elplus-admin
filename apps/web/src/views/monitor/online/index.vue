@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from "vue";
+import { useI18n } from "vue-i18n";
 import { useRole } from "./hook";
 import { PureTableBar } from "@/components/RePureTableBar";
 import { useRenderIcon } from "@/components/ReIcon/src/hooks";
@@ -8,10 +9,11 @@ import Plane from "~icons/ri/plane-line";
 import Refresh from "~icons/ep/refresh";
 
 defineOptions({
-  name: "OnlineUser",
+  name: "OnlineUser"
 });
 
 const formRef = ref();
+const { t } = useI18n();
 const {
   form,
   loading,
@@ -23,7 +25,7 @@ const {
   handleOffline,
   handleSizeChange,
   handleCurrentChange,
-  handleSortChange,
+  handleSortChange
 } = useRole();
 </script>
 
@@ -35,10 +37,10 @@ const {
       :model="form"
       class="search-form bg-bg_color w-full pl-8 pt-3 overflow-auto"
     >
-      <el-form-item label="用户名" prop="username">
+      <el-form-item :label="t('profile.username')" prop="username">
         <el-input
           v-model="form.username"
-          placeholder="请输入用户名"
+          :placeholder="t('profile.usernamePlaceholder')"
           clearable
           class="w-45!"
         />
@@ -50,15 +52,15 @@ const {
           :loading="loading"
           @click="onSearch"
         >
-          搜索
+          {{ t("ui.search") }}
         </el-button>
         <el-button :icon="useRenderIcon(Refresh)" @click="resetForm(formRef)">
-          重置
+          {{ t("ui.reset") }}
         </el-button>
       </el-form-item>
     </el-form>
 
-    <PureTableBar title="在线用户" :columns="columns" @refresh="onSearch">
+    <PureTableBar :title="t('ui.onlineUsers')" :columns="columns" @refresh="onSearch">
       <template v-slot="{ size, dynamicColumns }">
         <pure-table
           align-whole="center"
@@ -73,7 +75,7 @@ const {
           :pagination="{ ...pagination, size }"
           :header-cell-style="{
             background: 'var(--el-fill-color-light)',
-            color: 'var(--el-text-color-primary)',
+            color: 'var(--el-text-color-primary)'
           }"
           @page-size-change="handleSizeChange"
           @page-current-change="handleCurrentChange"
@@ -82,7 +84,7 @@ const {
           <template #operation="{ row }">
             <Auth value="online-user:force-logout">
               <el-popconfirm
-                :title="`是否强制下线${row.username}`"
+                :title="t('ui.offlineConfirm', { username: row.username })"
                 @confirm="handleOffline(row)"
               >
                 <template #reference>
@@ -93,7 +95,7 @@ const {
                     :size="size"
                     :icon="useRenderIcon(Plane)"
                   >
-                    强退
+                    {{ t("ui.forceOffline") }}
                   </el-button>
                 </template>
               </el-popconfirm>

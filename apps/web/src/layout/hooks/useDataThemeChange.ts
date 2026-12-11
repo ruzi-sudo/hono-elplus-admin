@@ -10,6 +10,14 @@ import { useEpThemeStoreHook } from "@/store/modules/epTheme";
 import { useMultiTagsStoreHook } from "@/store/modules/multiTags";
 import { darken, lighten, useGlobal, storageLocal } from "@pureadmin/utils";
 
+/** 切换目标元素的主题样式类，未指定目标时使用 body。 */
+function toggleClass(flag: boolean, clsName: string, target?: HTMLElement) {
+  const targetEl = target || document.body;
+  let { className } = targetEl;
+  className = className.replace(clsName, "").trim();
+  targetEl.className = flag ? `${className} ${clsName}` : className;
+}
+
 export function useDataThemeChange() {
   const { layoutTheme, layout } = useLayout();
   const themeColors = ref<Array<themeColorsType>>([
@@ -28,7 +36,7 @@ export function useDataThemeChange() {
     /* 绿宝石 */
     { color: "#13c2c2", themeColor: "mingQing" },
     /* 酸橙绿 */
-    { color: "#52c41a", themeColor: "auroraGreen" },
+    { color: "#52c41a", themeColor: "auroraGreen" }
   ]);
 
   const { $storage } = useGlobal<GlobalPropertiesApi>();
@@ -36,28 +44,15 @@ export function useDataThemeChange() {
   const themeMode = ref<string>($storage?.layout?.themeMode);
   const body = document.documentElement as HTMLElement;
 
-  function toggleClass(flag: boolean, clsName: string, target?: HTMLElement) {
-    const targetEl = target || document.body;
-    let { className } = targetEl;
-    className = className.replace(clsName, "").trim();
-    targetEl.className = flag ? `${className} ${clsName}` : className;
-  }
-
   function getEpThemeColor(theme?: string) {
     if (!theme || theme === "default" || theme === "light") {
       return getConfig().EpThemeColor;
     }
-    return (
-      themeColors.value.find((v) => v.themeColor === theme)?.color ??
-      getConfig().EpThemeColor
-    );
+    return themeColors.value.find(v => v.themeColor === theme)?.color ?? getConfig().EpThemeColor;
   }
 
   /** 设置导航主题色 */
-  function setLayoutThemeColor(
-    theme = getConfig().Theme ?? "light",
-    isClick = true,
-  ) {
+  function setLayoutThemeColor(theme = getConfig().Theme ?? "light", isClick = true) {
     layoutTheme.value.theme = theme;
     document.documentElement.setAttribute("data-theme", theme);
     // 如果非isClick，保留之前的themeColor
@@ -69,7 +64,7 @@ export function useDataThemeChange() {
       sidebarStatus: $storage.layout?.sidebarStatus,
       epThemeColor: $storage.layout?.epThemeColor,
       themeColor: isClick ? theme : storageThemeColor,
-      themeMode: themeMode.value,
+      themeMode: themeMode.value
     };
 
     setEpThemeColor(getEpThemeColor(isClick ? theme : storageThemeColor));
@@ -78,7 +73,7 @@ export function useDataThemeChange() {
   function setPropertyPrimary(mode: string, i: number, color: string) {
     document.documentElement.style.setProperty(
       `--el-color-primary-${mode}-${i}`,
-      dataTheme.value ? darken(color, i / 10) : lighten(color, i / 10),
+      dataTheme.value ? darken(color, i / 10) : lighten(color, i / 10)
     );
   }
 
@@ -97,13 +92,10 @@ export function useDataThemeChange() {
 
   /** 浅色、深色主题模式切换 */
   function dataThemeChange(mode?: string | boolean) {
-    themeMode.value =
-      typeof mode === "string" ? mode : dataTheme.value ? "dark" : "light";
+    themeMode.value = typeof mode === "string" ? mode : dataTheme.value ? "dark" : "light";
 
-    const selectedTheme =
-      $storage.layout?.themeColor ?? getConfig().Theme ?? "light";
-    const currentTheme =
-      selectedTheme === "light" && dataTheme.value ? "default" : selectedTheme;
+    const selectedTheme = $storage.layout?.themeColor ?? getConfig().Theme ?? "light";
+    const currentTheme = selectedTheme === "light" && dataTheme.value ? "default" : selectedTheme;
 
     if (dataTheme.value) {
       document.documentElement.classList.add("dark");
@@ -139,6 +131,6 @@ export function useDataThemeChange() {
     toggleClass,
     dataThemeChange,
     setEpThemeColor,
-    setLayoutThemeColor,
+    setLayoutThemeColor
   };
 }

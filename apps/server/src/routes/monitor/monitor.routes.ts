@@ -4,25 +4,47 @@ import {
   OnlineListQuerySchema,
   LoginListQuerySchema,
   SystemListQuerySchema,
-  DetailQuerySchema,
+  DetailQuerySchema
 } from "./monitor.schemas";
-import { ErrorResponseSchema, ForbiddenResponse } from "../../common/schemas";
+import {
+  ErrorResponseSchema,
+  ForbiddenResponse,
+  successResponse,
+  pageSchema
+} from "../../common/schemas";
+import {
+  OnlineUserSchema,
+  LoginLogSchema,
+  SystemLogSchema,
+  SystemLogDetailSchema
+} from "./monitor.responses";
+
+const sessionFailureResponses = {
+  "503": {
+    description: "会话依赖暂时不可用，操作未完成",
+    content: { "application/json": { schema: ErrorResponseSchema } }
+  },
+  "500": {
+    description: "服务器内部错误",
+    content: { "application/json": { schema: ErrorResponseSchema } }
+  }
+} as const;
 
 export const onlineLogs = createRoute({
   method: "post",
   path: "/online-logs",
   tags: ["monitor"],
   request: {
-    body: { content: { "application/json": { schema: OnlineListQuerySchema } } },
+    body: { content: { "application/json": { schema: OnlineListQuerySchema } } }
   },
   responses: {
-    "200": { description: "在线用户列表" },
+    200: successResponse("在线用户列表", pageSchema(OnlineUserSchema)),
     "401": {
       description: "未授权",
-      content: { "application/json": { schema: ErrorResponseSchema } },
+      content: { "application/json": { schema: ErrorResponseSchema } }
     },
-    "403": ForbiddenResponse,
-  },
+    "403": ForbiddenResponse
+  }
 });
 
 export const loginLogs = createRoute({
@@ -30,16 +52,16 @@ export const loginLogs = createRoute({
   path: "/login-logs",
   tags: ["monitor"],
   request: {
-    body: { content: { "application/json": { schema: LoginListQuerySchema } } },
+    body: { content: { "application/json": { schema: LoginListQuerySchema } } }
   },
   responses: {
-    "200": { description: "登录日志列表" },
+    200: successResponse("登录日志列表", pageSchema(LoginLogSchema)),
     "401": {
       description: "未授权",
-      content: { "application/json": { schema: ErrorResponseSchema } },
+      content: { "application/json": { schema: ErrorResponseSchema } }
     },
-    "403": ForbiddenResponse,
-  },
+    "403": ForbiddenResponse
+  }
 });
 
 export const systemLogs = createRoute({
@@ -47,16 +69,16 @@ export const systemLogs = createRoute({
   path: "/system-logs",
   tags: ["monitor"],
   request: {
-    body: { content: { "application/json": { schema: SystemListQuerySchema } } },
+    body: { content: { "application/json": { schema: SystemListQuerySchema } } }
   },
   responses: {
-    "200": { description: "系统日志列表" },
+    200: successResponse("系统日志列表", pageSchema(SystemLogSchema)),
     "401": {
       description: "未授权",
-      content: { "application/json": { schema: ErrorResponseSchema } },
+      content: { "application/json": { schema: ErrorResponseSchema } }
     },
-    "403": ForbiddenResponse,
-  },
+    "403": ForbiddenResponse
+  }
 });
 
 export const systemLogsDetail = createRoute({
@@ -64,16 +86,16 @@ export const systemLogsDetail = createRoute({
   path: "/system-logs-detail",
   tags: ["monitor"],
   request: {
-    body: { content: { "application/json": { schema: DetailQuerySchema } } },
+    body: { content: { "application/json": { schema: DetailQuerySchema } } }
   },
   responses: {
-    "200": { description: "系统日志详情" },
+    200: successResponse("系统日志详情", SystemLogDetailSchema),
     "401": {
       description: "未授权",
-      content: { "application/json": { schema: ErrorResponseSchema } },
+      content: { "application/json": { schema: ErrorResponseSchema } }
     },
-    "403": ForbiddenResponse,
-  },
+    "403": ForbiddenResponse
+  }
 });
 
 export const forceOffline = createRoute({
@@ -82,17 +104,18 @@ export const forceOffline = createRoute({
   tags: ["monitor"],
   request: {
     body: {
-      content: { "application/json": { schema: z.object({ id: z.number() }) } },
-    },
+      content: { "application/json": { schema: z.object({ id: z.number() }) } }
+    }
   },
   responses: {
-    "200": { description: "强退成功" },
+    ...sessionFailureResponses,
+    200: successResponse("强退成功", z.object({})),
     "401": {
       description: "未授权",
-      content: { "application/json": { schema: ErrorResponseSchema } },
+      content: { "application/json": { schema: ErrorResponseSchema } }
     },
-    "403": ForbiddenResponse,
-  },
+    "403": ForbiddenResponse
+  }
 });
 
 export const userLogout = createRoute({
@@ -100,8 +123,13 @@ export const userLogout = createRoute({
   path: "/logout",
   tags: ["monitor"],
   responses: {
-    "200": { description: "退出成功" },
-  },
+    ...sessionFailureResponses,
+    "401": {
+      description: "登录状态已失效",
+      content: { "application/json": { schema: ErrorResponseSchema } }
+    },
+    200: successResponse("退出成功", z.object({}))
+  }
 });
 
 export const deleteSystemLogs = createRoute({
@@ -111,18 +139,18 @@ export const deleteSystemLogs = createRoute({
   request: {
     body: {
       content: {
-        "application/json": { schema: z.object({ ids: z.array(z.number()) }) },
-      },
-    },
+        "application/json": { schema: z.object({ ids: z.array(z.number()) }) }
+      }
+    }
   },
   responses: {
-    "200": { description: "删除成功" },
+    200: successResponse("删除成功", z.object({})),
     "401": {
       description: "未授权",
-      content: { "application/json": { schema: ErrorResponseSchema } },
+      content: { "application/json": { schema: ErrorResponseSchema } }
     },
-    "403": ForbiddenResponse,
-  },
+    "403": ForbiddenResponse
+  }
 });
 
 export const clearSystemLogs = createRoute({
@@ -130,13 +158,13 @@ export const clearSystemLogs = createRoute({
   path: "/system-logs/clear",
   tags: ["monitor"],
   responses: {
-    "200": { description: "清空成功" },
+    200: successResponse("清空成功", z.object({})),
     "401": {
       description: "未授权",
-      content: { "application/json": { schema: ErrorResponseSchema } },
+      content: { "application/json": { schema: ErrorResponseSchema } }
     },
-    "403": ForbiddenResponse,
-  },
+    "403": ForbiddenResponse
+  }
 });
 
 export const deleteLoginLogs = createRoute({
@@ -146,18 +174,18 @@ export const deleteLoginLogs = createRoute({
   request: {
     body: {
       content: {
-        "application/json": { schema: z.object({ ids: z.array(z.number()) }) },
-      },
-    },
+        "application/json": { schema: z.object({ ids: z.array(z.number()) }) }
+      }
+    }
   },
   responses: {
-    "200": { description: "删除成功" },
+    200: successResponse("删除成功", z.object({})),
     "401": {
       description: "未授权",
-      content: { "application/json": { schema: ErrorResponseSchema } },
+      content: { "application/json": { schema: ErrorResponseSchema } }
     },
-    "403": ForbiddenResponse,
-  },
+    "403": ForbiddenResponse
+  }
 });
 
 export const clearLoginLogs = createRoute({
@@ -165,11 +193,11 @@ export const clearLoginLogs = createRoute({
   path: "/login-logs/clear",
   tags: ["monitor"],
   responses: {
-    "200": { description: "清空成功" },
+    200: successResponse("清空成功", z.object({})),
     "401": {
       description: "未授权",
-      content: { "application/json": { schema: ErrorResponseSchema } },
+      content: { "application/json": { schema: ErrorResponseSchema } }
     },
-    "403": ForbiddenResponse,
-  },
+    "403": ForbiddenResponse
+  }
 });

@@ -6,13 +6,7 @@ import { buildHierarchyTree } from "@/utils/tree";
 import remainingRouter from "./modules/remaining";
 import { useMultiTagsStoreHook } from "@/store/modules/multiTags";
 import { usePermissionStoreHook } from "@/store/modules/permission";
-import {
-  isUrl,
-  openLink,
-  cloneDeep,
-  isAllEmpty,
-  storageLocal,
-} from "@pureadmin/utils";
+import { isUrl, openLink, cloneDeep, isAllEmpty } from "@pureadmin/utils";
 import {
   ascending,
   initRouter,
@@ -24,20 +18,10 @@ import {
   isRoutesInitialized,
   formatTwoStageRoutes,
   resetRoutesInitialized,
-  formatFlatteningRoutes,
+  formatFlatteningRoutes
 } from "./utils";
-import {
-  type Router,
-  type RouteRecordRaw,
-  type RouteComponent,
-  createRouter,
-} from "vue-router";
-import {
-  type DataInfo,
-  userKey,
-  removeToken,
-  multipleTabsKey,
-} from "@/utils/auth";
+import { type Router, type RouteRecordRaw, type RouteComponent, createRouter } from "vue-router";
+import { getStoredUser, removeToken, multipleTabsKey } from "@/utils/auth";
 
 /** 自动导入全部静态路由，无需再手动引入！匹配 src/router/modules 目录（任何嵌套级别）中具有 .ts 扩展名的所有文件，除了 remaining.ts 文件
  * 如何匹配所有文件请看：https://github.com/mrmlnc/fast-glob#basic-syntax
@@ -46,32 +30,32 @@ import {
 const modules: Record<string, any> = import.meta.glob(
   ["./modules/**/*.ts", "!./modules/**/remaining.ts"],
   {
-    eager: true,
-  },
+    eager: true
+  }
 );
 
 /** 原始静态路由（未做任何处理） */
 const routes = [];
 
-Object.keys(modules).forEach((key) => {
+Object.keys(modules).forEach(key => {
   routes.push(modules[key].default);
 });
 
 /** 导出处理后的静态路由（三级及以上的路由全部拍成二级） */
 export const constantRoutes: Array<RouteRecordRaw> = formatTwoStageRoutes(
-  formatFlatteningRoutes(buildHierarchyTree(ascending(routes.flat(Infinity)))),
+  formatFlatteningRoutes(buildHierarchyTree(ascending(routes.flat(Infinity))))
 );
 
 /** 初始的静态路由，用于退出登录时重置路由 */
 const initConstantRoutes: Array<RouteRecordRaw> = cloneDeep(constantRoutes);
 
 /** 用于渲染菜单，保持原始层级 */
-export const constantMenus: Array<RouteComponent> = ascending(
-  routes.flat(Infinity),
-).concat(...remainingRouter);
+export const constantMenus: Array<RouteComponent> = ascending(routes.flat(Infinity)).concat(
+  ...remainingRouter
+);
 
 /** 不参与菜单的路由 */
-export const remainingPaths = Object.keys(remainingRouter).map((v) => {
+export const remainingPaths = Object.keys(remainingRouter).map(v => {
   return remainingRouter[v].path;
 });
 
@@ -81,18 +65,13 @@ export const router: Router = createRouter({
   routes: constantRoutes.concat(...(remainingRouter as any)),
   strict: true,
   scrollBehavior(to, from, savedPosition) {
-    return new Promise((resolve) => {
-      if (savedPosition) {
-        return savedPosition;
-      } else {
-        if (from.meta.saveSrollTop) {
-          const top: number =
-            document.documentElement.scrollTop || document.body.scrollTop;
-          resolve({ left: 0, top });
-        }
-      }
-    });
-  },
+    if (savedPosition) return savedPosition;
+    if (from.meta.saveSrollTop) {
+      const top = document.documentElement.scrollTop || document.body.scrollTop;
+      return { left: 0, top };
+    }
+    return { left: 0, top: 0 };
+  }
 });
 
 /** 记录已经加载的页面路径 */
@@ -110,9 +89,7 @@ export function resetRouter() {
     router.addRoute(route);
   }
   router.options.routes = formatTwoStageRoutes(
-    formatFlatteningRoutes(
-      buildHierarchyTree(ascending(routes.flat(Infinity))),
-    ),
+    formatFlatteningRoutes(buildHierarchyTree(ascending(routes.flat(Infinity))))
   );
   usePermissionStoreHook().clearAllCachePage();
   resetRoutesInitialized();
@@ -131,7 +108,7 @@ router.beforeEach(async (to: ToRouteType, _from) => {
     NProgress.start();
   }
 
-  const userInfo = storageLocal().getItem<DataInfo<number>>(userKey);
+  const userInfo = getStoredUser();
   const isLoggedIn = Boolean(Cookies.get(multipleTabsKey) && userInfo);
 
   if (!isLoggedIn) {
@@ -143,13 +120,30 @@ router.beforeEach(async (to: ToRouteType, _from) => {
   }
 
   let justInitialized = false;
+  // 错误页不初始化菜单；只有用户点击重试才重新请求。
+  if (to.path === "/error/menu-load") return true;
   if (!isRoutesInitialized()) {
+    const initializingUsername = userInfo?.username;
     try {
       await initRouter();
+      const currentUser = getStoredUser();
+      if (
+        !Cookies.get(multipleTabsKey) ||
+        !currentUser ||
+        currentUser.username !== initializingUsername
+      ) {
+        return { path: "/login", replace: true };
+      }
       justInitialized = true;
-    } catch {
-      removeToken();
-      return { path: "/login" };
+    } catch (error) {
+      if (error?.response?.status === 401 || error?.status === 401) {
+        removeToken();
+        return { path: "/login", replace: true };
+      }
+      if (!Cookies.get(multipleTabsKey) || !getStoredUser()) {
+        return { path: "/login", replace: true };
+      }
+      return { path: "/error/menu-load", query: { redirect: to.fullPath }, replace: true };
     }
   }
 
@@ -158,15 +152,13 @@ router.beforeEach(async (to: ToRouteType, _from) => {
       return _from.fullPath;
     }
     const homeMenu = getRoleHomeMenu(undefined, true);
-    const homeTarget =
-      homeMenu?.path && homeMenu.path !== "/" ? homeMenu.path : "/error/403";
+    const homeTarget = homeMenu?.path && homeMenu.path !== "/" ? homeMenu.path : "/error/403";
     return { path: homeTarget, replace: true };
   }
 
   if (to.path === "/") {
     const homeMenu = getRoleHomeMenu(undefined, true);
-    const homeTarget =
-      homeMenu?.path && homeMenu.path !== "/" ? homeMenu.path : "/error/403";
+    const homeTarget = homeMenu?.path && homeMenu.path !== "/" ? homeMenu.path : "/error/403";
     return { path: homeTarget, replace: true };
   }
 
@@ -180,26 +172,26 @@ router.beforeEach(async (to: ToRouteType, _from) => {
         if (isAllEmpty(route.parentId) && route.meta?.backstage) {
           // 此处为动态顶级路由（目录），使用第一个子路由作为标签
           if (route.children && route.children.length > 0) {
-            const { path, name, meta } = route.children[0];
+            const { path: tagPath, name, meta } = route.children[0];
             useMultiTagsStoreHook().handleTags("push", {
-              path,
+              path: tagPath,
               name,
-              meta,
+              meta
             });
           } else {
-            const { path, name, meta } = route;
+            const { path: tagPath, name, meta } = route;
             useMultiTagsStoreHook().handleTags("push", {
-              path,
+              path: tagPath,
               name,
-              meta,
+              meta
             });
           }
         } else {
-          const { path, name, meta } = route;
+          const { path: tagPath, name, meta } = route;
           useMultiTagsStoreHook().handleTags("push", {
-            path,
+            path: tagPath,
             name,
-            meta,
+            meta
           });
         }
       }
@@ -219,11 +211,10 @@ router.beforeEach(async (to: ToRouteType, _from) => {
 
   const externalLink = isUrl(to?.name as string);
   if (!externalLink) {
-    to.matched.some((item) => {
+    to.matched.some(item => {
       if (!item.meta.title) return "";
       const Title = getConfig().Title;
-      if (Title)
-        document.title = `${transformI18n(item.meta.title)} | ${Title}`;
+      if (Title) document.title = `${transformI18n(item.meta.title)} | ${Title}`;
       else document.title = transformI18n(item.meta.title);
     });
   }
@@ -244,7 +235,7 @@ router.beforeEach(async (to: ToRouteType, _from) => {
   return true;
 });
 
-router.afterEach((to) => {
+router.afterEach(to => {
   loadedPaths.add(to.path);
   NProgress.done();
 });

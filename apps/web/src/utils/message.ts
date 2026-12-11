@@ -5,7 +5,12 @@ import { type MessageHandler, ElMessage } from "element-plus";
 type messageStyle = "el" | "antd";
 type messageTypes = "info" | "success" | "warning" | "error";
 type messagePlacement =
-  "top" | "top-left" | "top-right" | "bottom" | "bottom-left" | "bottom-right";
+  | "top"
+  | "top-left"
+  | "top-right"
+  | "bottom"
+  | "bottom-left"
+  | "bottom-right";
 
 interface MessageParams {
   /** 消息类型，可选 `info` 、`success` 、`warning` 、`error` ，默认 `info` */
@@ -42,13 +47,13 @@ interface MessageParams {
  * `Message` 消息提示函数
  */
 const message = (
-  message: string | VNode | (() => VNode),
-  params?: MessageParams,
+  content: string | VNode | (() => VNode),
+  params?: MessageParams
 ): MessageHandler => {
   if (!params) {
     return ElMessage({
-      message,
-      customClass: "pure-message",
+      message: content,
+      customClass: "pure-message"
     });
   } else {
     const {
@@ -64,11 +69,11 @@ const message = (
       appendTo = document.body,
       grouping = false,
       repeatNum = 1,
-      onClose,
+      onClose
     } = params;
 
     return ElMessage({
-      message,
+      message: content,
       icon,
       type,
       plain,
@@ -82,7 +87,7 @@ const message = (
       repeatNum,
       // 全局搜 pure-message 即可知道该类的样式位置
       customClass: customClass === "antd" ? "pure-message" : "",
-      onClose: () => (isFunction(onClose) ? onClose() : null),
+      onClose: () => (isFunction(onClose) ? onClose() : null)
     });
   }
 };

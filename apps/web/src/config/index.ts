@@ -12,7 +12,7 @@ const getConfig = (key?: string): PlatformConfigs => {
     const arr = key.split(".");
     if (arr && arr.length) {
       let data = config;
-      arr.forEach((v) => {
+      arr.forEach(v => {
         if (data && typeof data[v] !== "undefined") {
           data = data[v];
         } else {
@@ -30,13 +30,13 @@ export const getPlatformConfig = async (app: App): Promise<undefined> => {
   app.config.globalProperties.$config = getConfig();
   return axios({
     method: "get",
-    url: `${import.meta.env.BASE_URL}platform-config.json`,
+    url: `${import.meta.env.BASE_URL}platform-config.json`
   })
-    .then(({ data: config }) => {
+    .then(({ data: platformConfig }) => {
       let $config = app.config.globalProperties.$config;
       // 自动注入系统配置
-      if (app && $config && typeof config === "object") {
-        $config = Object.assign($config, config);
+      if (app && $config && typeof platformConfig === "object") {
+        $config = Object.assign($config, platformConfig);
         app.config.globalProperties.$config = $config;
         // 设置全局配置
         setConfig($config);

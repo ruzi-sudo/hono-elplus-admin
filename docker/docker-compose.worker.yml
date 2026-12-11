@@ -1,0 +1,27 @@
+services:
+  worker:
+    build:
+      context: ..
+      dockerfile: docker/worker.Dockerfile
+    restart: unless-stopped
+    stop_grace_period: 20s
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m,uid=1000,gid=1000
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      NODE_ENV: production
+      QUEUE_REDIS_URL: ${QUEUE_REDIS_URL:?Set QUEUE_REDIS_URL}
+      QUEUE_PREFIX: ${QUEUE_PREFIX:-hono-elplus-admin}
+      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-5}
+      WORKER_TASK_TIMEOUT_MS: ${WORKER_TASK_TIMEOUT_MS:-30000}
+      WORKER_SHUTDOWN_TIMEOUT_MS: ${WORKER_SHUTDOWN_TIMEOUT_MS:-15000}
+      QUEUE_MAX_ATTEMPTS: ${QUEUE_MAX_ATTEMPTS:-3}
+      QUEUE_MAX_DELAY_MS: ${QUEUE_MAX_DELAY_MS:-86400000}
+    healthcheck:
+      test: [CMD, node, --import, tsx, apps/worker/src/healthcheck.ts]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s

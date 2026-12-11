@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import { useI18n } from "vue-i18n";
 import { useColumns } from "./columns";
 import { useRenderIcon } from "@/components/ReIcon/src/hooks";
 
-const { loading, columns, dataList, pagination, Empty, onCurrentChange } =
-  useColumns();
+const { t } = useI18n();
+const { loading, columns, dataList, pagination, Empty, onCurrentChange } = useColumns();
 </script>
 
 <template>
@@ -16,7 +17,7 @@ const { loading, columns, dataList, pagination, Empty, onCurrentChange } =
     :data="
       dataList.slice(
         (pagination.currentPage - 1) * pagination.pageSize,
-        pagination.currentPage * pagination.pageSize,
+        pagination.currentPage * pagination.pageSize
       )
     "
     :columns="columns"
@@ -24,7 +25,7 @@ const { loading, columns, dataList, pagination, Empty, onCurrentChange } =
     @page-current-change="onCurrentChange"
   >
     <template #empty>
-      <el-empty description="暂无数据" :image-size="60">
+      <el-empty :description="t('ui.noData')" :image-size="60">
         <template #image>
           <Empty />
         </template>
@@ -36,7 +37,7 @@ const { loading, columns, dataList, pagination, Empty, onCurrentChange } =
           plain
           circle
           size="small"
-          :title="`查看序号为${row.id}的详情`"
+          :title="t('ui.viewDetails', { id: row.id })"
           :icon="useRenderIcon('ri:search-line')"
         />
       </Auth>

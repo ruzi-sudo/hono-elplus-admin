@@ -1,10 +1,43 @@
 import { reactive } from "vue";
 import type { FormRules } from "element-plus";
+import { MenuFieldsSchema } from "@hono-elplus-admin/shared/validation";
+import { transformI18n } from "@/plugins/i18n";
+import { zodFormRule } from "@/utils/zod-form";
 
-/** 自定义表单规则校验 */
-export const formRules = reactive(<FormRules>{
-  title: [{ required: true, message: "菜单名称为必填项", trigger: "blur" }],
-  name: [{ required: true, message: "路由名称为必填项", trigger: "blur" }],
-  path: [{ required: true, message: "路由路径为必填项", trigger: "blur" }],
-  auths: [{ required: true, message: "权限标识为必填项", trigger: "blur" }],
+/** Conditional fields remain required only while their existing form items are mounted. */
+export const formRules = reactive<FormRules>({
+  title: [
+    {
+      ...zodFormRule(MenuFieldsSchema.shape.title, () => transformI18n("validation.required")),
+      required: true,
+      trigger: "blur"
+    }
+  ],
+  name: [
+    {
+      ...zodFormRule(MenuFieldsSchema.shape.name.unwrap().min(1), () =>
+        transformI18n("validation.required")
+      ),
+      required: true,
+      trigger: "blur"
+    }
+  ],
+  path: [
+    {
+      ...zodFormRule(MenuFieldsSchema.shape.path.unwrap().min(1), () =>
+        transformI18n("validation.required")
+      ),
+      required: true,
+      trigger: "blur"
+    }
+  ],
+  auths: [
+    {
+      ...zodFormRule(MenuFieldsSchema.shape.auths.unwrap().min(1), () =>
+        transformI18n("validation.required")
+      ),
+      required: true,
+      trigger: "blur"
+    }
+  ]
 });

@@ -1,0 +1,27 @@
+{
+  "name": "@hono-elplus-admin/worker",
+  "version": "7.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./runtime": "./src/runtime.ts"
+  },
+  "scripts": {
+    "dev:worker": "node --watch --watch-preserve-output --import tsx src/bootstrap.ts",
+    "build": "tsc --noEmit --skipLibCheck",
+    "start": "node --import tsx src/bootstrap.ts",
+    "healthcheck": "node --import tsx src/healthcheck.ts",
+    "typecheck": "tsc --noEmit --skipLibCheck",
+    "lint": "oxlint -c ../../.oxlintrc.json src"
+  },
+  "dependencies": {
+    "@hono-elplus-admin/queue": "workspace:*",
+    "@hono-elplus-admin/shared": "workspace:*",
+    "tsx": "catalog:"
+  },
+  "devDependencies": {
+    "@hono-elplus-admin/typescript-config": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:"
+  }
+}

@@ -4,7 +4,7 @@ import { getRoleHomeMenu } from "@/router/utils";
 import { useNav } from "@/layout/hooks/useNav";
 
 defineProps({
-  collapse: Boolean,
+  collapse: Boolean
 });
 
 const { title, getLogo } = useNav();
@@ -24,13 +24,7 @@ const homePath = computed(() => getRoleHomeMenu()?.path ?? "/");
         <img :src="getLogo()" alt="logo" />
         <span class="sidebar-title">{{ title }}</span>
       </router-link>
-      <router-link
-        v-else
-        key="expand"
-        :title="title"
-        class="sidebar-logo-link"
-        :to="homePath"
-      >
+      <router-link v-else key="expand" :title="title" class="sidebar-logo-link" :to="homePath">
         <img :src="getLogo()" alt="logo" />
         <span class="sidebar-title">{{ title }}</span>
       </router-link>
