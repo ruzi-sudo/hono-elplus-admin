@@ -18,6 +18,7 @@
     "test:integration": "node --experimental-strip-types scripts/integration-test.ts",
     "test:e2e": "node --experimental-strip-types scripts/integration-test.ts --e2e",
     "dev:setup": "node --experimental-strip-types scripts/setup.ts",
+    "template:init": "node --experimental-strip-types scripts/init-project.ts",
     "docker": "node --experimental-strip-types scripts/docker.ts",
     "db": "node --experimental-strip-types scripts/db.ts",
     "api:gen": "node --experimental-strip-types scripts/gen-api.ts",

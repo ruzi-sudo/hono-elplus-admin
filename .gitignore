@@ -8,7 +8,8 @@ out/
 .turbo/
 .vite/
 .cache/
-docs/.vitepress/cache/
+**/.vitepress/cache/
+**/.vitepress/dist/
 .eslintcache
 *.tsbuildinfo
 coverage/

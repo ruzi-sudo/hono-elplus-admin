@@ -48,5 +48,5 @@
 1. **SDD 闭环**：新功能先确认项目 Skill `records/` 中的 `<name>-design.md` 与 `<name>-implementation-plan.md`，再改代码；完成后将有效契约并入长期手册，阶段文档按授权清理，不保留 `features` 目录。
 2. **单向依赖**：`apps/web` 严禁引入 `@hono-elplus-admin/db`；`packages/shared` 严禁反向依赖 `packages/db` 或 `apps/*`。
 3. **目录分层与跨平台大小写**：代码、文档、测试、SQL 严禁混放同一目录（按业务域与职责归位）；TS/脚本统一 `kebab-case`，Vue 组件 `PascalCase` 或 `index.vue`，修改大小写必须用 `git mv`。
-4. **工具与分支**：统一使用根级 `oxlint` + `oxfmt`（不引入 ESLint/Prettier）；本地开发分支禁止直接推送远端，统一合入 `dev` 后推送 `origin/dev`。
+4. **工具与分支**：统一使用根级 `oxlint` + `oxfmt`（不引入 ESLint/Prettier）；本地开发分支禁止直接推送远端，统一合入 `main` 后推送 `origin/main`。
 5. **规则作用域**：模板定位与兼容策略见根 [README.md](README.md)；通用代码、安全与协作规范按上述专项入口读取。
