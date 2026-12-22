@@ -42,6 +42,7 @@ export const getMine = createRoute({
       description: "未授权",
       content: { "application/json": { schema: ErrorResponseSchema } },
     },
+    "403": ForbiddenResponse,
   },
 });
 
@@ -68,6 +69,7 @@ export const updateMine = createRoute({
       description: "未授权",
       content: { "application/json": { schema: ErrorResponseSchema } },
     },
+    "403": ForbiddenResponse,
   },
 });
 
@@ -87,11 +89,16 @@ export const resetMinePassword = createRoute({
   responses: {
     "200": { description: "更新密码成功" },
     "400": {
-      description: "参数错误",
+      description: "参数错误或当前密码不正确",
       content: { "application/json": { schema: ErrorResponseSchema } },
     },
     "401": {
       description: "未授权",
+      content: { "application/json": { schema: ErrorResponseSchema } },
+    },
+    "403": ForbiddenResponse,
+    "404": {
+      description: "用户不存在",
       content: { "application/json": { schema: ErrorResponseSchema } },
     },
   },

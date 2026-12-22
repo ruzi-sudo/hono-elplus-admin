@@ -8,6 +8,7 @@ import { route as monitorRoute } from "./monitor/monitor.handlers";
 import { route as dashboardRoute } from "./dashboard/dashboard.handlers";
 import { authMiddleware } from "../middlewares/auth";
 import { requireApiPermission } from "../middlewares/rbac";
+import { requestLoggerMiddleware } from "../middlewares/requestLogger";
 import { systemLogMiddleware } from "../middlewares/systemLog";
 import { errorHandler } from "../middlewares/error";
 import { setupOpenapi } from "../common/openapi";
@@ -20,9 +21,17 @@ app.use(
     origin: ["http://localhost:8848", "http://127.0.0.1:8848"],
     credentials: true,
     allowMethods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-    allowHeaders: ["Content-Type", "Authorization", "X-Client-Public-IP"],
+    allowHeaders: [
+      "Content-Type",
+      "Authorization",
+      "X-Client-Public-IP",
+      "X-Request-Id",
+    ],
   }),
 );
+
+// 全局请求/响应日志
+app.use("*", requestLoggerMiddleware);
 
 // Auth routes (no auth required)
 app.route("/", authRoute);
@@ -64,8 +73,18 @@ app.use("/role-menu", authMiddleware);
 app.use("/role-menu-ids", authMiddleware);
 app.use("/role-api-permissions", authMiddleware, requireApiPermission());
 app.use("/role-api-permissions/roles", authMiddleware, requireApiPermission());
-app.use("/role-api-permissions/create", authMiddleware, requireApiPermission());
-app.use("/role-api-permissions/update", authMiddleware, requireApiPermission());
+app.use(
+  "/role-api-permissions/create",
+  authMiddleware,
+  systemLogMiddleware,
+  requireApiPermission(),
+);
+app.use(
+  "/role-api-permissions/update",
+  authMiddleware,
+  systemLogMiddleware,
+  requireApiPermission(),
+);
 app.use("/role-api-permission-ids", authMiddleware, requireApiPermission());
 app.use("/role", requireApiPermission());
 app.use(
@@ -109,19 +128,17 @@ app.use(
   "/menu/delete",
   requireApiPermission(),
 );
-app.use(
-  "/get-async-routes",
-  requireApiPermission(),
-);
 app.route("/", menuRoute);
 
 // Protected routes - monitor (跳过系统日志本身，避免递归)
 app.use("/online-logs", authMiddleware);
-app.use("/online-logs/force-offline", authMiddleware);
+app.use("/online-logs/force-offline", authMiddleware, systemLogMiddleware);
 app.use("/login-logs/*", authMiddleware);
+app.use("/login-logs/delete", systemLogMiddleware);
+app.use("/login-logs/clear", systemLogMiddleware);
 app.use("/system-logs/*", authMiddleware);
 app.use("/system-logs-detail", authMiddleware);
-app.use("/logout", authMiddleware, requireApiPermission());
+app.use("/logout", authMiddleware);
 app.use(
   "/online-logs",
   requireApiPermission(),
@@ -189,7 +206,12 @@ app.notFound((c) =>
 // Error handler
 app.onError(errorHandler);
 
-// OpenAPI docs
-setupOpenapi(app, "PureAdmin API", "7.0.0");
+// OpenAPI docs（生产环境默认关闭，可通过 ENABLE_DOCS=true 显式开启）
+if (
+  process.env.NODE_ENV !== "production" ||
+  process.env.ENABLE_DOCS === "true"
+) {
+  setupOpenapi(app, "PureAdmin API", "7.0.0");
+}
 
 export { app };

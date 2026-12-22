@@ -3,6 +3,7 @@ import type { Context } from "hono";
 
 const CLIENT_PUBLIC_IP_HEADER = "x-client-public-ip";
 const ADDRESS_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+const MAX_ADDRESS_CACHE_SIZE = 1000;
 const addressCache = new Map<string, { address: string; expiresAt: number }>();
 
 type IncomingBindings = {
@@ -77,6 +78,9 @@ export function getClientIp(c: Context): string {
   const forwardedIp = firstHeaderIp(c.req.header("x-forwarded-for"));
   const forwardedPublicIp = firstHeaderIp(c.req.header("x-forwarded-for"), true);
   const publicIp = normalizeIp(c.req.header(CLIENT_PUBLIC_IP_HEADER));
+  const remoteIp = normalizeIp(
+    (c.env as IncomingBindings | undefined)?.incoming?.socket?.remoteAddress,
+  );
 
   if (trustedProxy) {
     if (forwardedPublicIp) return forwardedPublicIp;
@@ -88,13 +92,15 @@ export function getClientIp(c: Context): string {
       normalizeIp(c.req.header("true-client-ip")) ||
       normalizeIp(c.req.header("x-real-ip"));
     if (proxyIp) return proxyIp;
-  } else if (publicIp && isPublicIp(publicIp)) {
+  } else if (
+    publicIp &&
+    isPublicIp(publicIp) &&
+    (!remoteIp || !isPublicIp(remoteIp))
+  ) {
+    // 仅在直连来源于内网/本机回环时接受探测公网 IP，防止公网直连客户端伪造日志 IP
     return publicIp;
   }
 
-  const remoteIp = normalizeIp(
-    (c.env as IncomingBindings | undefined)?.incoming?.socket?.remoteAddress,
-  );
   return remoteIp || "127.0.0.1";
 }
 
@@ -123,6 +129,16 @@ export async function lookupIpAddress(ip: string): Promise<string> {
       ? [data.country, data.region, data.city].filter(Boolean).join("")
       : "";
     if (address) {
+      if (addressCache.size >= MAX_ADDRESS_CACHE_SIZE) {
+        const now = Date.now();
+        for (const [key, entry] of addressCache) {
+          if (entry.expiresAt <= now) addressCache.delete(key);
+        }
+        if (addressCache.size >= MAX_ADDRESS_CACHE_SIZE) {
+          const oldestKey = addressCache.keys().next().value;
+          if (oldestKey) addressCache.delete(oldestKey);
+        }
+      }
       addressCache.set(normalizedIp, {
         address,
         expiresAt: Date.now() + ADDRESS_CACHE_TTL_MS,

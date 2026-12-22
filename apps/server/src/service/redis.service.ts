@@ -180,6 +180,65 @@ export async function removeUserCredentialByOnlineUserId(onlineUserId: number): 
   }
 }
 
+export async function getOnlineUserIdByAccessToken(
+  token: string,
+): Promise<number | null> {
+  try {
+    const redis = await getRedisClient();
+    const raw = await redis.get(accessTokenKey(token));
+    if (!raw) return null;
+    const id = Number(raw);
+    return Number.isSafeInteger(id) && id > 0 ? id : null;
+  } catch (err) {
+    console.error("[Redis] Failed to read onlineUserId by access token:", err);
+    return null;
+  }
+}
+
+export async function getUserCredentialByOnlineUserId(
+  onlineUserId: number,
+): Promise<UserCredential | null> {
+  try {
+    const redis = await getRedisClient();
+    const onlineRaw = await redis.get(onlineUserKey(onlineUserId));
+    if (!onlineRaw) return null;
+    const keys = JSON.parse(String(onlineRaw)) as { credentialKey?: string };
+    if (!keys.credentialKey) return null;
+    const payload = await redis.get(keys.credentialKey);
+    if (!payload) return null;
+    return JSON.parse(String(payload)) as UserCredential;
+  } catch (err) {
+    console.error(
+      `[Redis] Failed to read credential for online user ${onlineUserId}:`,
+      err,
+    );
+    return null;
+  }
+}
+
+export async function checkRateLimit(
+  scope: string,
+  identifier: string,
+  limit: number,
+  windowSeconds: number,
+): Promise<{ allowed: boolean; remaining: number }> {
+  try {
+    const redis = await getRedisClient();
+    const key = `ratelimit:${scope}:${createHash('sha256').update(identifier).digest('hex')}`;
+    const count = await redis.incr(key);
+    if (count === 1) {
+      await redis.expire(key, windowSeconds);
+    }
+    return {
+      allowed: count <= limit,
+      remaining: Math.max(0, limit - count),
+    };
+  } catch (err) {
+    console.error(`[Redis] Rate limit check failed for ${scope}:`, err);
+    return { allowed: true, remaining: limit };
+  }
+}
+
 export async function isAccessTokenOnline(token: string): Promise<boolean> {
   try {
     const redis = await getRedisClient();

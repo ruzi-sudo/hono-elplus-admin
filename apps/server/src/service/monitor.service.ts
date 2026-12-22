@@ -1,13 +1,22 @@
 import { eq, like, and, count, asc, desc, inArray } from 'drizzle-orm';
 import { getDb } from '../db';
 import {
+  authSessions,
+  authUsers,
   sysLoginLogs,
-  sysSystemLogs,
-  sysSystemLogDetails,
   sysOnlineUsers,
+  sysSystemLogDetails,
+  sysSystemLogs,
 } from '../db/schema';
-import { removeUserCredentialByOnlineUserId } from './redis.service';
+import type { AuthenticatedUser } from '../middlewares/auth';
+import { isSystemAdmin } from '../middlewares/rbac';
+import {
+  getOnlineUserIdByAccessToken,
+  getUserCredentialByOnlineUserId,
+  removeUserCredentialByOnlineUserId,
+} from './redis.service';
 import { resolveSort } from './list-sort';
+import { assertCanManageUser } from './user.service';
 
 export async function listOnlineUsers(params: { username?: string; pageNum: number; pageSize: number; sortBy?: string; sortOrder?: string }) {
   const db = await getDb();
@@ -88,7 +97,7 @@ export async function listLoginLogs(params: { username?: string; status?: number
     system: r.system || '',
     browser: r.browser || '',
     status: r.status ?? 1,
-    behavior: r.status === 1 ? '账号登录' : '第三方登录',
+    behavior: r.status === 1 ? '账号登录' : '登录失败',
     loginTime: r.loginTime,
   }));
 
@@ -140,18 +149,71 @@ export async function listSystemLogs(params: { module?: string; pageNum: number;
   return { list, total, pageSize, currentPage: pageNum };
 }
 
-export async function forceOffline(id: number) {
+export async function forceOffline(id: number, actor?: AuthenticatedUser) {
   const db = await getDb();
+  const [onlineUser] = await db
+    .select({ id: sysOnlineUsers.id, userId: sysOnlineUsers.userId })
+    .from(sysOnlineUsers)
+    .where(eq(sysOnlineUsers.id, id))
+    .limit(1);
+
+  if (
+    onlineUser &&
+    actor &&
+    !isSystemAdmin(actor) &&
+    onlineUser.userId &&
+    onlineUser.userId !== actor.userId
+  ) {
+    await assertCanManageUser(actor, onlineUser.userId, 'update');
+  }
+
+  const credential = await getUserCredentialByOnlineUserId(id);
+  if (credential?.accessToken) {
+    await db
+      .delete(authSessions)
+      .where(eq(authSessions.token, credential.accessToken));
+  }
   await removeUserCredentialByOnlineUserId(id);
   await db.delete(sysOnlineUsers).where(eq(sysOnlineUsers.id, id));
+}
+
+export async function logoutCurrentSession(token: string) {
+  if (!token) return;
+  const onlineUserId = await getOnlineUserIdByAccessToken(token);
+  const db = await getDb();
+  await db.delete(authSessions).where(eq(authSessions.token, token));
+  if (onlineUserId) {
+    await removeUserCredentialByOnlineUserId(onlineUserId);
+    await db.delete(sysOnlineUsers).where(eq(sysOnlineUsers.id, onlineUserId));
+  }
 }
 
 export async function forceOfflineByUsername(username: string) {
   const db = await getDb();
   const onlineUsers = await db
-    .select({ id: sysOnlineUsers.id })
+    .select({ id: sysOnlineUsers.id, userId: sysOnlineUsers.userId })
     .from(sysOnlineUsers)
     .where(eq(sysOnlineUsers.username, username));
+
+  const userIds = [
+    ...new Set(
+      onlineUsers
+        .map((user) => user.userId)
+        .filter((uid): uid is number => typeof uid === 'number' && uid > 0),
+    ),
+  ];
+  if (userIds.length > 0) {
+    const linked = await db
+      .select({ id: authUsers.id })
+      .from(authUsers)
+      .where(inArray(authUsers.legacyUserId, userIds));
+    const authUserIds = linked.map((row) => row.id);
+    if (authUserIds.length > 0) {
+      await db
+        .delete(authSessions)
+        .where(inArray(authSessions.userId, authUserIds));
+    }
+  }
 
   for (const user of onlineUsers) {
     await removeUserCredentialByOnlineUserId(user.id);
@@ -162,6 +224,17 @@ export async function forceOfflineByUsername(username: string) {
 
 export async function forceOfflineByUserId(userId: number) {
   const db = await getDb();
+  const linked = await db
+    .select({ id: authUsers.id })
+    .from(authUsers)
+    .where(eq(authUsers.legacyUserId, userId));
+  const authUserIds = linked.map((row) => row.id);
+  if (authUserIds.length > 0) {
+    await db
+      .delete(authSessions)
+      .where(inArray(authSessions.userId, authUserIds));
+  }
+
   const onlineUsers = await db
     .select({ id: sysOnlineUsers.id })
     .from(sysOnlineUsers)
@@ -177,12 +250,20 @@ export async function forceOfflineByUserId(userId: number) {
 export async function deleteSystemLogs(ids: number[]) {
   const db = await getDb();
   if (ids.length === 0) return;
-  await db.delete(sysSystemLogs).where(inArray(sysSystemLogs.id, ids));
+  await db.transaction(async (tx) => {
+    await tx
+      .delete(sysSystemLogDetails)
+      .where(inArray(sysSystemLogDetails.logId, ids));
+    await tx.delete(sysSystemLogs).where(inArray(sysSystemLogs.id, ids));
+  });
 }
 
 export async function clearSystemLogs() {
   const db = await getDb();
-  await db.delete(sysSystemLogs);
+  await db.transaction(async (tx) => {
+    await tx.delete(sysSystemLogDetails);
+    await tx.delete(sysSystemLogs);
+  });
 }
 
 export async function deleteLoginLogs(ids: number[]) {

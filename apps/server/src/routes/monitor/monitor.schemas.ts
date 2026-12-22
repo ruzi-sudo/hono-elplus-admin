@@ -11,7 +11,7 @@ const ListQueryBaseSchema = {
   module: z.string().optional(),
   sortOrder: z.enum(["asc", "desc"]).optional().openapi({ example: "desc" }),
   pageNum: z.coerce.number().positive().int().default(1),
-  pageSize: z.coerce.number().positive().int().default(10),
+  pageSize: z.coerce.number().positive().int().max(100).default(10),
 };
 
 export const OnlineListQuerySchema = z.object({

@@ -57,15 +57,24 @@ route.openapi(routes.systemLogsDetail, async (c) => {
 
 route.openapi(routes.forceOffline, async (c) => {
   const body = c.req.valid("json");
-  await monitorService.forceOffline(body.id);
-  return c.json({ code: 0, message: "操作成功", data: {} });
+  try {
+    await monitorService.forceOffline(body.id, getAuthenticatedUser(c));
+    return c.json({ code: 0, message: "操作成功", data: {} });
+  } catch (err: any) {
+    return c.json(
+      { code: err.code || 10001, message: err.message || "强退失败", data: {} },
+      err.status || 400,
+    );
+  }
 });
 
 route.openapi(routes.userLogout, async (c) => {
-  const user = getAuthenticatedUser(c);
+  getAuthenticatedUser(c);
   const auth = await getAuth(c.req.raw);
   await auth.api.signOut({ headers: c.req.raw.headers });
-  await monitorService.forceOfflineByUserId(user.userId);
+  const authHeader = c.req.header("Authorization") || "";
+  const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+  await monitorService.logoutCurrentSession(token);
   return c.json({ code: 0, message: "操作成功", data: {} });
 });
 

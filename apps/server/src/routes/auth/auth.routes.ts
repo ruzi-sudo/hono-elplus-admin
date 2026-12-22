@@ -10,6 +10,7 @@ export const login = createRoute({
   responses: {
     '200': { description: '登录成功' },
     '400': { description: '参数错误', content: { 'application/json': { schema: ErrorResponseSchema } } },
+    '429': { description: '请求过于频繁', content: { 'application/json': { schema: ErrorResponseSchema } } },
   },
 });
 
@@ -21,6 +22,7 @@ export const register = createRoute({
   responses: {
     '200': { description: '注册成功' },
     '400': { description: '参数错误', content: { 'application/json': { schema: ErrorResponseSchema } } },
+    '429': { description: '请求过于频繁', content: { 'application/json': { schema: ErrorResponseSchema } } },
   },
 });
 
@@ -32,14 +34,6 @@ export const refreshToken = createRoute({
   responses: {
     '200': { description: '刷新成功' },
     '400': { description: '参数错误', content: { 'application/json': { schema: ErrorResponseSchema } } },
-  },
-});
-
-export const logout = createRoute({
-  method: 'post',
-  path: '/logout',
-  tags: ['auth'],
-  responses: {
-    '200': { description: '退出成功' },
+    '401': { description: '登录状态已过期或账号已停用', content: { 'application/json': { schema: ErrorResponseSchema } } },
   },
 });
