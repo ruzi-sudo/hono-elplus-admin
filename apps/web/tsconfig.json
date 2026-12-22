@@ -24,6 +24,8 @@
     "tsBuildInfoFile": "node_modules/.cache/tsconfig.tsbuildinfo",
     "paths": {
       "@/*": ["./src/*"],
+      "@web/*": ["./src/*"],
+      "@server/*": ["../server/src/*"],
       "@build/*": ["./build/*"]
     },
     "types": [

@@ -115,11 +115,20 @@ export async function systemLogMiddleware(c: Context, next: Next) {
   const took = Date.now() - start;
   const status = c.res.status < 400 ? 1 : 0;
 
-  // 收集响应体（异步，不阻塞）
+  // 收集响应体（异步，不阻塞，并脱敏敏感字段）
   let responseBody: string | null = null;
   try {
     const resClone = c.res.clone();
-    responseBody = await resClone.text().catch(() => null);
+    const rawResponseBody = await resClone.text().catch(() => null);
+    if (rawResponseBody) {
+      try {
+        responseBody = JSON.stringify(
+          redactSensitiveFields(JSON.parse(rawResponseBody)),
+        );
+      } catch {
+        responseBody = rawResponseBody;
+      }
+    }
   } catch { /* ignore */ }
 
   // 收集请求头

@@ -51,11 +51,19 @@ export const createMenu = createRoute({
   },
   responses: {
     "200": { description: "创建成功" },
+    "400": {
+      description: "参数错误或路由名称/路径已存在",
+      content: { "application/json": { schema: ErrorResponseSchema } },
+    },
     "401": {
       description: "未授权",
       content: { "application/json": { schema: ErrorResponseSchema } },
     },
     "403": ForbiddenResponse,
+    "404": {
+      description: "上级菜单不存在",
+      content: { "application/json": { schema: ErrorResponseSchema } },
+    },
   },
 });
 
@@ -105,6 +113,10 @@ export const updateMenu = createRoute({
       content: { "application/json": { schema: ErrorResponseSchema } },
     },
     "403": ForbiddenResponse,
+    "404": {
+      description: "菜单或上级菜单不存在",
+      content: { "application/json": { schema: ErrorResponseSchema } },
+    },
   },
 });
 
@@ -130,6 +142,10 @@ export const deleteMenu = createRoute({
       content: { "application/json": { schema: ErrorResponseSchema } },
     },
     "403": ForbiddenResponse,
+    "404": {
+      description: "菜单不存在",
+      content: { "application/json": { schema: ErrorResponseSchema } },
+    },
   },
 });
 
@@ -138,7 +154,10 @@ export const getAsyncRoutes = createRoute({
   path: "/get-async-routes",
   tags: ["menu"],
   responses: {
-    "200": { description: "动态路由" },
+    "200": {
+      description:
+        "当前用户的动态路由（data: AsyncRoute[]）与无权访问的系统页面路径列表（forbiddenPaths: string[]）",
+    },
     "401": {
       description: "未授权",
       content: { "application/json": { schema: ErrorResponseSchema } },

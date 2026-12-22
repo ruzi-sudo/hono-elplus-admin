@@ -73,6 +73,10 @@ export const systemLogsDetail = createRoute({
       content: { "application/json": { schema: ErrorResponseSchema } },
     },
     "403": ForbiddenResponse,
+    "404": {
+      description: "日志不存在",
+      content: { "application/json": { schema: ErrorResponseSchema } },
+    },
   },
 });
 
@@ -87,11 +91,19 @@ export const forceOffline = createRoute({
   },
   responses: {
     "200": { description: "强退成功" },
+    "400": {
+      description: "参数错误",
+      content: { "application/json": { schema: ErrorResponseSchema } },
+    },
     "401": {
       description: "未授权",
       content: { "application/json": { schema: ErrorResponseSchema } },
     },
     "403": ForbiddenResponse,
+    "404": {
+      description: "目标用户不存在",
+      content: { "application/json": { schema: ErrorResponseSchema } },
+    },
   },
 });
 
@@ -101,6 +113,10 @@ export const userLogout = createRoute({
   tags: ["monitor"],
   responses: {
     "200": { description: "退出成功" },
+    "401": {
+      description: "未授权",
+      content: { "application/json": { schema: ErrorResponseSchema } },
+    },
   },
 });
 

@@ -23,6 +23,8 @@ export interface CredentialStore {
   storeUserCredential: (data: UserCredential) => Promise<boolean>;
   replaceUserCredential: (oldData: UserCredential, newData: UserCredential) => Promise<boolean>;
   getUserCredentialByRefreshToken: (refreshToken: string) => Promise<UserCredential | null>;
+  getOnlineUserIdByAccessToken: (token: string) => Promise<number | null>;
+  getUserCredentialByOnlineUserId: (onlineUserId: number) => Promise<UserCredential | null>;
   removeUserCredentialByOnlineUserId: (onlineUserId: number) => Promise<boolean>;
   isAccessTokenOnline: (token: string) => Promise<boolean>;
   startCredentialExpirationListener: (onExpired: CredentialExpiredHandler) => Promise<void>;
@@ -153,6 +155,37 @@ export function createCredentialStore(options: CredentialStoreOptions = {}): Cre
     }
   }
 
+  async function getOnlineUserIdByAccessToken(token: string): Promise<number | null> {
+    try {
+      const redis = await manager.getClient();
+      const raw = await redis.get(buildAccessTokenKey(token, prefix));
+      if (!raw) return null;
+      const id = Number(raw);
+      return Number.isSafeInteger(id) && id > 0 ? id : null;
+    } catch (err) {
+      console.error('[Redis] Failed to read onlineUserId by access token:', err);
+      return null;
+    }
+  }
+
+  async function getUserCredentialByOnlineUserId(
+    onlineUserId: number,
+  ): Promise<UserCredential | null> {
+    try {
+      const redis = await manager.getClient();
+      const onlineRaw = await redis.get(buildOnlineUserKey(onlineUserId, prefix));
+      if (!onlineRaw) return null;
+      const keys = JSON.parse(String(onlineRaw)) as { credentialKey?: string };
+      if (!keys.credentialKey) return null;
+      const payload = await redis.get(keys.credentialKey);
+      if (!payload) return null;
+      return JSON.parse(String(payload)) as UserCredential;
+    } catch (err) {
+      console.error(`[Redis] Failed to read credential for online user ${onlineUserId}:`, err);
+      return null;
+    }
+  }
+
   async function removeUserCredentialByOnlineUserId(onlineUserId: number): Promise<boolean> {
     try {
       const redis = await manager.getClient();
@@ -217,6 +250,8 @@ export function createCredentialStore(options: CredentialStoreOptions = {}): Cre
     storeUserCredential,
     replaceUserCredential,
     getUserCredentialByRefreshToken,
+    getOnlineUserIdByAccessToken,
+    getUserCredentialByOnlineUserId,
     removeUserCredentialByOnlineUserId,
     isAccessTokenOnline,
     startCredentialExpirationListener,
@@ -234,6 +269,9 @@ export const storeUserCredential = defaultCredentialStore.storeUserCredential;
 export const replaceUserCredential = defaultCredentialStore.replaceUserCredential;
 export const getUserCredentialByRefreshToken =
   defaultCredentialStore.getUserCredentialByRefreshToken;
+export const getOnlineUserIdByAccessToken = defaultCredentialStore.getOnlineUserIdByAccessToken;
+export const getUserCredentialByOnlineUserId =
+  defaultCredentialStore.getUserCredentialByOnlineUserId;
 export const removeUserCredentialByOnlineUserId =
   defaultCredentialStore.removeUserCredentialByOnlineUserId;
 export const isAccessTokenOnline = defaultCredentialStore.isAccessTokenOnline;

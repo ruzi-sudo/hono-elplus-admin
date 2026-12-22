@@ -190,50 +190,81 @@ export function useRole(tableRef: Ref) {
     const curSelected = tableRef.value.getTableRef().getSelectionRows();
     const ids = getKeyList(curSelected, "id");
     if (!ids.length) return message("请先选择要删除的日志", { type: "warning" });
-    const { code } = await deleteSystemLogs({ ids });
-    if (code === 0) {
-      message(`已删除 ${ids.length} 条日志`, { type: "success" });
-      tableRef.value.getTableRef().clearSelection();
-      onSearch();
+    try {
+      const { code, message: msg } = await deleteSystemLogs({ ids });
+      if (code === 0) {
+        message(`已删除 ${ids.length} 条日志`, { type: "success" });
+        tableRef.value.getTableRef().clearSelection();
+        onSearch();
+      } else {
+        message(msg || "删除失败", { type: "error" });
+      }
+    } catch (error: any) {
+      message(error?.message || "删除失败", { type: "error" });
     }
   }
 
   /** 清空日志 */
   async function clearAll() {
-    const { code } = await clearSystemLogs();
-    if (code === 0) {
-      message("已清空所有系统日志", { type: "success" });
-      onSearch();
+    try {
+      const { code, message: msg } = await clearSystemLogs();
+      if (code === 0) {
+        message("已清空所有系统日志", { type: "success" });
+        onSearch();
+      } else {
+        message(msg || "清空失败", { type: "error" });
+      }
+    } catch (error: any) {
+      message(error?.message || "清空失败", { type: "error" });
     }
   }
 
   function onDetail(row) {
-    getSystemLogsDetail({ id: row.id }).then((res) => {
-      addDialog({
-        title: "系统日志详情",
-        fullscreen: true,
-        hideFooter: true,
-        contentRenderer: () => Detail,
-        props: {
-          data: [res],
-        },
+    getSystemLogsDetail({ id: row.id })
+      .then((res) => {
+        addDialog({
+          title: "系统日志详情",
+          fullscreen: true,
+          hideFooter: true,
+          contentRenderer: () => Detail,
+          props: {
+            data: [res],
+          },
+        });
+      })
+      .catch((error: any) => {
+        message(error?.message || "加载日志详情失败", { type: "error" });
       });
-    });
   }
 
   async function onSearch() {
     loading.value = true;
-    const { code, data } = await getSystemLogsList({ ...toRaw(form), ...sortState, pageNum: pagination.currentPage, pageSize: pagination.pageSize });
-    if (code === 0) {
-      dataList.value = data.list;
-      pagination.total = data.total;
-      pagination.pageSize = data.pageSize;
-      pagination.currentPage = data.currentPage;
+    try {
+      const {
+        code,
+        data,
+        message: msg,
+      } = await getSystemLogsList({
+        ...toRaw(form),
+        ...sortState,
+        pageNum: pagination.currentPage,
+        pageSize: pagination.pageSize,
+      });
+      if (code === 0) {
+        dataList.value = data.list;
+        pagination.total = data.total;
+        pagination.pageSize = data.pageSize;
+        pagination.currentPage = data.currentPage;
+      } else {
+        message(msg || "查询系统日志失败", { type: "error" });
+      }
+    } catch (error: any) {
+      message(error?.message || "查询系统日志失败", { type: "error" });
+    } finally {
+      setTimeout(() => {
+        loading.value = false;
+      }, 500);
     }
-
-    setTimeout(() => {
-      loading.value = false;
-    }, 500);
   }
 
   const resetForm = (formEl) => {

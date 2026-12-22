@@ -23,3 +23,7 @@ export type Result<T> = {
   message: string;
   data: T;
 };
+
+export type AsyncRoutesResult = Result<AsyncRoute[]> & {
+  forbiddenPaths?: string[];
+};

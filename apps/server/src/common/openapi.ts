@@ -9,13 +9,13 @@ export function setupOpenapi(app: OpenAPIHono, title: string, version: string) {
       version,
       description: 'PureAdmin 管理后台 API',
     },
-    servers: [{ url: '/api', description: 'API v1' }],
+    servers: [{ url: '/', description: '当前服务' }],
   }));
 
   app.get('/docs', apiReference({
     theme: 'solarized',
     spec: {
-      url: '/docs/openapi.json',
+      url: '/api/docs/openapi.json',
     },
     defaultHttpClient: {
       targetKey: 'js',

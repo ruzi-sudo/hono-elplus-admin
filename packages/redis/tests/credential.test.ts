@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   buildCredentialKey,
   createCredentialStore,
+  createRateLimiter,
   createRedisClientManager,
   parseOnlineUserIdFromCredentialKey,
   resolveRedisConfig,
@@ -16,11 +17,21 @@ import {
 
 function createMockRedisManager() {
   const store = new Map<string, string>();
+  const expirations = new Map<string, number>();
   let expiredHandler: ExpiredKeyHandler | null = null;
 
   const mockClient = {
     get: async (key: string) => store.get(key) ?? null,
     exists: async (key: string) => (store.has(key) ? 1 : 0),
+    incr: async (key: string) => {
+      const next = Number(store.get(key) ?? '0') + 1;
+      store.set(key, String(next));
+      return next;
+    },
+    expire: async (key: string, seconds: number) => {
+      expirations.set(key, seconds);
+      return true;
+    },
     del: async (keys: string | string[]) => {
       const list = Array.isArray(keys) ? keys : [keys];
       let removed = 0;
@@ -65,6 +76,7 @@ function createMockRedisManager() {
 
   return {
     store,
+    expirations,
     manager,
     emitExpired: async (key: string) => {
       if (expiredHandler) {
@@ -159,18 +171,15 @@ test('createRedisClientManager reconnects after drop and cleans up failed subscr
   assert.equal(c1, c2);
   assert.equal(created, 1);
 
-  // Simulate unexpected drop; next getClient must reconnect instead of returning stale promise
   (c1 as unknown as { isOpen: boolean }).isOpen = false;
   const c3 = await manager.getClient();
   assert.notEqual(c3, c1);
   assert.equal(created, 2);
 
-  // First subscribe fails and cleans up the opened subscriber
   const firstSubscribe = await manager.subscribeExpiredKeys(() => {});
   assert.equal(firstSubscribe, false);
   assert.equal(quitCalls, 1);
 
-  // Retry succeeds and receives expired keys
   shouldFailSubscribe = false;
   const received: string[] = [];
   const secondSubscribe = await manager.subscribeExpiredKeys((key) => {
@@ -181,12 +190,11 @@ test('createRedisClientManager reconnects after drop and cleans up failed subscr
   await subscribedCallback('auth:credential:7:hash');
   assert.deepEqual(received, ['auth:credential:7:hash']);
 
-  // Closing quits both active subscriber and active client
   await manager.close();
   assert.equal(quitCalls, 3);
 });
 
-test('createCredentialStore stores, replaces, reads, removes credentials and notifies expirations', async () => {
+test('createCredentialStore stores, looks up, replaces, removes credentials and notifies expirations', async () => {
   const { manager, emitExpired } = createMockRedisManager();
   const credentialStore = createCredentialStore({
     manager,
@@ -211,6 +219,8 @@ test('createCredentialStore stores, replaces, reads, removes credentials and not
 
   assert.equal(await credentialStore.storeUserCredential(first), true);
   assert.equal(await credentialStore.isAccessTokenOnline(first.accessToken), true);
+  assert.equal(await credentialStore.getOnlineUserIdByAccessToken(first.accessToken), 101);
+  assert.deepEqual(await credentialStore.getUserCredentialByOnlineUserId(101), first);
   assert.deepEqual(
     await credentialStore.getUserCredentialByRefreshToken(first.refreshToken),
     first,
@@ -218,7 +228,10 @@ test('createCredentialStore stores, replaces, reads, removes credentials and not
 
   assert.equal(await credentialStore.replaceUserCredential(first, second), true);
   assert.equal(await credentialStore.isAccessTokenOnline(first.accessToken), false);
+  assert.equal(await credentialStore.getOnlineUserIdByAccessToken(first.accessToken), null);
   assert.equal(await credentialStore.isAccessTokenOnline(second.accessToken), true);
+  assert.equal(await credentialStore.getOnlineUserIdByAccessToken(second.accessToken), 101);
+  assert.deepEqual(await credentialStore.getUserCredentialByOnlineUserId(101), second);
   assert.equal(await credentialStore.getUserCredentialByRefreshToken(first.refreshToken), null);
   assert.deepEqual(
     await credentialStore.getUserCredentialByRefreshToken(second.refreshToken),
@@ -235,5 +248,42 @@ test('createCredentialStore stores, replaces, reads, removes credentials and not
 
   assert.equal(await credentialStore.removeUserCredentialByOnlineUserId(101), true);
   assert.equal(await credentialStore.isAccessTokenOnline(second.accessToken), false);
+  assert.equal(await credentialStore.getUserCredentialByOnlineUserId(101), null);
   assert.equal(await credentialStore.getUserCredentialByRefreshToken(second.refreshToken), null);
+});
+
+test('createRateLimiter enforces window limits and fails open on Redis error', async () => {
+  const { manager, expirations } = createMockRedisManager();
+  const limiter = createRateLimiter({ manager });
+
+  assert.deepEqual(await limiter.checkRateLimit('login', '127.0.0.1:admin', 2, 300), {
+    allowed: true,
+    remaining: 1,
+  });
+  assert.equal([...expirations.values()][0], 300);
+
+  assert.deepEqual(await limiter.checkRateLimit('login', '127.0.0.1:admin', 2, 300), {
+    allowed: true,
+    remaining: 0,
+  });
+
+  assert.deepEqual(await limiter.checkRateLimit('login', '127.0.0.1:admin', 2, 300), {
+    allowed: false,
+    remaining: 0,
+  });
+
+  const brokenLimiter = createRateLimiter({
+    manager: {
+      getClient: async () => {
+        throw new Error('redis down');
+      },
+      configureKeyspaceEvents: async () => false,
+      subscribeExpiredKeys: async () => false,
+      close: async () => {},
+    },
+  });
+  assert.deepEqual(await brokenLimiter.checkRateLimit('login', '127.0.0.1:admin', 5, 60), {
+    allowed: true,
+    remaining: 5,
+  });
 });

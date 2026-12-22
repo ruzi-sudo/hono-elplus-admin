@@ -36,6 +36,8 @@ export {
   storeUserCredential,
   replaceUserCredential,
   getUserCredentialByRefreshToken,
+  getOnlineUserIdByAccessToken,
+  getUserCredentialByOnlineUserId,
   removeUserCredentialByOnlineUserId,
   isAccessTokenOnline,
   startCredentialExpirationListener,
@@ -44,3 +46,12 @@ export {
   type CredentialStoreOptions,
   type UserCredential,
 } from './credential.js';
+export {
+  buildRateLimitKey,
+  createRateLimiter,
+  defaultRateLimiter,
+  checkRateLimit,
+  type RateLimiter,
+  type RateLimiterOptions,
+  type RateLimitResult,
+} from './rate-limit.js';

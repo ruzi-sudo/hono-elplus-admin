@@ -12,6 +12,7 @@ export interface DatabaseClientOptions<
   schema?: TSchema;
   config?: DatabaseConfigInput;
   mode?: 'default' | 'planetscale';
+  logger?: boolean;
   createPool?: (config: DatabaseConfig) => DatabasePool;
 }
 
@@ -45,22 +46,31 @@ export function createDatabaseClient<
   let db: DatabaseInstance<TSchema> | null = null;
   const poolFactory = options.createPool ?? createMysqlPool;
 
+  function resolveConfig(): DatabaseConfig {
+    return resolveDatabaseConfig({
+      ...options.config,
+      ...(options.logger !== undefined ? { logger: options.logger } : {}),
+    });
+  }
+
   function getPool(): DatabasePool {
     if (!pool) {
-      pool = poolFactory(resolveDatabaseConfig(options.config));
+      pool = poolFactory(resolveConfig());
     }
     return pool;
   }
 
   async function getDb(): Promise<DatabaseInstance<TSchema>> {
     if (!db) {
+      const resolved = resolveConfig();
       const activePool = getPool();
       db = options.schema
         ? drizzle(activePool, {
             schema: options.schema,
             mode: options.mode ?? 'default',
+            logger: resolved.logger,
           })
-        : (drizzle(activePool) as DatabaseInstance<TSchema>);
+        : (drizzle(activePool, { logger: resolved.logger }) as DatabaseInstance<TSchema>);
     }
     return db;
   }

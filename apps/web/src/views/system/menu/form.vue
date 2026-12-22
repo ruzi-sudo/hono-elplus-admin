@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref, watch } from "vue";
 import ReCol from "@/components/ReCol";
 import { formRules } from "./utils/rule";
 import { FormProps } from "./utils/types";
@@ -8,6 +8,11 @@ import { IconSelect } from "@/components/ReIcon";
 import Segmented from "@/components/ReSegmented";
 import ReAnimateSelector from "@/components/ReAnimateSelector";
 import { usePublicHooks } from "../hooks";
+import {
+  collectExistingRouteNames,
+  deriveRouteName,
+  ensureUniqueRouteName,
+} from "./utils/route-name";
 import {
   menuTypeOptions,
   showLinkOptions,
@@ -46,6 +51,56 @@ const props = withDefaults(defineProps<FormProps>(), {
 const ruleFormRef = ref();
 const newFormInline = ref(props.formInline);
 const { switchStyle } = usePublicHooks();
+const existingRouteNames = computed(() =>
+  collectExistingRouteNames(newFormInline.value.higherMenuOptions),
+);
+const isNameManuallyEdited = ref(Boolean(newFormInline.value.name?.trim()));
+
+function syncAutoRouteName() {
+  if (newFormInline.value.menuType === 1 || isNameManuallyEdited.value) return;
+  const generated = deriveRouteName({
+    path: newFormInline.value.path,
+    component: newFormInline.value.component,
+    title: newFormInline.value.title,
+  });
+  newFormInline.value.name = ensureUniqueRouteName(
+    generated,
+    existingRouteNames.value,
+  );
+}
+
+function handleNameInput(value: string) {
+  isNameManuallyEdited.value = Boolean(value.trim());
+}
+
+function handleNameClear() {
+  isNameManuallyEdited.value = false;
+}
+
+function handleParentChange(value: number | null | undefined) {
+  newFormInline.value.parentId = value ?? 0;
+}
+
+syncAutoRouteName();
+
+watch(
+  [
+    () => newFormInline.value.path,
+    () => newFormInline.value.component,
+    () => newFormInline.value.title,
+    () => newFormInline.value.menuType,
+  ],
+  () => {
+    syncAutoRouteName();
+  },
+);
+
+watch(
+  () => newFormInline.value.menuType,
+  () => {
+    ruleFormRef.value?.clearValidate();
+  },
+);
 
 function getRef() {
   return ruleFormRef.value;
@@ -86,6 +141,7 @@ defineExpose({ getRef });
             clearable
             filterable
             placeholder="请选择上级菜单"
+            @change="handleParentChange"
           >
             <template #default="{ node, data }">
               <span>{{ transformI18n(data.title) }}</span>
@@ -109,7 +165,9 @@ defineExpose({ getRef });
           <el-input
             v-model="newFormInline.name"
             clearable
-            placeholder="请输入路由名称"
+            placeholder="请输入路由名称（未填写时将自动生成）"
+            @input="handleNameInput"
+            @clear="handleNameClear"
           />
         </el-form-item>
       </re-col>
@@ -143,7 +201,7 @@ defineExpose({ getRef });
           <el-input-number
             v-model="newFormInline.rank"
             class="w-full!"
-            :min="1"
+            :min="0"
             :max="9999"
             controls-position="right"
           />

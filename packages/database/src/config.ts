@@ -8,6 +8,7 @@ export interface DatabaseConfig {
   connectionLimit: number;
   queueLimit: number;
   charset: string;
+  logger: boolean;
 }
 
 export type DatabaseConfigInput = Partial<DatabaseConfig>;
@@ -38,5 +39,6 @@ export function resolveDatabaseConfig(
     connectionLimit: overrides.connectionLimit ?? parsePositiveInt(env.DB_CONNECTION_LIMIT, 10),
     queueLimit: overrides.queueLimit ?? parseNonNegativeInt(env.DB_QUEUE_LIMIT, 0),
     charset: overrides.charset ?? (env.DB_CHARSET || 'utf8mb4'),
+    logger: overrides.logger ?? env.DB_LOG !== 'false',
   };
 }

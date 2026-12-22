@@ -33,8 +33,67 @@ import {
 import { isPublicIp, lookupIpAddress } from "./ip.service";
 import { resolveUserHomePath } from "./home-page";
 
-function formatExpires(expiresAt: Date): string {
-  return expiresAt.toISOString().replace("T", " ").slice(0, 19);
+export function formatExpires(expiresAt: Date): string {
+  return expiresAt.toISOString();
+}
+
+function parseUserAgentInfo(ua: string): { browser: string; system: string } {
+  const browserMatch = ua.match(/(Chrome|Firefox|Safari|Edge|Opera)\/[\d.]+/);
+  const browser = browserMatch ? browserMatch[0] : "未知";
+  const systemMatch = ua.match(/\(([^)]+)\)/);
+  let system = "未知";
+  if (systemMatch) {
+    const raw = systemMatch[1];
+    if (/Windows NT/.test(raw)) system = "Windows";
+    else if (/Mac OS X/.test(raw)) system = "macOS";
+    else if (/Linux/.test(raw) && !/Android/.test(raw)) system = "Linux";
+    else if (/Android/.test(raw)) system = "Android";
+    else if (/iOS/.test(raw)) system = "iOS";
+  }
+  return { browser, system };
+}
+
+async function recordFailedLoginLog(
+  username: string,
+  userId: number,
+  clientInfo?: { ip?: string; ua?: string },
+): Promise<void> {
+  try {
+    const db = await getDb();
+    const { browser, system } = parseUserAgentInfo(clientInfo?.ua || "");
+    const ip = clientInfo?.ip || "127.0.0.1";
+    const [loginLog] = await db
+      .insert(sysLoginLogs)
+      .values({
+        userId,
+        username,
+        ip,
+        address: "",
+        system,
+        browser,
+        status: 0,
+        loginTime: new Date(),
+      } as typeof sysLoginLogs.$inferInsert)
+      .$returningId();
+
+    if (loginLog?.id && isPublicIp(ip)) {
+      void lookupIpAddress(ip)
+        .then((address) => {
+          if (!address) return;
+          void getDb()
+            .then((addressDb) =>
+              addressDb
+                .update(sysLoginLogs)
+                .set({ address } as Partial<typeof sysLoginLogs.$inferInsert>)
+                .where(eq(sysLoginLogs.id, loginLog.id)),
+            )
+            .catch(() => {});
+        })
+        .catch(() => {});
+    }
+  } catch {
+    /* 非关键 */
+  }
 }
 
 function assertPasswordPolicy(password: string): void {
@@ -239,14 +298,17 @@ export async function login(
     .limit(1);
 
   if (!user) {
+    void recordFailedLoginLog(username, 0, clientInfo);
     throw { code: 10001, message: "用户名或密码错误", status: 400 };
   }
   if (user.status !== 1) {
+    void recordFailedLoginLog(username, user.id, clientInfo);
     throw { code: 10001, message: "账号已停用", status: 400 };
   }
 
   const valid = await bcrypt.compare(password, user.password);
   if (!valid) {
+    void recordFailedLoginLog(username, user.id, clientInfo);
     throw { code: 10001, message: "用户名或密码错误", status: 400 };
   }
 
@@ -345,20 +407,7 @@ export async function login(
 
   // 记录在线用户
   try {
-    const ua = clientInfo?.ua || "";
-    const browserMatch = ua.match(/(Chrome|Firefox|Safari|Edge|Opera)\/[\d.]+/);
-    const browser = browserMatch ? browserMatch[0] : "未知";
-    const systemMatch = ua.match(/\(([^)]+)\)/);
-    let system = "未知";
-    if (systemMatch) {
-      const raw = systemMatch[1];
-      if (/Windows NT/.test(raw)) system = "Windows";
-      else if (/Mac OS X/.test(raw)) system = "macOS";
-      else if (/Linux/.test(raw) && !/Android/.test(raw)) system = "Linux";
-      else if (/Android/.test(raw)) system = "Android";
-      else if (/iOS/.test(raw)) system = "iOS";
-    }
-
+    const { browser, system } = parseUserAgentInfo(clientInfo?.ua || "");
     const ip = clientInfo?.ip || "127.0.0.1";
 
     const [onlineUser] = await db
@@ -463,35 +512,38 @@ export async function register(
   }
 
   const db = await getDb();
-  const [existingUser] = await db
-    .select({ id: sysUsers.id })
-    .from(sysUsers)
-    .where(eq(sysUsers.username, username))
-    .limit(1);
-  if (existingUser) {
-    throw { code: 10001, message: "用户名已存在", status: 400 };
-  }
-
   const hashedPassword = await bcrypt.hash(password, 10);
-  const [result] = await db.insert(sysUsers).values({
-    username,
-    email,
-    password: hashedPassword,
-    status: 1,
-  } as typeof sysUsers.$inferInsert);
 
-  const userId = Number(result.insertId);
-  const [commonRole] = await db
-    .select({ id: sysRoles.id })
-    .from(sysRoles)
-    .where(eq(sysRoles.code, "common"))
-    .limit(1);
+  return db.transaction(async (tx) => {
+    const [existingUser] = await tx
+      .select({ id: sysUsers.id })
+      .from(sysUsers)
+      .where(eq(sysUsers.username, username))
+      .limit(1);
+    if (existingUser) {
+      throw { code: 10001, message: "用户名已存在", status: 400 };
+    }
 
-  if (commonRole) {
-    await db.insert(sysUserRoles).values({ userId, roleId: commonRole.id });
-  }
+    const [result] = await tx.insert(sysUsers).values({
+      username,
+      email,
+      password: hashedPassword,
+      status: 1,
+    } as typeof sysUsers.$inferInsert);
 
-  return { id: userId };
+    const userId = Number(result.insertId);
+    const [commonRole] = await tx
+      .select({ id: sysRoles.id })
+      .from(sysRoles)
+      .where(eq(sysRoles.code, "common"))
+      .limit(1);
+
+    if (commonRole) {
+      await tx.insert(sysUserRoles).values({ userId, roleId: commonRole.id });
+    }
+
+    return { id: userId };
+  });
 }
 
 export async function refreshToken(token: string, request: Request) {
@@ -502,6 +554,20 @@ export async function refreshToken(token: string, request: Request) {
   const oldCredential = await getUserCredentialByRefreshToken(token);
   if (!oldCredential) {
     throw { code: 10001, message: "登录状态已过期，请重新登录", status: 401 };
+  }
+
+  const db = await getDb();
+  const [businessUser] = await db
+    .select({ id: sysUsers.id, status: sysUsers.status })
+    .from(sysUsers)
+    .where(eq(sysUsers.id, oldCredential.userId))
+    .limit(1);
+  if (!businessUser || businessUser.status !== 1) {
+    await removeUserCredentialByOnlineUserId(oldCredential.onlineUserId);
+    await db
+      .delete(sysOnlineUsers)
+      .where(eq(sysOnlineUsers.id, oldCredential.onlineUserId));
+    throw { code: 10002, message: "账号不存在或已停用", status: 401 };
   }
 
   const auth = await getAuth(request);

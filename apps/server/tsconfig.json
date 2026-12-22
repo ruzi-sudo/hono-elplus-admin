@@ -16,6 +16,10 @@
     "resolveJsonModule": true,
     "outDir": "dist",
     "rootDir": "src",
+    "paths": {
+      "@server/*": ["./src/*"],
+      "@web/*": ["../web/src/*"]
+    },
     "lib": ["ESNext", "DOM"],
     "types": ["node"]
   },

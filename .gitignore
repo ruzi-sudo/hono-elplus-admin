@@ -9,3 +9,9 @@ node_modules
 *.log
 */**/build
 dist
+
+#测试文件夹
+test/
+
+# agent 记录
+.codegraph/

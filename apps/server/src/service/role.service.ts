@@ -466,8 +466,8 @@ export async function updateRole(
       }
     }
 
-    // Enabling a role can confer all its existing grants on its members.
-    if (!isSystemAdmin(user) && changes.status === 1 && existing.status !== 1) {
+    // Any modification (enabling, disabling, renaming) of a role outside actor's grant scope is forbidden.
+    if (!isSystemAdmin(user)) {
       await assertRoleGrantsAssignable(tx, user.userId, [id]);
     }
 
@@ -480,30 +480,34 @@ export async function updateRole(
   });
 }
 
-export async function deleteRole(id: number) {
+export async function deleteRole(id: number, user: AuthenticatedUser) {
   const db = await getDb();
 
-  const [existing] = await db
-    .select({ id: sysRoles.id, code: sysRoles.code })
-    .from(sysRoles)
-    .where(eq(sysRoles.id, id))
-    .limit(1);
-  if (!existing) {
-    throw { code: 10003, message: "角色不存在", status: 404 };
-  }
+  await db.transaction(async (tx) => {
+    const [existing] = await tx
+      .select({ id: sysRoles.id, code: sysRoles.code })
+      .from(sysRoles)
+      .where(eq(sysRoles.id, id))
+      .for("update");
+    if (!existing) {
+      throw { code: 10003, message: "角色不存在", status: 404 };
+    }
 
-  assertMutableRole(existing.code);
+    assertMutableRole(existing.code);
 
-  // 先删除角色关联的权限和用户关系
-  await db.delete(sysRolePages).where(eq(sysRolePages.roleId, id));
-  await db
-    .delete(sysRoleApiPermissions)
-    .where(eq(sysRoleApiPermissions.roleId, id));
-  await db.delete(sysUserRoles).where(eq(sysUserRoles.roleId, id));
-  await db.delete(sysRoles).where(eq(sysRoles.id, id));
+    if (!isSystemAdmin(user)) {
+      await assertRoleGrantsAssignable(tx, user.userId, [id]);
+    }
 
-  // 兜底：给所有无角色的用户分配 common 角色
-  await ensureFallbackRole(db);
+    await tx.delete(sysRolePages).where(eq(sysRolePages.roleId, id));
+    await tx
+      .delete(sysRoleApiPermissions)
+      .where(eq(sysRoleApiPermissions.roleId, id));
+    await tx.delete(sysUserRoles).where(eq(sysUserRoles.roleId, id));
+    await tx.delete(sysRoles).where(eq(sysRoles.id, id));
+
+    await ensureFallbackRole(tx);
+  });
 }
 
 async function ensureFallbackRole(db: any) {
@@ -572,7 +576,15 @@ export async function saveRoleMenu(
       }
     }
 
-    if (homePageId !== null) {
+    if (homePageId === null) {
+      if (
+        editableIds &&
+        role.homePageId !== null &&
+        !editableIds.has(role.homePageId)
+      ) {
+        throw new ForbiddenException("无权清空超出自身权限范围的角色首页");
+      }
+    } else {
       if (editableIds && !editableIds.has(homePageId)) {
         if (homePageId !== role.homePageId) {
           throw new ForbiddenException("只能设置自身已有权限范围内的角色首页");
@@ -614,6 +626,12 @@ export async function saveRoleApiPermissions(
       .from(sysRoles)
       .where(eq(sysRoles.id, id))
       .for("update");
+    if (!role) {
+      throw { code: 10003, message: "角色不存在", status: 404 };
+    }
+    if (PROTECTED_ROLE_CODES.has(role.code) && !isSystemAdmin(user)) {
+      throw new ForbiddenException("只有超级管理员可以修改系统内置角色的接口权限");
+    }
 
     const requestedIds = [...new Set(apiPermissionIds)];
     // Serialize with catalog edits before deciding which endpoint IDs to grant.

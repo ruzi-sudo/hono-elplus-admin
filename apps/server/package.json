@@ -7,7 +7,7 @@
     "dev": "node --watch --watch-preserve-output --import tsx src/bootstrap.ts",
     "build": "tsc",
     "start": "node dist/bootstrap.js",
-    "test": "node --experimental-strip-types --test src/**/*.test.ts",
+    "test": "node --import tsx --test \"../../test/server/**/*.test.ts\"",
     "typecheck": "tsc --noEmit --skipLibCheck",
     "db:check": "drizzle-kit check --config=drizzle.config.ts",
     "db:generate": "drizzle-kit generate --config=drizzle.config.ts",

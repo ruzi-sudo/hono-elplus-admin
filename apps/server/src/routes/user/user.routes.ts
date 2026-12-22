@@ -31,8 +31,8 @@ export const createUser = createRoute({
           schema: z.object({
             username: z.string().min(2).max(64),
             password: z.string().min(PASSWORD_MIN_LENGTH).max(PASSWORD_MAX_LENGTH),
-            email: z.string(),
-            status: z.coerce.number().optional(),
+            email: z.string().email().max(128).or(z.literal("")),
+            status: z.coerce.number().int().min(0).max(1).optional(),
             roleIds: z.array(z.number()).optional(),
             remark: z.string().optional(),
           }),
@@ -42,6 +42,10 @@ export const createUser = createRoute({
   },
   responses: {
     "200": { description: "创建成功" },
+    "400": {
+      description: "参数错误或用户名已存在",
+      content: { "application/json": { schema: ErrorResponseSchema } },
+    },
     "401": {
       description: "未授权",
       content: { "application/json": { schema: ErrorResponseSchema } },
@@ -77,6 +81,10 @@ export const listRoleIds = createRoute({
   },
   responses: {
     "200": { description: "用户的角色ID列表" },
+    "400": {
+      description: "参数错误",
+      content: { "application/json": { schema: ErrorResponseSchema } },
+    },
     "401": {
       description: "未授权",
       content: { "application/json": { schema: ErrorResponseSchema } },
@@ -96,8 +104,8 @@ export const updateUser = createRoute({
           schema: z.object({
             id: z.number(),
             username: z.string().min(2).max(64).optional(),
-            email: z.string().optional(),
-            status: z.coerce.number().optional(),
+            email: z.string().email().max(128).or(z.literal("")).optional(),
+            status: z.coerce.number().int().min(0).max(1).optional(),
             roleIds: z.array(z.number()).optional(),
             remark: z.string().optional(),
           }),
@@ -107,11 +115,19 @@ export const updateUser = createRoute({
   },
   responses: {
     "200": { description: "修改成功" },
+    "400": {
+      description: "参数错误或用户名已存在",
+      content: { "application/json": { schema: ErrorResponseSchema } },
+    },
     "401": {
       description: "未授权",
       content: { "application/json": { schema: ErrorResponseSchema } },
     },
     "403": ForbiddenResponse,
+    "404": {
+      description: "用户不存在",
+      content: { "application/json": { schema: ErrorResponseSchema } },
+    },
   },
 });
 
@@ -131,6 +147,10 @@ export const deleteUser = createRoute({
       content: { "application/json": { schema: ErrorResponseSchema } },
     },
     "403": ForbiddenResponse,
+    "404": {
+      description: "用户不存在",
+      content: { "application/json": { schema: ErrorResponseSchema } },
+    },
   },
 });
 
@@ -141,17 +161,27 @@ export const batchDeleteUser = createRoute({
   request: {
     body: {
       content: {
-        "application/json": { schema: z.object({ ids: z.array(z.number()) }) },
+        "application/json": {
+          schema: z.object({ ids: z.array(z.number().int().positive()).max(100) }),
+        },
       },
     },
   },
   responses: {
     "200": { description: "批量删除成功" },
+    "400": {
+      description: "参数错误",
+      content: { "application/json": { schema: ErrorResponseSchema } },
+    },
     "401": {
       description: "未授权",
       content: { "application/json": { schema: ErrorResponseSchema } },
     },
     "403": ForbiddenResponse,
+    "404": {
+      description: "用户不存在",
+      content: { "application/json": { schema: ErrorResponseSchema } },
+    },
   },
 });
 
@@ -173,10 +203,18 @@ export const resetPassword = createRoute({
   },
   responses: {
     "200": { description: "重置成功" },
+    "400": {
+      description: "参数错误",
+      content: { "application/json": { schema: ErrorResponseSchema } },
+    },
     "401": {
       description: "未授权",
       content: { "application/json": { schema: ErrorResponseSchema } },
     },
     "403": ForbiddenResponse,
+    "404": {
+      description: "用户不存在",
+      content: { "application/json": { schema: ErrorResponseSchema } },
+    },
   },
 });

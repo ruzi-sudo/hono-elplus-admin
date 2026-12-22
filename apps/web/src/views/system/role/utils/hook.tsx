@@ -155,27 +155,41 @@ export function useRole(treeRef: Ref) {
       ...switchLoadMap.value[index],
       loading: true,
     };
-    const { code } = await updateRole({ id: row.id, status: row.status });
-    switchLoadMap.value[index] = {
-      ...switchLoadMap.value[index],
-      loading: false,
-    };
-    if (code === 0) {
-      message(`已${row.status === 0 ? "停用" : "启用"}${row.name}`, {
-        type: "success",
+    try {
+      const { code, message: msg } = await updateRole({
+        id: row.id,
+        status: row.status,
       });
-    } else {
+      if (code === 0) {
+        message(`已${row.status === 0 ? "停用" : "启用"}${row.name}`, {
+          type: "success",
+        });
+      } else {
+        row.status === 0 ? (row.status = 1) : (row.status = 0);
+        message(msg || "修改角色状态失败", { type: "error" });
+      }
+    } catch (error: any) {
       row.status === 0 ? (row.status = 1) : (row.status = 0);
+      message(error?.message || "修改角色状态失败", { type: "error" });
+    } finally {
+      switchLoadMap.value[index] = {
+        ...switchLoadMap.value[index],
+        loading: false,
+      };
     }
   }
 
   async function handleDelete(row) {
-    const { code, message: msg } = await deleteRole({ id: row.id });
-    if (code === 0) {
-      message(`已删除角色 ${row.name}`, { type: "success" });
-      onSearch();
-    } else {
-      message(msg || "删除失败", { type: "error" });
+    try {
+      const { code, message: msg } = await deleteRole({ id: row.id });
+      if (code === 0) {
+        message(`已删除角色 ${row.name}`, { type: "success" });
+        onSearch();
+      } else {
+        message(msg || "删除失败", { type: "error" });
+      }
+    } catch (error: any) {
+      message(error?.message || "删除失败", { type: "error" });
     }
   }
 
@@ -199,22 +213,32 @@ export function useRole(treeRef: Ref) {
 
   async function onSearch() {
     loading.value = true;
-    const { code, data } = await getRoleList({
-      ...toRaw(form),
-      ...sortState,
-      pageNum: pagination.currentPage,
-      pageSize: pagination.pageSize,
-    });
-    if (code === 0) {
-      dataList.value = data.list;
-      pagination.total = data.total;
-      pagination.pageSize = data.pageSize;
-      pagination.currentPage = data.currentPage;
+    try {
+      const {
+        code,
+        data,
+        message: msg,
+      } = await getRoleList({
+        ...toRaw(form),
+        ...sortState,
+        pageNum: pagination.currentPage,
+        pageSize: pagination.pageSize,
+      });
+      if (code === 0) {
+        dataList.value = data.list;
+        pagination.total = data.total;
+        pagination.pageSize = data.pageSize;
+        pagination.currentPage = data.currentPage;
+      } else {
+        message(msg || "查询角色列表失败", { type: "error" });
+      }
+    } catch (error: any) {
+      message(error?.message || "查询角色列表失败", { type: "error" });
+    } finally {
+      setTimeout(() => {
+        loading.value = false;
+      }, 500);
     }
-
-    setTimeout(() => {
-      loading.value = false;
-    }, 500);
   }
 
   const resetForm = (formEl) => {
@@ -246,26 +270,33 @@ export function useRole(treeRef: Ref) {
         const curData = options.props.formInline as FormItemProps;
         FormRef.validate(async (valid) => {
           if (valid) {
-            if (title === "新增") {
-              const { code, message: msg } = await createRole(curData);
-              if (code !== 0) {
-                message(msg || "创建失败", { type: "error" });
-                return;
+            try {
+              if (title === "新增") {
+                const { code, message: msg } = await createRole(curData);
+                if (code !== 0) {
+                  message(msg || "创建失败", { type: "error" });
+                  return;
+                }
+                message(`已新增角色 ${curData.name}`, { type: "success" });
+              } else {
+                const { code, message: msg } = await updateRole({
+                  id: curData.id,
+                  ...curData,
+                });
+                if (code !== 0) {
+                  message(msg || "修改失败", { type: "error" });
+                  return;
+                }
+                message(`已修改角色 ${curData.name}`, { type: "success" });
               }
-              message(`已新增角色 ${curData.name}`, { type: "success" });
-            } else {
-              const { code, message: msg } = await updateRole({
-                id: curData.id,
-                ...curData,
-              });
-              if (code !== 0) {
-                message(msg || "修改失败", { type: "error" });
-                return;
-              }
-              message(`已修改角色 ${curData.name}`, { type: "success" });
+              done();
+              onSearch();
+            } catch (error: any) {
+              message(
+                error?.message || (title === "新增" ? "创建失败" : "修改失败"),
+                { type: "error" },
+              );
             }
-            done();
-            onSearch();
           }
         });
       },

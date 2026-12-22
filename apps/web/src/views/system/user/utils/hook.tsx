@@ -203,23 +203,39 @@ export function useUser(tableRef: Ref) {
       ...switchLoadMap.value[index],
       loading: true,
     };
-    const { code } = await updateUser({ id: row.id, status: row.status });
-    switchLoadMap.value[index] = {
-      ...switchLoadMap.value[index],
-      loading: false,
-    };
-    if (code === 0) {
-      message("已成功修改用户状态", { type: "success" });
-    } else {
+    try {
+      const { code, message: msg } = await updateUser({
+        id: row.id,
+        status: row.status,
+      });
+      if (code === 0) {
+        message("已成功修改用户状态", { type: "success" });
+      } else {
+        row.status === 0 ? (row.status = 1) : (row.status = 0);
+        message(msg || "修改用户状态失败", { type: "error" });
+      }
+    } catch (error: any) {
       row.status === 0 ? (row.status = 1) : (row.status = 0);
+      message(error?.message || "修改用户状态失败", { type: "error" });
+    } finally {
+      switchLoadMap.value[index] = {
+        ...switchLoadMap.value[index],
+        loading: false,
+      };
     }
   }
 
   async function handleDelete(row) {
-    const { code } = await deleteUser({ id: row.id });
-    if (code === 0) {
-      message(`已删除用户 ${row.username}`, { type: "success" });
-      onSearch();
+    try {
+      const { code, message: msg } = await deleteUser({ id: row.id });
+      if (code === 0) {
+        message(`已删除用户 ${row.username}`, { type: "success" });
+        onSearch();
+      } else {
+        message(msg || "删除失败", { type: "error" });
+      }
+    } catch (error: any) {
+      message(error?.message || "删除失败", { type: "error" });
     }
   }
 
@@ -261,32 +277,48 @@ export function useUser(tableRef: Ref) {
     const ids = getKeyList(curSelected, "id");
     if (!ids.length)
       return message("请先选择要删除的用户", { type: "warning" });
-    const { code } = await batchDeleteUser({ ids });
-    if (code === 0) {
-      message(`已删除 ${ids.length} 个用户`, { type: "success" });
-      tableRef.value.getTableRef().clearSelection();
-      onSearch();
+    try {
+      const { code, message: msg } = await batchDeleteUser({ ids });
+      if (code === 0) {
+        message(`已删除 ${ids.length} 个用户`, { type: "success" });
+        tableRef.value.getTableRef().clearSelection();
+        onSearch();
+      } else {
+        message(msg || "批量删除失败", { type: "error" });
+      }
+    } catch (error: any) {
+      message(error?.message || "批量删除失败", { type: "error" });
     }
   }
 
   async function onSearch() {
     loading.value = true;
-    const { code, data } = await getUserList({
-      ...toRaw(form),
-      ...sortState,
-      pageNum: pagination.currentPage,
-      pageSize: pagination.pageSize,
-    });
-    if (code === 0) {
-      dataList.value = data.list;
-      pagination.total = data.total;
-      pagination.pageSize = data.pageSize;
-      pagination.currentPage = data.currentPage;
+    try {
+      const {
+        code,
+        data,
+        message: msg,
+      } = await getUserList({
+        ...toRaw(form),
+        ...sortState,
+        pageNum: pagination.currentPage,
+        pageSize: pagination.pageSize,
+      });
+      if (code === 0) {
+        dataList.value = data.list;
+        pagination.total = data.total;
+        pagination.pageSize = data.pageSize;
+        pagination.currentPage = data.currentPage;
+      } else {
+        message(msg || "查询用户列表失败", { type: "error" });
+      }
+    } catch (error: any) {
+      message(error?.message || "查询用户列表失败", { type: "error" });
+    } finally {
+      setTimeout(() => {
+        loading.value = false;
+      }, 500);
     }
-
-    setTimeout(() => {
-      loading.value = false;
-    }, 500);
   }
 
   const resetForm = (formEl) => {
@@ -325,26 +357,33 @@ export function useUser(tableRef: Ref) {
           if (valid) {
             const payload = { ...curData };
             if (!canAssignRoles) delete payload.roleIds;
-            if (title === "新增") {
-              const { code, message: msg } = await createUser(payload);
-              if (code !== 0) {
-                message(msg || "创建失败", { type: "error" });
-                return;
+            try {
+              if (title === "新增") {
+                const { code, message: msg } = await createUser(payload);
+                if (code !== 0) {
+                  message(msg || "创建失败", { type: "error" });
+                  return;
+                }
+                message(`已新增用户 ${curData.username}`, { type: "success" });
+              } else {
+                const { code, message: msg } = await updateUser({
+                  id: curData.id,
+                  ...payload,
+                });
+                if (code !== 0) {
+                  message(msg || "修改失败", { type: "error" });
+                  return;
+                }
+                message(`已修改用户 ${curData.username}`, { type: "success" });
               }
-              message(`已新增用户 ${curData.username}`, { type: "success" });
-            } else {
-              const { code, message: msg } = await updateUser({
-                id: curData.id,
-                ...payload,
-              });
-              if (code !== 0) {
-                message(msg || "修改失败", { type: "error" });
-                return;
-              }
-              message(`已修改用户 ${curData.username}`, { type: "success" });
+              done();
+              onSearch();
+            } catch (error: any) {
+              message(
+                error?.message || (title === "新增" ? "创建失败" : "修改失败"),
+                { type: "error" },
+              );
             }
-            done();
-            onSearch();
           }
         });
       },
@@ -417,19 +456,23 @@ export function useUser(tableRef: Ref) {
       beforeSure: async (done) => {
         ruleFormRef.value.validate(async (valid) => {
           if (valid) {
-            const { code, message: msg } = await resetPassword({
-              id: row.id,
-              password: pwdForm.newPwd,
-            });
-            if (code !== 0) {
-              message(msg || "重置失败", { type: "error" });
-              return;
+            try {
+              const { code, message: msg } = await resetPassword({
+                id: row.id,
+                password: pwdForm.newPwd,
+              });
+              if (code !== 0) {
+                message(msg || "重置失败", { type: "error" });
+                return;
+              }
+              message(`已成功重置 ${row.username} 用户的密码`, {
+                type: "success",
+              });
+              done();
+              onSearch();
+            } catch (error: any) {
+              message(error?.message || "重置失败", { type: "error" });
             }
-            message(`已成功重置 ${row.username} 用户的密码`, {
-              type: "success",
-            });
-            done();
-            onSearch();
           }
         });
       },

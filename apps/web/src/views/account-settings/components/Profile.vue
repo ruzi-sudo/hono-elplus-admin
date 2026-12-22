@@ -8,8 +8,10 @@ import {
   updateMine,
 } from "@/api/user";
 import type { FormInstance, FormRules } from "element-plus";
-import { deviceDetection } from "@pureadmin/utils";
+import { deviceDetection, storageLocal } from "@pureadmin/utils";
 import { useUserStoreHook } from "@/store/modules/user";
+import { userKey, type DataInfo } from "@/utils/auth";
+import { getAsyncRoutesCacheKey } from "@/router/async-route-cache";
 
 defineOptions({
   name: "Profile",
@@ -73,7 +75,8 @@ const passwordRules = reactive<FormRules>({
 const onSubmit = async (formEl: FormInstance) => {
   if (!userInfos.id) return;
   await formEl.validate(async (valid) => {
-    if (valid) {
+    if (!valid) return;
+    try {
       const { code, message: msg } = await updateMine({
         username: userInfos.username,
         email: userInfos.email,
@@ -83,7 +86,20 @@ const onSubmit = async (formEl: FormInstance) => {
         message(msg || "更新信息失败", { type: "error" });
         return;
       }
+      const storedUser = storageLocal().getItem<DataInfo<number>>(userKey);
+      if (storedUser?.username && storedUser.username !== userInfos.username) {
+        storageLocal().removeItem(getAsyncRoutesCacheKey(storedUser.username));
+      }
+      useUserStoreHook().SET_USERNAME(userInfos.username);
+      if (storedUser) {
+        storageLocal().setItem(userKey, {
+          ...storedUser,
+          username: userInfos.username,
+        });
+      }
       message("更新信息成功", { type: "success" });
+    } catch (error: any) {
+      message(error?.message || "更新信息失败", { type: "error" });
     }
   });
 };
@@ -99,25 +115,33 @@ const handleResetPassword = async () => {
   if (!userInfos.id || !passwordFormRef.value) return;
   await passwordFormRef.value.validate(async (valid) => {
     if (!valid) return;
-    const { code, message: msg } = await resetMinePassword({
-      currentPassword: passwordForm.currentPassword,
-      password: passwordForm.password,
-    });
-    if (code !== 0) {
-      message(msg || "重置密码失败", { type: "error" });
-      return;
+    try {
+      const { code, message: msg } = await resetMinePassword({
+        currentPassword: passwordForm.currentPassword,
+        password: passwordForm.password,
+      });
+      if (code !== 0) {
+        message(msg || "重置密码失败", { type: "error" });
+        return;
+      }
+      message("密码已更新，请重新登录", { type: "success" });
+      passwordDialogVisible.value = false;
+      useUserStoreHook().clearLoginState();
+    } catch (error: any) {
+      message(error?.message || "重置密码失败", { type: "error" });
     }
-    message("密码已更新，请重新登录", { type: "success" });
-    passwordDialogVisible.value = false;
-    useUserStoreHook().clearLoginState();
   });
 };
 
 onMounted(async () => {
-  const { code, data } = await getMine();
-  if (code === 0) {
-    Object.assign(userInfos, data);
-    userInfos.description = data.description || data.remark || "";
+  try {
+    const { code, data } = await getMine();
+    if (code === 0) {
+      Object.assign(userInfos, data);
+      userInfos.description = data.description || data.remark || "";
+    }
+  } catch (error: any) {
+    message(error?.message || "加载个人信息失败", { type: "error" });
   }
 });
 </script>

@@ -9,7 +9,7 @@ import { app } from './routes/app.route';
 const PORT = Number(process.env.PORT) || 8080;
 
 console.log(`[Server] Starting PureAdmin API server...`);
-console.log(`[Server] OpenAPI docs: http://localhost:${PORT}/docs`);
+console.log(`[Server] OpenAPI docs: http://localhost:${PORT}/api/docs`);
 console.log(`[Server] API base: http://localhost:${PORT}/api`);
 
 void startCredentialExpirationListener(async (onlineUserId) => {

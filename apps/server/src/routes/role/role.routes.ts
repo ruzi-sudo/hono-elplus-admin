@@ -46,6 +46,10 @@ export const createRole = createRoute({
   },
   responses: {
     "200": { description: "创建成功" },
+    "400": {
+      description: "参数错误或角色标识已存在/为系统保留值",
+      content: { "application/json": { schema: ErrorResponseSchema } },
+    },
     "401": {
       description: "未授权",
       content: { "application/json": { schema: ErrorResponseSchema } },
@@ -75,11 +79,19 @@ export const updateRole = createRoute({
   },
   responses: {
     "200": { description: "修改成功" },
+    "400": {
+      description: "参数错误、内置角色不允许修改或角色标识冲突",
+      content: { "application/json": { schema: ErrorResponseSchema } },
+    },
     "401": {
       description: "未授权",
       content: { "application/json": { schema: ErrorResponseSchema } },
     },
     "403": ForbiddenResponse,
+    "404": {
+      description: "角色不存在",
+      content: { "application/json": { schema: ErrorResponseSchema } },
+    },
   },
 });
 
@@ -94,11 +106,19 @@ export const deleteRole = createRoute({
   },
   responses: {
     "200": { description: "删除成功" },
+    "400": {
+      description: "内置角色不允许删除或参数错误",
+      content: { "application/json": { schema: ErrorResponseSchema } },
+    },
     "401": {
       description: "未授权",
       content: { "application/json": { schema: ErrorResponseSchema } },
     },
     "403": ForbiddenResponse,
+    "404": {
+      description: "角色不存在",
+      content: { "application/json": { schema: ErrorResponseSchema } },
+    },
   },
 });
 
@@ -111,11 +131,19 @@ export const saveRoleMenu = createRoute({
   },
   responses: {
     "200": { description: "保存成功" },
+    "400": {
+      description: "菜单权限或角色首页配置无效",
+      content: { "application/json": { schema: ErrorResponseSchema } },
+    },
     "401": {
       description: "未授权",
       content: { "application/json": { schema: ErrorResponseSchema } },
     },
     "403": ForbiddenResponse,
+    "404": {
+      description: "角色不存在",
+      content: { "application/json": { schema: ErrorResponseSchema } },
+    },
   },
 });
 
@@ -147,6 +175,10 @@ export const roleMenuIds = createRoute({
       content: { "application/json": { schema: ErrorResponseSchema } },
     },
     "403": ForbiddenResponse,
+    "404": {
+      description: "角色不存在",
+      content: { "application/json": { schema: ErrorResponseSchema } },
+    },
   },
 });
 
@@ -192,6 +224,10 @@ export const getRoleApiPermissionIds = createRoute({
       content: { "application/json": { schema: ErrorResponseSchema } },
     },
     "403": ForbiddenResponse,
+    "404": {
+      description: "角色不存在",
+      content: { "application/json": { schema: ErrorResponseSchema } },
+    },
   },
 });
 
@@ -208,11 +244,19 @@ export const saveRoleApiPermissions = createRoute({
   },
   responses: {
     "200": { description: "保存角色接口权限成功" },
+    "400": {
+      description: "接口权限ID无效",
+      content: { "application/json": { schema: ErrorResponseSchema } },
+    },
     "401": {
       description: "未授权",
       content: { "application/json": { schema: ErrorResponseSchema } },
     },
     "403": ForbiddenResponse,
+    "404": {
+      description: "角色不存在",
+      content: { "application/json": { schema: ErrorResponseSchema } },
+    },
   },
 });
 
@@ -227,6 +271,10 @@ export const createApiPermission = createRoute({
   },
   responses: {
     "200": { description: "创建接口权限成功" },
+    "400": {
+      description: "参数错误或接口编码/方法路径已存在",
+      content: { "application/json": { schema: ErrorResponseSchema } },
+    },
     "401": {
       description: "未授权",
       content: { "application/json": { schema: ErrorResponseSchema } },
@@ -246,6 +294,10 @@ export const updateApiPermission = createRoute({
   },
   responses: {
     "200": { description: "更新接口权限成功" },
+    "400": {
+      description: "参数错误、接口权限不存在或已分配接口不可变更方法路径",
+      content: { "application/json": { schema: ErrorResponseSchema } },
+    },
     "401": {
       description: "未授权",
       content: { "application/json": { schema: ErrorResponseSchema } },
