@@ -7,7 +7,7 @@
     "dev": "node --watch --watch-preserve-output --import tsx src/bootstrap.ts",
     "build": "tsc",
     "start": "node dist/bootstrap.js",
-    "test": "node --experimental-strip-types --test",
+    "test": "node --experimental-strip-types --test src/**/*.test.ts",
     "typecheck": "tsc --noEmit --skipLibCheck",
     "db:check": "drizzle-kit check --config=drizzle.config.ts",
     "db:generate": "drizzle-kit generate --config=drizzle.config.ts",
@@ -19,6 +19,8 @@
   },
   "dependencies": {
     "@faker-js/faker": "^10.4.0",
+    "@hono-elplus-admin/database": "workspace:*",
+    "@hono-elplus-admin/redis": "workspace:*",
     "@hono/node-server": "^1.13.0",
     "@hono/zod-openapi": "^0.19.0",
     "@scalar/hono-api-reference": "^0.5.0",
@@ -26,8 +28,6 @@
     "bcryptjs": "^2.4.3",
     "drizzle-orm": "^0.45.2",
     "hono": "^4.7.0",
-    "mysql2": "^3.9.0",
-    "redis": "^6.1.0",
     "zod": "^3.23.0"
   },
   "devDependencies": {

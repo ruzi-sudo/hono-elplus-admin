@@ -55,7 +55,9 @@ hono-elplus-admin/
 │   ├── web/                    # 前端管理端，Vue 3 + Element Plus + Pure Admin
 │   └── server/                 # 后端 API 服务，Hono + Drizzle + Better Auth + Redis
 ├── packages/
-│   └── config/                 # 共享 ESLint / TypeScript 配置
+│   ├── config/                 # 共享 ESLint / TypeScript 配置
+│   ├── database/               # 共享 MySQL / Drizzle 数据库连接封装
+│   └── redis/                  # 共享 Redis 连接与在线凭证封装
 ├── docker/
 │   ├── Dockerfile              # 集成 MySQL + Redis 的开发容器镜像
 │   ├── docker-compose.yml      # 本地基础服务编排（MySQL 3308 / Redis 6381）

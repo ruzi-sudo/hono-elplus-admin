@@ -4,7 +4,7 @@ import { getAuth } from "../auth";
 import { UnauthorizedException } from "../common/exception";
 import { getDb } from "../db";
 import { sysRoles, sysUserRoles, sysUsers } from "../db/schema";
-import { isAccessTokenOnline } from "../service/redis.service";
+import { isAccessTokenOnline } from "@hono-elplus-admin/redis";
 
 export interface AuthenticatedUser {
   userId: number;

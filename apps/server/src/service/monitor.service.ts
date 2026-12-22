@@ -6,7 +6,7 @@ import {
   sysSystemLogDetails,
   sysOnlineUsers,
 } from '../db/schema';
-import { removeUserCredentialByOnlineUserId } from './redis.service';
+import { removeUserCredentialByOnlineUserId } from '@hono-elplus-admin/redis';
 import { resolveSort } from './list-sort';
 
 export async function listOnlineUsers(params: { username?: string; pageNum: number; pageSize: number; sortBy?: string; sortOrder?: string }) {

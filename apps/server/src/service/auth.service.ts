@@ -24,12 +24,12 @@ import {
   sysLoginLogs,
 } from "../db/schema";
 import {
-  ACCESS_TOKEN_TTL_SECONDS,
+  getAccessTokenTtlSeconds,
   getUserCredentialByRefreshToken,
   removeUserCredentialByOnlineUserId,
   replaceUserCredential,
   storeUserCredential,
-} from "./redis.service";
+} from "@hono-elplus-admin/redis";
 import { isPublicIp, lookupIpAddress } from "./ip.service";
 import { resolveUserHomePath } from "./home-page";
 
@@ -446,7 +446,7 @@ export async function login(
     accessToken,
     refreshToken,
     expires: formatExpires(
-      new Date(Date.now() + ACCESS_TOKEN_TTL_SECONDS * 1000),
+      new Date(Date.now() + getAccessTokenTtlSeconds() * 1000),
     ),
   };
 }
@@ -527,7 +527,7 @@ export async function refreshToken(token: string, request: Request) {
     accessToken: token,
     refreshToken: token,
     expires: formatExpires(
-      new Date(Date.now() + ACCESS_TOKEN_TTL_SECONDS * 1000),
+      new Date(Date.now() + getAccessTokenTtlSeconds() * 1000),
     ),
   };
 }
