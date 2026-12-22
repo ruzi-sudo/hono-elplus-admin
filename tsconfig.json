@@ -9,7 +9,12 @@
     "forceConsistentCasingInFileNames": true,
     "resolveJsonModule": true,
     "isolatedModules": true,
-    "noEmit": true
+    "noEmit": true,
+    "paths": {
+      "@web/*": ["./apps/web/src/*"],
+      "@server/*": ["./apps/server/src/*"],
+      "@config/*": ["./packages/config/*"]
+    }
   },
   "files": [],
   "references": [
