@@ -123,7 +123,7 @@ pnpm dev
 
 - 前端：`http://localhost:8848`
 - 后端：`http://localhost:8080`
-- OpenAPI 文档：`http://localhost:8080/api/docs`
+- OpenAPI 文档：`http://localhost:8080/api/v1/docs`
 
 ### 常用命令
 
@@ -191,6 +191,8 @@ mysql -h 127.0.0.1 -P 3308 -u root -p hono_elplus_admin \
 
 用户头像由用户名的第一个字符生成，系统不提供头像上传或修改接口，也不在用户信息接口中返回头像字段。已有数据库执行 `docker/migrations/20261126_remove_avatar.sql` 后，会删除用户表头像字段、头像内容和相关权限。
 
+升级到 RESTful `/api/v1` 接口规范时，已有数据库需执行 `docker/migrations/20261222_restful_api_permissions.sql`，将 `sys_api_permissions` 中的方法与路径更新为标准 REST 资源格式（如 `GET /users`、`PATCH /users/:id`、`PUT /roles/:id/menus`），并保留现有角色授权。
+
 接口权限页面支持按角色、接口名称/路径/编码、所属模块、HTTP 方法和授权状态筛选；「全选当前筛选结果」作用于全部匹配项，跨页保留勾选。修改后可撤销，切换角色或离开页面会提醒未保存内容。`admin`/`common` 内置角色的接口授权仅超级管理员可编辑；普通管理员只能在其自身权限范围内管理用户和角色（禁止越权管理更高权限账号或内置 `admin` 账号）；页面权限被撤销后，访问原页面路径将在后台框架内展示 `403` 无权限页，不会自动跳转到首页。超级管理员可维护接口定义，已分配的接口不允许改动请求方法或路径。
 
 该文件包含：
@@ -210,11 +212,11 @@ mysql -h 127.0.0.1 -P 3308 -u root -p hono_elplus_admin \
 非生产环境（或配置 `ENABLE_DOCS=true`）下，后端启动后可访问：
 
 ```text
-Scalar 文档界面：http://localhost:8080/api/docs
-OpenAPI 3.1 JSON：http://localhost:8080/api/docs/openapi.json
+Scalar 文档界面：http://localhost:8080/api/v1/docs
+OpenAPI 3.1 JSON：http://localhost:8080/api/v1/docs/openapi.json
 ```
 
-接口由 Hono + Zod OpenAPI 定义生成，便于调试和后续前后端协作。
+接口遵循 RESTful `/api/v1` 规范（标准 HTTP 状态码 `200`/`201`/`204`/`4xx`/`5xx`，统一响应结构 `{ data }`、`{ data, pagination }` 以及扁平错误结构 `{ code, message }`（`code` 为对应 HTTP 状态码整数），ISO 8601 UTC 时间戳），由 Hono + `@hono/zod-validator` / `@hono/zod-openapi` 定义生成，便于调试和后续前后端协作。
 
 ## 项目定位
 
