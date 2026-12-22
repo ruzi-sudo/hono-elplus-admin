@@ -1,7 +1,13 @@
 import editForm from "../form.vue";
 import { handleTree } from "@/utils/tree";
 import { message } from "@/utils/message";
-import { getMenuList, createMenu, updateMenu, deleteMenu } from "@/api/system";
+import {
+  type CreateMenuRequest,
+  getMenuList,
+  createMenu,
+  updateMenu,
+  deleteMenu,
+} from "@/api/system";
 import { transformI18n } from "@/plugins/i18n";
 import { addDialog } from "@/components/ReDialog";
 import { ElMessageBox } from "element-plus";
@@ -49,6 +55,48 @@ async function handleMenuOperationError(
   } catch {
     // Alert is informational; closing it does not change menu state.
   }
+}
+
+function buildMenuPayload(curData: FormItemProps): CreateMenuRequest {
+  const menuType = Number(curData.menuType ?? 0);
+  const parentId = Number(curData.parentId) || 0;
+  const title = curData.title?.trim() ?? "";
+  const rank = curData.rank ?? 99;
+  const status = curData.status ?? 1;
+
+  if (menuType === 1) {
+    return {
+      parentId,
+      menuType,
+      title,
+      rank,
+      auths: curData.auths?.trim() ?? "",
+      status,
+    };
+  }
+
+  return {
+    parentId,
+    menuType,
+    title,
+    name: curData.name?.trim() ?? "",
+    path: curData.path?.trim() ?? "",
+    component: curData.component?.trim() ?? "",
+    rank,
+    redirect: curData.redirect?.trim() ?? "",
+    icon: curData.icon?.trim() ?? "",
+    extraIcon: curData.extraIcon?.trim() ?? "",
+    enterTransition: curData.enterTransition?.trim() ?? "",
+    leaveTransition: curData.leaveTransition?.trim() ?? "",
+    activePath: curData.activePath?.trim() ?? "",
+    auths: curData.auths?.trim() ?? "",
+    keepAlive: curData.keepAlive ? 1 : 0,
+    hiddenTag: curData.hiddenTag ? 1 : 0,
+    fixedTag: curData.fixedTag ? 1 : 0,
+    showLink: curData.showLink ? 1 : 0,
+    showParent: curData.showParent ? 1 : 0,
+    status,
+  };
 }
 
 export function useMenu() {
@@ -209,6 +257,7 @@ export function useMenu() {
   }
 
   function openDialog(title = "新增", row?: FormItemProps) {
+    let submitting = false;
     addDialog({
       title: `${title}菜单`,
       props: {
@@ -247,46 +296,53 @@ export function useMenu() {
       closeOnClickModal: false,
       contentRenderer: () => h(editForm, { ref: formRef, formInline: null }),
       beforeSure: async (done, { options }) => {
+        if (submitting) return;
         const FormRef = formRef.value.getRef();
         const curData = options.props.formInline as FormItemProps;
-        FormRef.validate(async (valid) => {
-          if (valid) {
-            if (title === "新增") {
-              const { code, message: msg } = await createMenu(curData);
-              if (code !== 0) {
-                message(msg || "创建失败", { type: "error" });
-                return;
-              }
-              message(`已新增菜单 ${transformI18n(curData.title)}`, {
-                type: "success",
-              });
-            } else {
-              try {
-                const result = await updateMenu({ id: row?.id, ...curData });
-                if (result.code !== 0) {
-                  await handleMenuOperationError(
-                    result,
-                    curData.status === 0 ? "无法停用菜单" : "修改失败",
-                    "修改失败",
-                  );
-                  return;
-                }
-              } catch (error) {
-                await handleMenuOperationError(
-                  error,
-                  curData.status === 0 ? "无法停用菜单" : "修改失败",
-                  "修改失败",
-                );
-                return;
-              }
-              message(`已修改菜单 ${transformI18n(curData.title)}`, {
-                type: "success",
-              });
+        const valid = await FormRef.validate().catch(() => false);
+        if (!valid) return;
+
+        submitting = true;
+        try {
+          const payload = buildMenuPayload(curData);
+          if (title === "新增") {
+            const result = await createMenu(payload);
+            if (result.code !== 0) {
+              await handleMenuOperationError(result, "创建失败", "创建失败");
+              return;
             }
-            done();
-            onSearch();
+            message(`已新增菜单 ${transformI18n(payload.title)}`, {
+              type: "success",
+            });
+          } else {
+            const result = await updateMenu({ id: row?.id, ...payload });
+            if (result.code !== 0) {
+              await handleMenuOperationError(
+                result,
+                payload.status === 0 ? "无法停用菜单" : "修改失败",
+                "修改失败",
+              );
+              return;
+            }
+            message(`已修改菜单 ${transformI18n(payload.title)}`, {
+              type: "success",
+            });
           }
-        });
+          done();
+          onSearch();
+        } catch (error) {
+          await handleMenuOperationError(
+            error,
+            title === "新增"
+              ? "创建失败"
+              : curData.status === 0
+                ? "无法停用菜单"
+                : "修改失败",
+            title === "新增" ? "创建失败" : "修改失败",
+          );
+        } finally {
+          submitting = false;
+        }
       },
     });
   }

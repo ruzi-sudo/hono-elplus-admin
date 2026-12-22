@@ -20,14 +20,25 @@ route.openapi(routes.listMenus, async (c) => {
 
 route.openapi(routes.createMenu, async (c) => {
   const body = c.req.valid("json");
-  if (
-    !isSystemAdmin(getAuthenticatedUser(c)) &&
-    (body.menuType !== 0 || body.auths)
-  ) {
-    throw new ForbiddenException("只有管理员可以创建按钮权限");
+  try {
+    if (
+      !isSystemAdmin(getAuthenticatedUser(c)) &&
+      (body.menuType !== 0 || body.auths)
+    ) {
+      throw new ForbiddenException("只有管理员可以创建按钮权限");
+    }
+    const data = await menuService.createMenu(body);
+    return c.json({ code: 0, message: "操作成功", data });
+  } catch (err: any) {
+    return c.json(
+      {
+        code: err.code || 10001,
+        message: err.message || "创建失败",
+        data: err.data || {},
+      },
+      err.status || 400,
+    );
   }
-  const data = await menuService.createMenu(body);
-  return c.json({ code: 0, message: "操作成功", data });
 });
 
 route.openapi(routes.updateMenu, async (c) => {
@@ -98,6 +109,7 @@ route.openapi(routes.deleteMenu, async (c) => {
 
 route.openapi(routes.getAsyncRoutes, async (c) => {
   const user = (c as any).get("user") as { roles: string[] };
-  const data = await menuService.getAsyncRoutes(user.roles);
-  return c.json({ code: 0, message: "操作成功", data });
+  const { routes: data, forbiddenPaths } =
+    await menuService.getAsyncRoutesWithForbidden(user.roles);
+  return c.json({ code: 0, message: "操作成功", data, forbiddenPaths }, 200);
 });

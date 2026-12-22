@@ -2,6 +2,7 @@ import { eq, and, ne, inArray, isNotNull, count, desc, asc } from "drizzle-orm";
 import { getDb } from "../db";
 import { sysPages, sysRoles, sysRolePages } from "../db/schema";
 import { isReachableHomePage } from "./home-page";
+import { deriveRouteName } from "./menu-route-name";
 
 function mapPage(p: {
   id: number;
@@ -96,54 +97,89 @@ export async function getMenuIdsByRoleId(roleId: number) {
   return rows.map((r) => r.pageId);
 }
 
-export async function getAsyncRoutes(roles: string[]) {
+export function collectForbiddenPaths(
+  allActivePages: ReadonlyArray<{
+    id: number;
+    menuType: number | null;
+    path: string | null;
+    component: string | null;
+    status: number | null;
+  }>,
+  allowedPageIds: ReadonlySet<number>,
+): string[] {
+  const paths = new Set<string>();
+  for (const page of allActivePages) {
+    if (page.menuType === 1 || page.status !== 1) continue;
+    const path = page.path?.trim();
+    if (!path || path === "/" || !path.startsWith("/")) continue;
+    if (!page.component?.trim()) continue;
+    if (allowedPageIds.has(page.id)) continue;
+    paths.add(path);
+  }
+  return [...paths].sort();
+}
+
+export async function getAsyncRoutesWithForbidden(roles: string[]) {
   const db = await getDb();
   const isAdmin = roles.includes("admin");
 
-  let pages: (typeof sysPages.$inferSelect)[];
+  const allActivePages = await db
+    .select()
+    .from(sysPages)
+    .where(eq(sysPages.status, 1))
+    .orderBy(asc(sysPages.parentId), asc(sysPages.rank), asc(sysPages.id));
+
   if (isAdmin) {
-    pages = await db
-      .select()
-      .from(sysPages)
-      .where(and(ne(sysPages.menuType, 1), eq(sysPages.status, 1)))
-      .orderBy(asc(sysPages.parentId), asc(sysPages.rank), asc(sysPages.id));
-  } else {
-    const roleRows = await db
-      .select({ id: sysRoles.id })
-      .from(sysRoles)
-      .where(inArray(sysRoles.code, roles));
-
-    const roleIds = roleRows.map((r) => r.id);
-    if (roleIds.length === 0) return [];
-
-    const pageRows = await db
-      .selectDistinct({ id: sysPages.id })
-      .from(sysPages)
-      .innerJoin(sysRolePages, eq(sysPages.id, sysRolePages.pageId))
-      .where(
-        and(
-          inArray(sysRolePages.roleId, roleIds),
-          ne(sysPages.menuType, 1),
-          eq(sysPages.status, 1),
-        ),
-      );
-
-    const pageIds = pageRows.map((r) => r.id);
-    if (pageIds.length === 0) return [];
-
-    const allActivePages = await db
-      .select()
-      .from(sysPages)
-      .where(eq(sysPages.status, 1))
-      .orderBy(asc(sysPages.parentId), asc(sysPages.rank), asc(sysPages.id));
-
-    const includeIds = collectPageIdsWithAncestors(allActivePages, pageIds);
-    pages = allActivePages.filter(
-      (p) => includeIds.has(p.id) && p.menuType !== 1,
-    );
+    const pages = allActivePages.filter((p) => p.menuType !== 1);
+    return {
+      routes: buildRouterTree(pages),
+      forbiddenPaths: [] as string[],
+    };
   }
 
-  return buildRouterTree(pages);
+  const roleRows =
+    roles.length > 0
+      ? await db
+          .select({ id: sysRoles.id })
+          .from(sysRoles)
+          .where(and(inArray(sysRoles.code, roles), eq(sysRoles.status, 1)))
+      : [];
+
+  const roleIds = roleRows.map((r) => r.id);
+  if (roleIds.length === 0) {
+    return {
+      routes: [],
+      forbiddenPaths: collectForbiddenPaths(allActivePages, new Set()),
+    };
+  }
+
+  const pageRows = await db
+    .selectDistinct({ id: sysPages.id })
+    .from(sysPages)
+    .innerJoin(sysRolePages, eq(sysPages.id, sysRolePages.pageId))
+    .where(
+      and(
+        inArray(sysRolePages.roleId, roleIds),
+        ne(sysPages.menuType, 1),
+        eq(sysPages.status, 1),
+      ),
+    );
+
+  const pageIds = pageRows.map((r) => r.id);
+  const includeIds = collectPageIdsWithAncestors(allActivePages, pageIds);
+  const pages = allActivePages.filter(
+    (p) => includeIds.has(p.id) && p.menuType !== 1,
+  );
+
+  return {
+    routes: buildRouterTree(pages),
+    forbiddenPaths: collectForbiddenPaths(allActivePages, includeIds),
+  };
+}
+
+export async function getAsyncRoutes(roles: string[]) {
+  const { routes } = await getAsyncRoutesWithForbidden(roles);
+  return routes;
 }
 
 function collectPageIdsWithAncestors(
@@ -212,31 +248,56 @@ function buildRouterTree(pages: (typeof sysPages.$inferSelect)[]) {
   return routes;
 }
 
+function normalizeOptionalString(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  return trimmed ? trimmed : null;
+}
+
 export async function createMenu(params: Record<string, any>) {
   const db = await getDb();
-  await assertValidParent(db, params.parentId ?? 0);
-  await assertUniqueRouteFields(db, params);
+  const parentId = Number(params.parentId) || 0;
+  const menuType = Number(params.menuType ?? 0);
+  const title = typeof params.title === "string" ? params.title.trim() : "";
+
+  await assertValidParent(db, parentId);
+
+  const path = menuType === 1 ? null : normalizeOptionalString(params.path);
+  const component =
+    menuType === 1 ? null : normalizeOptionalString(params.component);
+  const explicitName =
+    menuType === 1 ? null : normalizeOptionalString(params.name);
+  const name =
+    menuType === 1
+      ? null
+      : explicitName || deriveRouteName({ path, component, title }) || null;
+
+  await assertUniqueRouteFields(db, { menuType, name, path });
 
   const [result] = await db.insert(sysPages).values({
-    parentId: params.parentId ?? 0,
-    menuType: params.menuType ?? 0,
-    title: params.title,
-    name: params.name || null,
-    path: params.path || null,
-    component: params.component || null,
+    parentId,
+    menuType,
+    title,
+    name,
+    path,
+    component,
     rank: params.rank ?? 99,
-    redirect: params.redirect || null,
-    icon: params.icon || null,
-    extraIcon: params.extraIcon || null,
-    enterTransition: params.enterTransition || null,
-    leaveTransition: params.leaveTransition || null,
-    activePath: params.activePath || null,
-    auths: params.auths || null,
-    keepAlive: params.keepAlive ?? 0,
-    hiddenTag: params.hiddenTag ?? 0,
-    fixedTag: params.fixedTag ?? 0,
-    showLink: params.showLink ?? 1,
-    showParent: params.showParent ?? 0,
+    redirect: menuType === 1 ? null : normalizeOptionalString(params.redirect),
+    icon: menuType === 1 ? null : normalizeOptionalString(params.icon),
+    extraIcon:
+      menuType === 1 ? null : normalizeOptionalString(params.extraIcon),
+    enterTransition:
+      menuType === 1 ? null : normalizeOptionalString(params.enterTransition),
+    leaveTransition:
+      menuType === 1 ? null : normalizeOptionalString(params.leaveTransition),
+    activePath:
+      menuType === 1 ? null : normalizeOptionalString(params.activePath),
+    auths: normalizeOptionalString(params.auths),
+    keepAlive: menuType === 1 ? 0 : (params.keepAlive ?? 0),
+    hiddenTag: menuType === 1 ? 0 : (params.hiddenTag ?? 0),
+    fixedTag: menuType === 1 ? 0 : (params.fixedTag ?? 0),
+    showLink: menuType === 1 ? 1 : (params.showLink ?? 1),
+    showParent: menuType === 1 ? 0 : (params.showParent ?? 0),
     status: params.status ?? 1,
   } as typeof sysPages.$inferInsert);
   return { id: Number(result.insertId) };
@@ -249,6 +310,8 @@ export async function updateMenu(params: Record<string, any>) {
       id: sysPages.id,
       parentId: sysPages.parentId,
       menuType: sysPages.menuType,
+      title: sysPages.title,
+      name: sysPages.name,
       path: sysPages.path,
       component: sysPages.component,
       status: sysPages.status,
@@ -261,10 +324,64 @@ export async function updateMenu(params: Record<string, any>) {
     throw { code: 10003, message: "菜单不存在", status: 404 };
   }
 
+  const nextParentId =
+    params.parentId !== undefined
+      ? Number(params.parentId) || 0
+      : (existing.parentId ?? 0);
+  const nextMenuType =
+    params.menuType !== undefined
+      ? Number(params.menuType)
+      : (existing.menuType ?? 0);
+  const nextTitle =
+    params.title !== undefined
+      ? typeof params.title === "string"
+        ? params.title.trim()
+        : existing.title
+      : existing.title;
+  const nextPath =
+    nextMenuType === 1
+      ? null
+      : params.path !== undefined
+        ? normalizeOptionalString(params.path)
+        : existing.path;
+  const nextComponent =
+    nextMenuType === 1
+      ? null
+      : params.component !== undefined
+        ? normalizeOptionalString(params.component)
+        : existing.component;
+  const rawNextName =
+    nextMenuType === 1
+      ? null
+      : params.name !== undefined
+        ? normalizeOptionalString(params.name)
+        : existing.name;
+  const nextName =
+    nextMenuType === 1
+      ? null
+      : rawNextName ||
+        (params.name !== undefined ||
+        params.path !== undefined ||
+        params.component !== undefined
+          ? deriveRouteName({
+              path: nextPath,
+              component: nextComponent,
+              title: nextTitle,
+            }) || null
+          : existing.name);
+
   if (params.parentId !== undefined) {
-    await assertValidParent(db, params.parentId, params.id);
+    await assertValidParent(db, nextParentId, params.id);
   }
-  await assertUniqueRouteFields(db, params, params.id);
+  await assertUniqueRouteFields(
+    db,
+    {
+      menuType: nextMenuType,
+      name: params.name !== undefined || nextName !== existing.name ? nextName : undefined,
+      path: params.path !== undefined ? nextPath : undefined,
+    },
+    params.id,
+  );
 
   const affectsReachability =
     params.parentId !== undefined ||
@@ -291,11 +408,10 @@ export async function updateMenu(params: Record<string, any>) {
       if (page.id !== params.id) return page;
       return {
         ...page,
-        parentId: params.parentId !== undefined ? params.parentId : page.parentId,
-        menuType: params.menuType !== undefined ? params.menuType : page.menuType,
-        path: params.path !== undefined ? params.path : page.path,
-        component:
-          params.component !== undefined ? params.component : page.component,
+        parentId: nextParentId,
+        menuType: nextMenuType,
+        path: nextPath,
+        component: nextComponent,
         status: params.status !== undefined ? params.status : page.status,
         showLink: params.showLink !== undefined ? params.showLink : page.showLink,
       };
@@ -307,6 +423,18 @@ export async function updateMenu(params: Record<string, any>) {
   }
 
   const updateData: Record<string, any> = {};
+  const nullableStringFields = new Set([
+    "name",
+    "path",
+    "component",
+    "redirect",
+    "icon",
+    "extraIcon",
+    "enterTransition",
+    "leaveTransition",
+    "activePath",
+    "auths",
+  ]);
   const fields = [
     "parentId",
     "menuType",
@@ -330,7 +458,46 @@ export async function updateMenu(params: Record<string, any>) {
     "status",
   ];
   for (const f of fields) {
-    if (params[f] !== undefined) updateData[f] = params[f];
+    if (params[f] === undefined) continue;
+    if (f === "parentId") {
+      updateData[f] = nextParentId;
+    } else if (f === "menuType") {
+      updateData[f] = nextMenuType;
+    } else if (f === "title") {
+      updateData[f] = nextTitle;
+    } else if (f === "name") {
+      updateData[f] = nextName;
+    } else if (f === "path") {
+      updateData[f] = nextPath;
+    } else if (f === "component") {
+      updateData[f] = nextComponent;
+    } else if (nullableStringFields.has(f)) {
+      updateData[f] = normalizeOptionalString(params[f]);
+    } else {
+      updateData[f] = params[f];
+    }
+  }
+  if (nextMenuType === 1 && existing.menuType !== 1) {
+    updateData.name = null;
+    updateData.path = null;
+    updateData.component = null;
+    updateData.redirect = null;
+    updateData.icon = null;
+    updateData.extraIcon = null;
+    updateData.enterTransition = null;
+    updateData.leaveTransition = null;
+    updateData.activePath = null;
+    updateData.keepAlive = 0;
+    updateData.hiddenTag = 0;
+    updateData.fixedTag = 0;
+    updateData.showLink = 1;
+    updateData.showParent = 0;
+  } else if (
+    nextMenuType === 0 &&
+    nextName !== existing.name &&
+    updateData.name === undefined
+  ) {
+    updateData.name = nextName;
   }
   if (Object.keys(updateData).length > 0) {
     await db.update(sysPages).set(updateData).where(eq(sysPages.id, params.id));
