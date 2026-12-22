@@ -60,12 +60,12 @@ route.openapi(routes.updateUser, async (c) => {
     remark?: string;
   };
   try {
+    const user = getAuthenticatedUser(c);
     if (body.roleIds !== undefined) {
-      const user = getAuthenticatedUser(c);
       await assertButtonPermission(user, "system-user:assign-role");
       await roleService.assertRolesAssignable(user, body.roleIds);
     }
-    await userService.updateUser(body);
+    await userService.updateUser(body, user);
     return c.json({ code: 0, message: "操作成功", data: {} });
   } catch (err: any) {
     return c.json(
@@ -78,7 +78,7 @@ route.openapi(routes.updateUser, async (c) => {
 route.openapi(routes.deleteUser, async (c) => {
   const body = c.req.valid("json");
   try {
-    await userService.deleteUser(body.id);
+    await userService.deleteUser(body.id, getAuthenticatedUser(c));
     return c.json({ code: 0, message: "操作成功", data: {} });
   } catch (err: any) {
     return c.json(
@@ -90,13 +90,26 @@ route.openapi(routes.deleteUser, async (c) => {
 
 route.openapi(routes.batchDeleteUser, async (c) => {
   const body = c.req.valid("json");
-  await userService.batchDeleteUser(body.ids);
-  return c.json({ code: 0, message: "操作成功", data: {} });
+  try {
+    await userService.batchDeleteUser(body.ids, getAuthenticatedUser(c));
+    return c.json({ code: 0, message: "操作成功", data: {} });
+  } catch (err: any) {
+    return c.json(
+      {
+        code: err.code || 10001,
+        message: err.message || "批量删除失败",
+        data: {},
+      },
+      err.status || 400,
+    );
+  }
 });
 
 route.openapi(routes.resetPassword, async (c) => {
   const body = c.req.valid("json");
   try {
+    const user = getAuthenticatedUser(c);
+    await userService.assertCanManageUser(user, body.id, "reset-password");
     await authService.resetUserPassword(body.id, body.password);
     return c.json({ code: 0, message: "操作成功", data: {} });
   } catch (err: any) {

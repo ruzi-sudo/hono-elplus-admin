@@ -16,5 +16,5 @@ export const ListUsersQuerySchema = z.object({
   sortBy: z.enum(["createTime"]).optional().openapi({ example: "createTime" }),
   sortOrder: z.enum(["asc", "desc"]).optional().openapi({ example: "desc" }),
   pageNum: z.coerce.number().positive().int().default(1),
-  pageSize: z.coerce.number().positive().int().default(10),
+  pageSize: z.coerce.number().positive().int().max(100).default(10),
 });
