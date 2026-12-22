@@ -171,8 +171,38 @@ function addPathMatch() {
   });
 }
 
+/** 为无权访问的系统页面在 Layout 下注册原地 403 路由，避免刷新或直达时跳 404 或自动跳回首页 */
+function addForbiddenRoutes(forbiddenPaths: string[]) {
+  if (!Array.isArray(forbiddenPaths) || forbiddenPaths.length === 0) return;
+
+  for (const path of forbiddenPaths) {
+    if (!path || path === "/" || !path.startsWith("/")) continue;
+    const exists = router.options.routes[0].children.some(
+      (value) => value.path === path,
+    );
+    if (exists) continue;
+
+    const routeName = `Forbidden:${path}`;
+    const forbiddenRoute: RouteRecordRaw = {
+      path,
+      name: routeName,
+      component: () => import("@/views/error/403.vue"),
+      meta: {
+        title: "menus.pureAccessDenied",
+        showLink: false,
+        hiddenTag: true,
+        forbidden: true,
+      },
+    };
+    router.options.routes[0].children.push(forbiddenRoute);
+    if (!router.hasRoute(routeName)) {
+      router.addRoute("Home", forbiddenRoute);
+    }
+  }
+}
+
 /** 处理动态路由（后端返回的路由） */
-function handleAsyncRoutes(routeList) {
+function handleAsyncRoutes(routeList, forbiddenPaths: string[] = []) {
   if (routeList.length === 0) {
     usePermissionStoreHook().handleWholeMenus(routeList);
   } else {
@@ -181,7 +211,9 @@ function handleAsyncRoutes(routeList) {
         // 防止重复添加路由
         if (
           router.options.routes[0].children.findIndex(
-            (value) => value.path === v.path || value.name === v.name,
+            (value) =>
+              value.path === v.path ||
+              (Boolean(v.name) && value.name === v.name),
           ) !== -1
         ) {
           return;
@@ -196,6 +228,7 @@ function handleAsyncRoutes(routeList) {
     );
     usePermissionStoreHook().handleWholeMenus(routeList);
   }
+  addForbiddenRoutes(forbiddenPaths);
   if (!useMultiTagsStoreHook().getMultiTagsCache) {
     useMultiTagsStoreHook().handleTags("equal", [
       ...routerArrays,
@@ -218,27 +251,36 @@ function initRouter() {
       const username =
         storageLocal().getItem<DataInfo<number>>(userKey)?.username;
       const key = username ? getAsyncRoutesCacheKey(username) : "";
-      const asyncRouteList = key ? (storageLocal().getItem(key) as any) : null;
-      if (asyncRouteList && asyncRouteList?.length > 0) {
-        handleAsyncRoutes(cloneDeep(asyncRouteList));
+      const cached = key ? (storageLocal().getItem(key) as any) : null;
+      if (Array.isArray(cached) && cached.length > 0) {
+        handleAsyncRoutes(cloneDeep(cached));
+        return router;
+      }
+      if (cached && Array.isArray(cached.routes)) {
+        handleAsyncRoutes(
+          cloneDeep(cached.routes),
+          Array.isArray(cached.forbiddenPaths) ? cached.forbiddenPaths : [],
+        );
         return router;
       }
 
-      const { code, data } = await getAsyncRoutes();
+      const { code, data, forbiddenPaths = [] } = await getAsyncRoutes();
       if (code === 0 && Array.isArray(data)) {
-        handleAsyncRoutes(cloneDeep(data));
-        if (key) storageLocal().setItem(key, data);
+        handleAsyncRoutes(cloneDeep(data), forbiddenPaths);
+        if (key) {
+          storageLocal().setItem(key, { routes: data, forbiddenPaths });
+        }
       } else {
-        handleAsyncRoutes([]);
+        handleAsyncRoutes([], forbiddenPaths);
       }
       return router;
     }
 
-    const { code, data } = await getAsyncRoutes();
+    const { code, data, forbiddenPaths = [] } = await getAsyncRoutes();
     if (code === 0 && Array.isArray(data)) {
-      handleAsyncRoutes(cloneDeep(data));
+      handleAsyncRoutes(cloneDeep(data), forbiddenPaths);
     } else {
-      handleAsyncRoutes([]);
+      handleAsyncRoutes([], forbiddenPaths);
     }
     return router;
   };

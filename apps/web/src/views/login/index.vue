@@ -13,6 +13,7 @@ import { $t, transformI18n } from "@/plugins/i18n";
 import { useLayout } from "@/layout/hooks/useLayout";
 import LoginRegist from "./components/LoginRegist.vue";
 import { useUserStoreHook } from "@/store/modules/user";
+import { resetRouter } from "@/router";
 import { initRouter, getRoleHomeMenu } from "@/router/utils";
 import { bg, avatar, illustration } from "./utils/static";
 import { ref, toRaw, reactive, computed } from "vue";
@@ -60,13 +61,16 @@ const onLogin = async (formEl: FormInstance | undefined) => {
   await formEl.validate((valid) => {
     if (valid) {
       loading.value = true;
+      let loggedIn = false;
       useUserStoreHook()
         .loginByUsername({
           username: ruleForm.username,
           password: ruleForm.password,
         })
         .then(async ({ data }) => {
-          // 获取后端路由
+          loggedIn = true;
+          // 清理旧账号路由后获取后端路由
+          resetRouter();
           await initRouter();
           disabled.value = true;
           const homeMenu = getRoleHomeMenu(data.homePath, true);
@@ -78,6 +82,9 @@ const onLogin = async (formEl: FormInstance | undefined) => {
           message(t("login.pureLoginSuccess"), { type: "success" });
         })
         .catch((err) => {
+          if (loggedIn) {
+            useUserStoreHook().clearLoginState();
+          }
           message(err?.message || err || t("login.pureLoginFail"), {
             type: "error",
           });

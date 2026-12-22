@@ -38,7 +38,10 @@ class PureHttp {
   }
 
   /** `token`过期后，暂存待执行的请求 */
-  private static requests = [];
+  private static requests: Array<{
+    onSuccess: (token: string) => void;
+    onFailure: (error: unknown) => void;
+  }> = [];
 
   /** 防止重复刷新`token` */
   private static isRefreshing = false;
@@ -51,11 +54,18 @@ class PureHttp {
 
   private static redirectingToLogin = false;
 
+  private static rejectPendingRequests(error: unknown) {
+    const pending = PureHttp.requests.splice(0, PureHttp.requests.length);
+    pending.forEach(({ onFailure }) => onFailure(error));
+  }
+
   private static redirectToLogin(messageText?: string) {
+    PureHttp.rejectPendingRequests(
+      new Error(messageText || transformI18n($t("login.pureLoginExpired"))),
+    );
+    PureHttp.isRefreshing = false;
     if (PureHttp.redirectingToLogin) return;
     PureHttp.redirectingToLogin = true;
-    PureHttp.requests = [];
-    PureHttp.isRefreshing = false;
     useUserStoreHook().clearLoginState();
     message(messageText || transformI18n($t("login.pureLoginExpired")), {
       type: "warning",
@@ -67,10 +77,16 @@ class PureHttp {
 
   /** 重连原始请求 */
   private static retryOriginalRequest(config: PureHttpRequestConfig) {
-    return new Promise((resolve) => {
-      PureHttp.requests.push((token: string) => {
-        config.headers["Authorization"] = formatToken(token);
-        resolve(config);
+    return new Promise((resolve, reject) => {
+      PureHttp.requests.push({
+        onSuccess: (token: string) => {
+          config.headers = config.headers || {};
+          config.headers["Authorization"] = formatToken(token);
+          resolve(config);
+        },
+        onFailure: (error: unknown) => {
+          reject(error);
+        },
       });
     });
   }
@@ -94,15 +110,26 @@ class PureHttp {
           return config;
         }
         /** 请求白名单，放置一些不需要`token`的接口（通过设置请求白名单，防止`token`过期后再请求造成的死循环问题） */
-        const whiteList = ["/api/refresh-token", "/api/login"];
+        const whiteList = ["/api/refresh-token", "/api/login", "/api/register"];
         return whiteList.some((url) => config.url.endsWith(url))
           ? config
-          : new Promise((resolve) => {
+          : new Promise((resolve, reject) => {
               const data = getToken();
               if (data) {
                 const now = new Date().getTime();
-                const expired = parseInt(data.expires) - now <= 0;
+                const expiresAt = Number(data.expires);
+                const expired =
+                  !data.accessToken ||
+                  !Number.isFinite(expiresAt) ||
+                  expiresAt - now <= 0;
                 if (expired) {
+                  if (!data.refreshToken) {
+                    PureHttp.redirectToLogin();
+                    reject(
+                      new Error(transformI18n($t("login.pureLoginExpired"))),
+                    );
+                    return;
+                  }
                   if (!PureHttp.isRefreshing) {
                     PureHttp.isRefreshing = true;
                     // token过期刷新
@@ -110,19 +137,25 @@ class PureHttp {
                       .handRefreshToken({ refreshToken: data.refreshToken })
                       .then((res) => {
                         const token = res.data.accessToken;
-                        config.headers["Authorization"] = formatToken(token);
-                        PureHttp.requests.forEach((cb) => cb(token));
-                        PureHttp.requests = [];
+                        const pending = PureHttp.requests.splice(
+                          0,
+                          PureHttp.requests.length,
+                        );
+                        pending.forEach(({ onSuccess }) => onSuccess(token));
                       })
-                      .catch((_err) => {
+                      .catch((err) => {
+                        PureHttp.rejectPendingRequests(err);
                         PureHttp.redirectToLogin();
                       })
                       .finally(() => {
                         PureHttp.isRefreshing = false;
                       });
                   }
-                  resolve(PureHttp.retryOriginalRequest(config));
+                  PureHttp.retryOriginalRequest(config)
+                    .then(resolve)
+                    .catch(reject);
                 } else {
+                  config.headers = config.headers || {};
                   config.headers["Authorization"] = formatToken(
                     data.accessToken,
                   );

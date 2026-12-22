@@ -9,10 +9,10 @@ import { useMultiTagsStoreHook } from "@/store/modules/multiTags";
 const route = useRoute();
 const levelList = ref([]);
 const router = useRouter();
-const routes: any = router.options.routes;
-const multiTags: any = useMultiTagsStoreHook().multiTags;
 
 const getBreadcrumb = (): void => {
+  const routes: any = router.options.routes;
+  const multiTags: any = useMultiTagsStoreHook().multiTags;
   // 当前路由信息
   let currentRoute;
 

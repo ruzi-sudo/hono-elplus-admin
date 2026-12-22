@@ -1,6 +1,6 @@
 import { http } from "@/utils/http";
-import type { AsyncRoute, Result } from "./schema";
+import type { AsyncRoutesResult } from "./schema";
 
 export const getAsyncRoutes = () => {
-  return http.request<Result<AsyncRoute[]>>("get", "/api/get-async-routes");
+  return http.request<AsyncRoutesResult>("get", "/api/get-async-routes");
 };

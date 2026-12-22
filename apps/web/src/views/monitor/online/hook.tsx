@@ -89,26 +89,47 @@ export function useRole() {
   }
 
   async function handleOffline(row) {
-    const { code } = await forceOffline({ id: row.id });
-    if (code === 0) {
-      message(`${row.username}已被强制下线`, { type: "success" });
-      onSearch();
+    try {
+      const { code, message: msg } = await forceOffline({ id: row.id });
+      if (code === 0) {
+        message(`${row.username}已被强制下线`, { type: "success" });
+        onSearch();
+      } else {
+        message(msg || "强退失败", { type: "error" });
+      }
+    } catch (error: any) {
+      message(error?.message || "强退失败", { type: "error" });
     }
   }
 
   async function onSearch() {
     loading.value = true;
-    const { code, data } = await getOnlineLogsList({ ...toRaw(form), ...sortState, pageNum: pagination.currentPage, pageSize: pagination.pageSize });
-    if (code === 0) {
-      dataList.value = data.list;
-      pagination.total = data.total;
-      pagination.pageSize = data.pageSize;
-      pagination.currentPage = data.currentPage;
+    try {
+      const {
+        code,
+        data,
+        message: msg,
+      } = await getOnlineLogsList({
+        ...toRaw(form),
+        ...sortState,
+        pageNum: pagination.currentPage,
+        pageSize: pagination.pageSize,
+      });
+      if (code === 0) {
+        dataList.value = data.list;
+        pagination.total = data.total;
+        pagination.pageSize = data.pageSize;
+        pagination.currentPage = data.currentPage;
+      } else {
+        message(msg || "查询在线用户失败", { type: "error" });
+      }
+    } catch (error: any) {
+      message(error?.message || "查询在线用户失败", { type: "error" });
+    } finally {
+      setTimeout(() => {
+        loading.value = false;
+      }, 500);
     }
-
-    setTimeout(() => {
-      loading.value = false;
-    }, 500);
   }
 
   const resetForm = (formEl) => {
