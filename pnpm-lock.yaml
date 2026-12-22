@@ -32,6 +32,9 @@ importers:
       '@hono/zod-openapi':
         specifier: ^0.19.0
         version: 0.19.10(hono@4.12.28)(zod@3.25.76)
+      '@hono/zod-validator':
+        specifier: ^0.7.1
+        version: 0.7.6(hono@4.12.28)(zod@3.25.76)
       '@scalar/hono-api-reference':
         specifier: ^0.5.0
         version: 0.5.184(hono@4.12.28)

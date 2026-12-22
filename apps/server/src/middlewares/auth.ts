@@ -23,12 +23,12 @@ export function getAuthenticatedUser(c: Context): AuthenticatedUser {
 export async function authMiddleware(c: Context, next: Next) {
   const authHeader = c.req.header("Authorization");
   if (!authHeader || !authHeader.startsWith("Bearer ")) {
-    throw new UnauthorizedException();
+    throw new UnauthorizedException("Authentication required");
   }
 
   const token = authHeader.slice(7).trim();
   if (!token || !(await isAccessTokenOnline(token))) {
-    throw new UnauthorizedException("登录状态已过期，请重新登录");
+    throw new UnauthorizedException("Session expired, please sign in again");
   }
 
   try {
@@ -37,12 +37,12 @@ export async function authMiddleware(c: Context, next: Next) {
       headers: c.req.raw.headers,
     });
     if (!authSession) {
-      throw new UnauthorizedException("登录状态已过期，请重新登录");
+      throw new UnauthorizedException("Session expired, please sign in again");
     }
 
     const legacyUserId = Number(authSession.user.legacyUserId);
     if (!Number.isSafeInteger(legacyUserId) || legacyUserId <= 0) {
-      throw new UnauthorizedException("登录账号未关联业务用户");
+      throw new UnauthorizedException("Account is not linked to a user");
     }
 
     const db = await getDb();
@@ -57,7 +57,7 @@ export async function authMiddleware(c: Context, next: Next) {
       .limit(1);
 
     if (!businessUser || businessUser.status !== 1) {
-      throw new UnauthorizedException("账号不存在或已停用");
+      throw new UnauthorizedException("Account does not exist or is disabled");
     }
 
     const roleRows = await db
@@ -81,7 +81,7 @@ export async function authMiddleware(c: Context, next: Next) {
     c.set("authSession", authSession.session);
   } catch (error) {
     if (error instanceof UnauthorizedException) throw error;
-    throw new UnauthorizedException("登录状态已过期，请重新登录");
+    throw new UnauthorizedException("Session expired, please sign in again");
   }
 
   await next();

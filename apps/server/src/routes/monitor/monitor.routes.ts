@@ -1,191 +1,178 @@
-import { z } from "@hono/zod-openapi";
 import { createRoute } from "@hono/zod-openapi";
 import {
-  OnlineListQuerySchema,
-  LoginListQuerySchema,
-  SystemListQuerySchema,
-  DetailQuerySchema,
+  ForbiddenResponse,
+  InternalErrorResponse,
+  NotFoundResponse,
+  UnauthorizedResponse,
+  ValidationErrorResponse,
+} from "../../common/schemas";
+import {
+  BatchDeleteLogsBodySchema,
+  ListLoginLogsQuerySchema,
+  ListLoginLogsResponseSchema,
+  ListOnlineUsersQuerySchema,
+  ListOnlineUsersResponseSchema,
+  ListSystemLogsQuerySchema,
+  ListSystemLogsResponseSchema,
+  OnlineUserIdParamSchema,
+  SystemLogDetailResponseSchema,
+  SystemLogIdParamSchema,
 } from "./monitor.schemas";
-import { ErrorResponseSchema, ForbiddenResponse } from "../../common/schemas";
 
-export const onlineLogs = createRoute({
-  method: "post",
-  path: "/online-logs",
+export const listOnlineUsers = createRoute({
+  method: "get",
+  path: "/online-users",
   tags: ["monitor"],
   request: {
-    body: { content: { "application/json": { schema: OnlineListQuerySchema } } },
+    query: ListOnlineUsersQuerySchema,
   },
   responses: {
-    "200": { description: "在线用户列表" },
-    "401": {
-      description: "未授权",
-      content: { "application/json": { schema: ErrorResponseSchema } },
+    200: {
+      description: "Paginated list of online user sessions",
+      content: { "application/json": { schema: ListOnlineUsersResponseSchema } },
     },
-    "403": ForbiddenResponse,
-  },
-});
-
-export const loginLogs = createRoute({
-  method: "post",
-  path: "/login-logs",
-  tags: ["monitor"],
-  request: {
-    body: { content: { "application/json": { schema: LoginListQuerySchema } } },
-  },
-  responses: {
-    "200": { description: "登录日志列表" },
-    "401": {
-      description: "未授权",
-      content: { "application/json": { schema: ErrorResponseSchema } },
-    },
-    "403": ForbiddenResponse,
-  },
-});
-
-export const systemLogs = createRoute({
-  method: "post",
-  path: "/system-logs",
-  tags: ["monitor"],
-  request: {
-    body: { content: { "application/json": { schema: SystemListQuerySchema } } },
-  },
-  responses: {
-    "200": { description: "系统日志列表" },
-    "401": {
-      description: "未授权",
-      content: { "application/json": { schema: ErrorResponseSchema } },
-    },
-    "403": ForbiddenResponse,
-  },
-});
-
-export const systemLogsDetail = createRoute({
-  method: "post",
-  path: "/system-logs-detail",
-  tags: ["monitor"],
-  request: {
-    body: { content: { "application/json": { schema: DetailQuerySchema } } },
-  },
-  responses: {
-    "200": { description: "系统日志详情" },
-    "401": {
-      description: "未授权",
-      content: { "application/json": { schema: ErrorResponseSchema } },
-    },
-    "403": ForbiddenResponse,
-    "404": {
-      description: "日志不存在",
-      content: { "application/json": { schema: ErrorResponseSchema } },
-    },
+    401: UnauthorizedResponse,
+    403: ForbiddenResponse,
+    422: ValidationErrorResponse,
+    500: InternalErrorResponse,
   },
 });
 
 export const forceOffline = createRoute({
-  method: "post",
-  path: "/online-logs/force-offline",
+  method: "delete",
+  path: "/online-users/{id}",
+  tags: ["monitor"],
+  request: {
+    params: OnlineUserIdParamSchema,
+  },
+  responses: {
+    204: { description: "Online session terminated" },
+    401: UnauthorizedResponse,
+    403: ForbiddenResponse,
+    404: NotFoundResponse,
+    422: ValidationErrorResponse,
+    500: InternalErrorResponse,
+  },
+});
+
+export const listLoginLogs = createRoute({
+  method: "get",
+  path: "/login-logs",
+  tags: ["monitor"],
+  request: {
+    query: ListLoginLogsQuerySchema,
+  },
+  responses: {
+    200: {
+      description: "Paginated list of login logs",
+      content: { "application/json": { schema: ListLoginLogsResponseSchema } },
+    },
+    401: UnauthorizedResponse,
+    403: ForbiddenResponse,
+    422: ValidationErrorResponse,
+    500: InternalErrorResponse,
+  },
+});
+
+export const batchDeleteLoginLogs = createRoute({
+  method: "delete",
+  path: "/login-logs/batch",
   tags: ["monitor"],
   request: {
     body: {
-      content: { "application/json": { schema: z.object({ id: z.number() }) } },
+      required: true,
+      content: { "application/json": { schema: BatchDeleteLogsBodySchema } },
     },
   },
   responses: {
-    "200": { description: "强退成功" },
-    "400": {
-      description: "参数错误",
-      content: { "application/json": { schema: ErrorResponseSchema } },
-    },
-    "401": {
-      description: "未授权",
-      content: { "application/json": { schema: ErrorResponseSchema } },
-    },
-    "403": ForbiddenResponse,
-    "404": {
-      description: "目标用户不存在",
-      content: { "application/json": { schema: ErrorResponseSchema } },
-    },
-  },
-});
-
-export const userLogout = createRoute({
-  method: "post",
-  path: "/logout",
-  tags: ["monitor"],
-  responses: {
-    "200": { description: "退出成功" },
-    "401": {
-      description: "未授权",
-      content: { "application/json": { schema: ErrorResponseSchema } },
-    },
-  },
-});
-
-export const deleteSystemLogs = createRoute({
-  method: "post",
-  path: "/system-logs/delete",
-  tags: ["monitor"],
-  request: {
-    body: {
-      content: {
-        "application/json": { schema: z.object({ ids: z.array(z.number()) }) },
-      },
-    },
-  },
-  responses: {
-    "200": { description: "删除成功" },
-    "401": {
-      description: "未授权",
-      content: { "application/json": { schema: ErrorResponseSchema } },
-    },
-    "403": ForbiddenResponse,
-  },
-});
-
-export const clearSystemLogs = createRoute({
-  method: "post",
-  path: "/system-logs/clear",
-  tags: ["monitor"],
-  responses: {
-    "200": { description: "清空成功" },
-    "401": {
-      description: "未授权",
-      content: { "application/json": { schema: ErrorResponseSchema } },
-    },
-    "403": ForbiddenResponse,
-  },
-});
-
-export const deleteLoginLogs = createRoute({
-  method: "post",
-  path: "/login-logs/delete",
-  tags: ["monitor"],
-  request: {
-    body: {
-      content: {
-        "application/json": { schema: z.object({ ids: z.array(z.number()) }) },
-      },
-    },
-  },
-  responses: {
-    "200": { description: "删除成功" },
-    "401": {
-      description: "未授权",
-      content: { "application/json": { schema: ErrorResponseSchema } },
-    },
-    "403": ForbiddenResponse,
+    204: { description: "Selected login logs deleted" },
+    401: UnauthorizedResponse,
+    403: ForbiddenResponse,
+    422: ValidationErrorResponse,
+    500: InternalErrorResponse,
   },
 });
 
 export const clearLoginLogs = createRoute({
-  method: "post",
-  path: "/login-logs/clear",
+  method: "delete",
+  path: "/login-logs",
   tags: ["monitor"],
   responses: {
-    "200": { description: "清空成功" },
-    "401": {
-      description: "未授权",
-      content: { "application/json": { schema: ErrorResponseSchema } },
+    204: { description: "All login logs cleared" },
+    401: UnauthorizedResponse,
+    403: ForbiddenResponse,
+    500: InternalErrorResponse,
+  },
+});
+
+export const listSystemLogs = createRoute({
+  method: "get",
+  path: "/system-logs",
+  tags: ["monitor"],
+  request: {
+    query: ListSystemLogsQuerySchema,
+  },
+  responses: {
+    200: {
+      description: "Paginated list of system audit logs",
+      content: { "application/json": { schema: ListSystemLogsResponseSchema } },
     },
-    "403": ForbiddenResponse,
+    401: UnauthorizedResponse,
+    403: ForbiddenResponse,
+    422: ValidationErrorResponse,
+    500: InternalErrorResponse,
+  },
+});
+
+export const getSystemLogDetail = createRoute({
+  method: "get",
+  path: "/system-logs/{id}",
+  tags: ["monitor"],
+  request: {
+    params: SystemLogIdParamSchema,
+  },
+  responses: {
+    200: {
+      description: "System audit log details",
+      content: {
+        "application/json": { schema: SystemLogDetailResponseSchema },
+      },
+    },
+    401: UnauthorizedResponse,
+    403: ForbiddenResponse,
+    404: NotFoundResponse,
+    422: ValidationErrorResponse,
+    500: InternalErrorResponse,
+  },
+});
+
+export const batchDeleteSystemLogs = createRoute({
+  method: "delete",
+  path: "/system-logs/batch",
+  tags: ["monitor"],
+  request: {
+    body: {
+      required: true,
+      content: { "application/json": { schema: BatchDeleteLogsBodySchema } },
+    },
+  },
+  responses: {
+    204: { description: "Selected system logs deleted" },
+    401: UnauthorizedResponse,
+    403: ForbiddenResponse,
+    422: ValidationErrorResponse,
+    500: InternalErrorResponse,
+  },
+});
+
+export const clearSystemLogs = createRoute({
+  method: "delete",
+  path: "/system-logs",
+  tags: ["monitor"],
+  responses: {
+    204: { description: "All system logs cleared" },
+    401: UnauthorizedResponse,
+    403: ForbiddenResponse,
+    500: InternalErrorResponse,
   },
 });

@@ -1,6 +1,13 @@
-import { eq, like, and, count, asc, desc, inArray } from 'drizzle-orm';
-import bcrypt from 'bcryptjs';
-import { getDb } from '../db';
+import { eq, like, and, or, count, asc, desc, inArray, type SQL } from "drizzle-orm";
+import bcrypt from "bcryptjs";
+import { PASSWORD_HASH_ROUNDS } from "../auth";
+import {
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+} from "../common/exception";
+import { buildPagination, toIsoTimestamp } from "../common/schemas";
+import { getDb } from "../db";
 import {
   authSessions,
   authUsers,
@@ -12,16 +19,26 @@ import {
   sysRoles,
   sysUserRoles,
   sysUsers,
-} from '../db/schema';
-import { ForbiddenException } from '../common/exception';
-import type { AuthenticatedUser } from '../middlewares/auth';
-import { isSystemAdmin } from '../middlewares/rbac';
-import { removeUserCredentialByOnlineUserId } from '@hono-elplus-admin/redis';
-import { resolveSort } from './list-sort';
+} from "../db/schema";
+import type { AuthenticatedUser } from "../middlewares/auth";
+import { isSystemAdmin } from "../middlewares/rbac";
+import { removeUserCredentialByOnlineUserId } from "@hono-elplus-admin/redis";
+import { parseSort } from "./list-sort";
 import {
   evaluateUserManagementGuard,
   type UserManagementAction,
-} from './user-guard';
+} from "./user-guard";
+
+export interface UserDto {
+  id: number;
+  username: string;
+  email: string;
+  status: number;
+  roleIds: number[];
+  roles: string[];
+  remark: string;
+  createdAt: string;
+}
 
 async function loadUserEffectivePermissionIds(
   db: any,
@@ -96,7 +113,7 @@ export async function assertCanManageUser(
     .where(eq(sysUsers.id, targetUserId))
     .limit(1);
   if (!targetUser) {
-    throw { code: 10003, message: '用户不存在', status: 404 };
+    throw new NotFoundException("User not found");
   }
 
   const actorIsAdmin = isSystemAdmin(actor);
@@ -126,7 +143,10 @@ export async function assertCanManageUser(
   }
 }
 
-async function revokeUserSessionsTx(tx: any, userIds: number[]): Promise<number[]> {
+async function revokeUserSessionsTx(
+  tx: any,
+  userIds: number[],
+): Promise<number[]> {
   if (userIds.length === 0) return [];
 
   const linkedAuthUsers = await tx
@@ -135,33 +155,120 @@ async function revokeUserSessionsTx(tx: any, userIds: number[]): Promise<number[
     .where(inArray(authUsers.legacyUserId, userIds));
   const authUserIds = linkedAuthUsers.map((row: { id: string }) => row.id);
   if (authUserIds.length > 0) {
-    await tx.delete(authSessions).where(inArray(authSessions.userId, authUserIds));
+    await tx
+      .delete(authSessions)
+      .where(inArray(authSessions.userId, authUserIds));
   }
 
   const onlineUsers = await tx
     .select({ id: sysOnlineUsers.id })
     .from(sysOnlineUsers)
     .where(inArray(sysOnlineUsers.userId, userIds));
-  await tx.delete(sysOnlineUsers).where(inArray(sysOnlineUsers.userId, userIds));
+  await tx
+    .delete(sysOnlineUsers)
+    .where(inArray(sysOnlineUsers.userId, userIds));
   return onlineUsers.map((row: { id: number }) => row.id);
 }
 
+async function attachRolesToUsers(
+  db: any,
+  users: Array<{
+    id: number;
+    username: string;
+    email: string | null;
+    status: number | null;
+    remark: string | null;
+    createdAt: Date | null;
+  }>,
+): Promise<UserDto[]> {
+  const userIds = users.map((u) => u.id);
+  const userRoles =
+    userIds.length > 0
+      ? await db
+          .select({
+            userId: sysUserRoles.userId,
+            code: sysRoles.code,
+            roleId: sysUserRoles.roleId,
+          })
+          .from(sysUserRoles)
+          .innerJoin(sysRoles, eq(sysUserRoles.roleId, sysRoles.id))
+          .where(inArray(sysUserRoles.userId, userIds))
+      : [];
+
+  const rolesByUser: Record<number, { codes: string[]; ids: number[] }> = {};
+  for (const ur of userRoles) {
+    if (!rolesByUser[ur.userId]) {
+      rolesByUser[ur.userId] = { codes: [], ids: [] };
+    }
+    rolesByUser[ur.userId].codes.push(ur.code);
+    rolesByUser[ur.userId].ids.push(ur.roleId);
+  }
+
+  return users.map((u) => ({
+    id: u.id,
+    username: u.username,
+    email: u.email || "",
+    status: u.status ?? 1,
+    roleIds: rolesByUser[u.id]?.ids || [],
+    roles: rolesByUser[u.id]?.codes || [],
+    remark: u.remark || "",
+    createdAt: toIsoTimestamp(u.createdAt),
+  }));
+}
+
+export async function getUserById(id: number): Promise<UserDto> {
+  const db = await getDb();
+  const rows = await db
+    .select({
+      id: sysUsers.id,
+      username: sysUsers.username,
+      email: sysUsers.email,
+      status: sysUsers.status,
+      remark: sysUsers.remark,
+      createdAt: sysUsers.createdAt,
+    })
+    .from(sysUsers)
+    .where(eq(sysUsers.id, id))
+    .limit(1);
+
+  if (rows.length === 0) {
+    throw new NotFoundException("User not found");
+  }
+
+  const [user] = await attachRolesToUsers(db, rows);
+  return user;
+}
+
 export async function listUsers(params: {
+  q?: string;
   username?: string;
   status?: number;
   email?: string;
-  pageNum: number;
-  pageSize: number;
-  sortBy?: string;
-  sortOrder?: string;
+  page: number;
+  limit: number;
+  sort?: string;
 }) {
   const db = await getDb();
-  const { pageNum, pageSize } = params;
+  const { page, limit } = params;
 
-  const conditions = [];
-  if (params.username) conditions.push(like(sysUsers.username, `%${params.username}%`));
-  if (params.status !== undefined && params.status !== null) conditions.push(eq(sysUsers.status, params.status));
-  if (params.email) conditions.push(like(sysUsers.email, `%${params.email}%`));
+  const conditions: Array<SQL | undefined> = [];
+  if (params.q) {
+    conditions.push(
+      or(
+        like(sysUsers.username, `%${params.q}%`),
+        like(sysUsers.email, `%${params.q}%`),
+      ),
+    );
+  }
+  if (params.username) {
+    conditions.push(like(sysUsers.username, `%${params.username}%`));
+  }
+  if (params.status !== undefined && params.status !== null) {
+    conditions.push(eq(sysUsers.status, params.status));
+  }
+  if (params.email) {
+    conditions.push(like(sysUsers.email, `%${params.email}%`));
+  }
 
   const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
 
@@ -170,61 +277,37 @@ export async function listUsers(params: {
     .from(sysUsers)
     .where(whereClause);
 
-  const offset = (pageNum - 1) * pageSize;
-  const sort = resolveSort(params.sortBy, params.sortOrder, ["createTime"], "id");
-  const users = await db
+  const offset = (page - 1) * limit;
+  const sort = parseSort(params.sort, ["createdAt"], "id");
+  const rows = await db
     .select({
       id: sysUsers.id,
       username: sysUsers.username,
       email: sysUsers.email,
       status: sysUsers.status,
       remark: sysUsers.remark,
-      createTime: sysUsers.createdAt,
+      createdAt: sysUsers.createdAt,
     })
     .from(sysUsers)
     .where(whereClause)
     .orderBy(
       sort.field === "id"
         ? desc(sysUsers.id)
-        : sort.direction === 'asc'
+        : sort.direction === "asc"
           ? asc(sysUsers.createdAt)
           : desc(sysUsers.createdAt),
       ...(sort.field === "id"
         ? []
-        : [sort.direction === 'asc' ? asc(sysUsers.id) : desc(sysUsers.id)]),
+        : [sort.direction === "asc" ? asc(sysUsers.id) : desc(sysUsers.id)]),
     )
-    .limit(pageSize)
+    .limit(limit)
     .offset(offset);
 
-  // 为每个用户查询角色
-  const userIds = users.map(u => u.id);
-  const userRoles = userIds.length > 0
-    ? await db
-        .select({ userId: sysUserRoles.userId, code: sysRoles.code, roleId: sysUserRoles.roleId })
-        .from(sysUserRoles)
-        .innerJoin(sysRoles, eq(sysUserRoles.roleId, sysRoles.id))
-        .where(inArray(sysUserRoles.userId, userIds))
-    : [];
-
-  const rolesByUser: Record<number, { codes: string[]; ids: number[] }> = {};
-  for (const ur of userRoles) {
-    if (!rolesByUser[ur.userId]) rolesByUser[ur.userId] = { codes: [], ids: [] };
-    rolesByUser[ur.userId].codes.push(ur.code);
-    rolesByUser[ur.userId].ids.push(ur.roleId);
-  }
-
-  const list = users.map(u => ({
-    id: u.id,
-    username: u.username,
-    email: u.email || '',
-    status: u.status ?? 1,
-    roleIds: rolesByUser[u.id]?.ids || [],
-    roles: rolesByUser[u.id]?.codes || [],
-    remark: u.remark || '',
-    createTime: u.createTime ? new Date(u.createTime).getTime() : Date.now(),
-  }));
-
-  return { list, total, pageSize, currentPage: pageNum };
+  const items = await attachRolesToUsers(db, rows);
+  return {
+    items,
+    pagination: buildPagination(page, limit, total),
+  };
 }
 
 export async function createUser(params: {
@@ -236,7 +319,7 @@ export async function createUser(params: {
   remark?: string;
 }) {
   const db = await getDb();
-  const hashedPassword = await bcrypt.hash(params.password, 10);
+  const hashedPassword = await bcrypt.hash(params.password, PASSWORD_HASH_ROUNDS);
 
   return db.transaction(async (tx) => {
     const [existing] = await tx
@@ -245,7 +328,7 @@ export async function createUser(params: {
       .where(eq(sysUsers.username, params.username))
       .limit(1);
     if (existing) {
-      throw { code: 10001, message: '用户名已存在', status: 400 };
+      throw new ConflictException("Username already exists");
     }
 
     const [result] = await tx.insert(sysUsers).values({
@@ -278,14 +361,14 @@ export async function updateUser(
     remark?: string;
   },
   actor?: AuthenticatedUser,
-) {
+): Promise<UserDto> {
   const db = await getDb();
   const revokedOnlineIds = await db.transaction(async (tx) => {
     if (actor) {
       await assertCanManageUser(
         actor,
         params.id,
-        params.status === 0 ? 'disable' : 'update',
+        params.status === 0 ? "disable" : "update",
         tx,
       );
     }
@@ -296,7 +379,7 @@ export async function updateUser(
       .where(eq(sysUsers.id, params.id))
       .limit(1);
     if (!existing) {
-      throw { code: 10003, message: '用户不存在', status: 404 };
+      throw new NotFoundException("User not found");
     }
 
     if (params.username !== undefined) {
@@ -306,14 +389,14 @@ export async function updateUser(
         .where(eq(sysUsers.username, params.username))
         .limit(1);
       if (sameUsername && sameUsername.id !== params.id) {
-        throw { code: 10001, message: '用户名已存在', status: 400 };
+        throw new ConflictException("Username already exists");
       }
     }
 
     const now = new Date();
     const updateData: Record<string, any> = {};
     if (params.username !== undefined) updateData.username = params.username;
-    if (params.email !== undefined) updateData.email = params.email;
+    if (params.email !== undefined) updateData.email = params.email || null;
     if (params.status !== undefined) updateData.status = params.status;
     if (params.remark !== undefined) updateData.remark = params.remark;
 
@@ -345,7 +428,7 @@ export async function updateUser(
       const [adminRole] = await tx
         .select({ id: sysRoles.id })
         .from(sysRoles)
-        .where(eq(sysRoles.code, 'admin'))
+        .where(eq(sysRoles.code, "admin"))
         .limit(1);
       if (adminRole) {
         const [currentlyHasAdmin] = await tx
@@ -362,7 +445,9 @@ export async function updateUser(
           Boolean(currentlyHasAdmin) && !uniqueRoleIds.includes(adminRole.id);
         if (removingAdmin) {
           if (actor && actor.userId === params.id) {
-            throw new ForbiddenException('不能移除当前登录账号的超级管理员角色');
+            throw new ForbiddenException(
+              "Cannot remove the administrator role from your own account",
+            );
           }
           const otherAdmins = await tx
             .select({ userId: sysUserRoles.userId })
@@ -377,7 +462,9 @@ export async function updateUser(
           if (
             otherAdmins.filter((row) => row.userId !== params.id).length === 0
           ) {
-            throw new ForbiddenException('系统至少需要保留一个启用的超级管理员账号');
+            throw new ForbiddenException(
+              "At least one active administrator account must remain",
+            );
           }
         }
       }
@@ -403,12 +490,14 @@ export async function updateUser(
       ),
     );
   }
+
+  return getUserById(params.id);
 }
 
 export async function deleteUser(id: number, actor: AuthenticatedUser) {
   const db = await getDb();
   const revokedOnlineIds = await db.transaction(async (tx) => {
-    await assertCanManageUser(actor, id, 'delete', tx);
+    await assertCanManageUser(actor, id, "delete", tx);
 
     const onlineIds = await revokeUserSessionsTx(tx, [id]);
     await tx.delete(sysUserRoles).where(eq(sysUserRoles.userId, id));
@@ -432,11 +521,13 @@ export async function batchDeleteUser(ids: number[], actor: AuthenticatedUser) {
   const db = await getDb();
   const revokedOnlineIds = await db.transaction(async (tx) => {
     for (const id of uniqueIds) {
-      await assertCanManageUser(actor, id, 'delete', tx);
+      await assertCanManageUser(actor, id, "delete", tx);
     }
 
     const onlineIds = await revokeUserSessionsTx(tx, uniqueIds);
-    await tx.delete(sysUserRoles).where(inArray(sysUserRoles.userId, uniqueIds));
+    await tx
+      .delete(sysUserRoles)
+      .where(inArray(sysUserRoles.userId, uniqueIds));
     await tx.delete(sysUsers).where(inArray(sysUsers.id, uniqueIds));
     return onlineIds;
   });

@@ -1,220 +1,193 @@
 import { createRoute } from "@hono/zod-openapi";
-import { z } from "@hono/zod-openapi";
-import { ListUsersQuerySchema } from "./user.schemas";
-import { ErrorResponseSchema, ForbiddenResponse } from "../../common/schemas";
-import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "../../auth";
+import {
+  BadRequestResponse,
+  ConflictResponse,
+  ForbiddenResponse,
+  InternalErrorResponse,
+  NotFoundResponse,
+  UnauthorizedResponse,
+  ValidationErrorResponse,
+} from "../../common/schemas";
+import {
+  BatchDeleteUsersBodySchema,
+  CreateUserBodySchema,
+  CreateUserResponseSchema,
+  ListUsersQuerySchema,
+  ListUsersResponseSchema,
+  ResetUserPasswordBodySchema,
+  UpdateUserBodySchema,
+  UserDetailResponseSchema,
+  UserIdParamSchema,
+  UserRoleIdsResponseSchema,
+} from "./user.schemas";
 
 export const listUsers = createRoute({
-  method: "post",
-  path: "/user",
-  tags: ["user"],
+  method: "get",
+  path: "/users",
+  tags: ["users"],
   request: {
-    body: { content: { "application/json": { schema: ListUsersQuerySchema } } },
+    query: ListUsersQuerySchema,
   },
   responses: {
-    "200": { description: "用户列表" },
-    "401": {
-      description: "未授权",
-      content: { "application/json": { schema: ErrorResponseSchema } },
+    200: {
+      description: "Paginated list of users",
+      content: { "application/json": { schema: ListUsersResponseSchema } },
     },
-    "403": ForbiddenResponse,
+    401: UnauthorizedResponse,
+    403: ForbiddenResponse,
+    422: ValidationErrorResponse,
+    500: InternalErrorResponse,
   },
 });
+
+export const getUser = createRoute({
+  method: "get",
+  path: "/users/{id}",
+  tags: ["users"],
+  request: {
+    params: UserIdParamSchema,
+  },
+  responses: {
+    200: {
+      description: "User details",
+      content: { "application/json": { schema: UserDetailResponseSchema } },
+    },
+    401: UnauthorizedResponse,
+    403: ForbiddenResponse,
+    404: NotFoundResponse,
+    422: ValidationErrorResponse,
+    500: InternalErrorResponse,
+  },
+});
+
 export const createUser = createRoute({
   method: "post",
-  path: "/user/create",
-  tags: ["user"],
+  path: "/users",
+  tags: ["users"],
   request: {
     body: {
-      content: {
-        "application/json": {
-          schema: z.object({
-            username: z.string().min(2).max(64),
-            password: z.string().min(PASSWORD_MIN_LENGTH).max(PASSWORD_MAX_LENGTH),
-            email: z.string().email().max(128).or(z.literal("")),
-            status: z.coerce.number().int().min(0).max(1).optional(),
-            roleIds: z.array(z.number()).optional(),
-            remark: z.string().optional(),
-          }),
-        },
-      },
+      required: true,
+      content: { "application/json": { schema: CreateUserBodySchema } },
     },
   },
   responses: {
-    "200": { description: "创建成功" },
-    "400": {
-      description: "参数错误或用户名已存在",
-      content: { "application/json": { schema: ErrorResponseSchema } },
+    201: {
+      description: "User created",
+      content: { "application/json": { schema: CreateUserResponseSchema } },
     },
-    "401": {
-      description: "未授权",
-      content: { "application/json": { schema: ErrorResponseSchema } },
-    },
-    "403": ForbiddenResponse,
-  },
-});
-
-export const listAllRoles = createRoute({
-  method: "get",
-  path: "/list-all-role",
-  tags: ["user"],
-  responses: {
-    "200": { description: "所有角色列表" },
-    "401": {
-      description: "未授权",
-      content: { "application/json": { schema: ErrorResponseSchema } },
-    },
-    "403": ForbiddenResponse,
-  },
-});
-
-export const listRoleIds = createRoute({
-  method: "post",
-  path: "/list-role-ids",
-  tags: ["user"],
-  request: {
-    body: {
-      content: {
-        "application/json": { schema: z.object({ userId: z.number() }) },
-      },
-    },
-  },
-  responses: {
-    "200": { description: "用户的角色ID列表" },
-    "400": {
-      description: "参数错误",
-      content: { "application/json": { schema: ErrorResponseSchema } },
-    },
-    "401": {
-      description: "未授权",
-      content: { "application/json": { schema: ErrorResponseSchema } },
-    },
-    "403": ForbiddenResponse,
+    400: BadRequestResponse,
+    401: UnauthorizedResponse,
+    403: ForbiddenResponse,
+    409: ConflictResponse,
+    422: ValidationErrorResponse,
+    500: InternalErrorResponse,
   },
 });
 
 export const updateUser = createRoute({
-  method: "post",
-  path: "/user/update",
-  tags: ["user"],
+  method: "patch",
+  path: "/users/{id}",
+  tags: ["users"],
   request: {
+    params: UserIdParamSchema,
     body: {
-      content: {
-        "application/json": {
-          schema: z.object({
-            id: z.number(),
-            username: z.string().min(2).max(64).optional(),
-            email: z.string().email().max(128).or(z.literal("")).optional(),
-            status: z.coerce.number().int().min(0).max(1).optional(),
-            roleIds: z.array(z.number()).optional(),
-            remark: z.string().optional(),
-          }),
-        },
-      },
+      required: true,
+      content: { "application/json": { schema: UpdateUserBodySchema } },
     },
   },
   responses: {
-    "200": { description: "修改成功" },
-    "400": {
-      description: "参数错误或用户名已存在",
-      content: { "application/json": { schema: ErrorResponseSchema } },
+    200: {
+      description: "User updated",
+      content: { "application/json": { schema: UserDetailResponseSchema } },
     },
-    "401": {
-      description: "未授权",
-      content: { "application/json": { schema: ErrorResponseSchema } },
-    },
-    "403": ForbiddenResponse,
-    "404": {
-      description: "用户不存在",
-      content: { "application/json": { schema: ErrorResponseSchema } },
-    },
+    400: BadRequestResponse,
+    401: UnauthorizedResponse,
+    403: ForbiddenResponse,
+    404: NotFoundResponse,
+    409: ConflictResponse,
+    422: ValidationErrorResponse,
+    500: InternalErrorResponse,
   },
 });
 
 export const deleteUser = createRoute({
-  method: "post",
-  path: "/user/delete",
-  tags: ["user"],
+  method: "delete",
+  path: "/users/{id}",
+  tags: ["users"],
   request: {
-    body: {
-      content: { "application/json": { schema: z.object({ id: z.number() }) } },
-    },
+    params: UserIdParamSchema,
   },
   responses: {
-    "200": { description: "删除成功" },
-    "401": {
-      description: "未授权",
-      content: { "application/json": { schema: ErrorResponseSchema } },
-    },
-    "403": ForbiddenResponse,
-    "404": {
-      description: "用户不存在",
-      content: { "application/json": { schema: ErrorResponseSchema } },
-    },
+    204: { description: "User deleted" },
+    401: UnauthorizedResponse,
+    403: ForbiddenResponse,
+    404: NotFoundResponse,
+    422: ValidationErrorResponse,
+    500: InternalErrorResponse,
   },
 });
 
-export const batchDeleteUser = createRoute({
-  method: "post",
-  path: "/user/batch-delete",
-  tags: ["user"],
+export const batchDeleteUsers = createRoute({
+  method: "delete",
+  path: "/users",
+  tags: ["users"],
   request: {
     body: {
+      required: true,
+      content: { "application/json": { schema: BatchDeleteUsersBodySchema } },
+    },
+  },
+  responses: {
+    204: { description: "Users deleted" },
+    400: BadRequestResponse,
+    401: UnauthorizedResponse,
+    403: ForbiddenResponse,
+    404: NotFoundResponse,
+    422: ValidationErrorResponse,
+    500: InternalErrorResponse,
+  },
+});
+
+export const resetUserPassword = createRoute({
+  method: "put",
+  path: "/users/{id}/password",
+  tags: ["users"],
+  request: {
+    params: UserIdParamSchema,
+    body: {
+      required: true,
       content: {
-        "application/json": {
-          schema: z.object({ ids: z.array(z.number().int().positive()).max(100) }),
-        },
+        "application/json": { schema: ResetUserPasswordBodySchema },
       },
     },
   },
   responses: {
-    "200": { description: "批量删除成功" },
-    "400": {
-      description: "参数错误",
-      content: { "application/json": { schema: ErrorResponseSchema } },
-    },
-    "401": {
-      description: "未授权",
-      content: { "application/json": { schema: ErrorResponseSchema } },
-    },
-    "403": ForbiddenResponse,
-    "404": {
-      description: "用户不存在",
-      content: { "application/json": { schema: ErrorResponseSchema } },
-    },
+    204: { description: "User password reset" },
+    400: BadRequestResponse,
+    401: UnauthorizedResponse,
+    403: ForbiddenResponse,
+    404: NotFoundResponse,
+    422: ValidationErrorResponse,
+    500: InternalErrorResponse,
   },
 });
 
-export const resetPassword = createRoute({
-  method: "post",
-  path: "/user/reset-password",
-  tags: ["user"],
+export const listUserRoleIds = createRoute({
+  method: "get",
+  path: "/users/{id}/roles",
+  tags: ["users"],
   request: {
-    body: {
-      content: {
-        "application/json": {
-          schema: z.object({
-            id: z.number(),
-            password: z.string().min(PASSWORD_MIN_LENGTH).max(PASSWORD_MAX_LENGTH),
-          }),
-        },
-      },
-    },
+    params: UserIdParamSchema,
   },
   responses: {
-    "200": { description: "重置成功" },
-    "400": {
-      description: "参数错误",
-      content: { "application/json": { schema: ErrorResponseSchema } },
+    200: {
+      description: "Assigned role IDs for user",
+      content: { "application/json": { schema: UserRoleIdsResponseSchema } },
     },
-    "401": {
-      description: "未授权",
-      content: { "application/json": { schema: ErrorResponseSchema } },
-    },
-    "403": ForbiddenResponse,
-    "404": {
-      description: "用户不存在",
-      content: { "application/json": { schema: ErrorResponseSchema } },
-    },
+    401: UnauthorizedResponse,
+    403: ForbiddenResponse,
+    404: NotFoundResponse,
+    422: ValidationErrorResponse,
+    500: InternalErrorResponse,
   },
 });

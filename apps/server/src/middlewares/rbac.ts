@@ -1,4 +1,5 @@
 import type { Context, Next } from "hono";
+import { matchedRoutes } from "hono/route";
 import { and, eq } from "drizzle-orm";
 import { ForbiddenException } from "../common/exception";
 import { getDb } from "../db";
@@ -12,13 +13,32 @@ import {
 } from "../db/schema";
 import { getAuthenticatedUser, type AuthenticatedUser } from "./auth";
 
+export function stripApiBasePath(path: string): string {
+  return path.replace(/^\/api(?:\/v\d+)?(?=\/|$)/, "") || "/";
+}
+
+export function resolveMatchedApiPath(c: Context): string | null {
+  const method = c.req.method.toUpperCase();
+  const routes = matchedRoutes(c);
+  for (let index = routes.length - 1; index >= 0; index -= 1) {
+    const candidate = routes[index];
+    if (
+      candidate.method.toUpperCase() === method &&
+      !candidate.path.includes("*")
+    ) {
+      return stripApiBasePath(candidate.path);
+    }
+  }
+  return null;
+}
+
 export function isSystemAdmin(user: AuthenticatedUser): boolean {
   return user.roles.includes("admin");
 }
 
 export function assertSystemAdmin(user: AuthenticatedUser): void {
   if (!isSystemAdmin(user)) {
-    throw new ForbiddenException("只有管理员可以执行此操作");
+    throw new ForbiddenException("Administrator privileges required");
   }
 }
 
@@ -87,7 +107,7 @@ export async function assertButtonPermission(
     !isSystemAdmin(user) &&
     !(await hasButtonPermission(user.userId, permission))
   ) {
-    throw new ForbiddenException(`缺少按钮权限 ${permission}`);
+    throw new ForbiddenException(`Missing button permission: ${permission}`);
   }
 }
 
@@ -100,16 +120,20 @@ export async function assertApiPermission(
     !isSystemAdmin(user) &&
     !(await hasApiPermission(user.userId, method, path))
   ) {
-    throw new ForbiddenException(`缺少接口权限 ${method} ${path}`);
+    throw new ForbiddenException(`Missing API permission: ${method} ${path}`);
   }
 }
 
 export function requireApiPermission() {
   return async (c: Context, next: Next) => {
     const user = getAuthenticatedUser(c);
-    const method = c.req.method;
-    const path = c.req.path.replace(/^\/api(?=\/|$)/, "") || "/";
-    await assertApiPermission(user, method, path);
+    const method = c.req.method.toUpperCase();
+    const matchedPath = resolveMatchedApiPath(c);
+    if (!matchedPath) {
+      await next();
+      return;
+    }
+    await assertApiPermission(user, method, matchedPath);
     await next();
   };
 }

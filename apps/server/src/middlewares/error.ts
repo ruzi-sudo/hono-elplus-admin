@@ -1,55 +1,57 @@
 import type { Context, ErrorHandler } from "hono";
+import { HTTPException } from "hono/http-exception";
 import type { HTTPResponseError } from "hono/types";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
-import { ApiException } from "../common/exception";
+import { ApiException, isDuplicateKeyError } from "../common/exception";
 
 export const errorHandler: ErrorHandler = (
   err: Error | HTTPResponseError,
   c: Context,
 ) => {
-  const errObj = err as unknown as {
-    name?: string;
-    message?: string;
-    code?: unknown;
-    status?: unknown;
-  };
-  console.error(`[Error] ${errObj?.name || "Error"}: ${errObj?.message || err}`);
-
   if (err instanceof ApiException) {
     return c.json(
       {
         code: err.code,
         message: err.message,
-        data: {},
       },
       err.status,
     );
   }
 
-  if (
-    errObj &&
-    typeof errObj.code === "number" &&
-    typeof errObj.status === "number" &&
-    errObj.status >= 400 &&
-    errObj.status <= 599
-  ) {
+  if (err instanceof HTTPException) {
+    const status = (
+      err.status >= 400 && err.status <= 599 ? err.status : 500
+    ) as ContentfulStatusCode;
     return c.json(
       {
-        code: errObj.code,
-        message: errObj.message || "请求失败",
-        data: {},
+        code: status,
+        message:
+          status >= 500
+            ? "Internal server error"
+            : err.message || "Request failed",
       },
-      errObj.status as ContentfulStatusCode,
+      status,
     );
   }
 
-  // Default error
+  if (isDuplicateKeyError(err)) {
+    return c.json(
+      {
+        code: 409,
+        message: "Resource already exists",
+      },
+      409,
+    );
+  }
+
+  console.error(
+    `[Error] ${err?.name || "Error"}: ${err?.message || "Unknown error"}`,
+  );
+
   return c.json(
     {
-      code: -1,
-      message:
-        process.env.NODE_ENV === "production" ? "服务器内部错误" : err.message,
-      data: {},
+      code: 500,
+      message: "Internal server error",
     },
     500,
   );

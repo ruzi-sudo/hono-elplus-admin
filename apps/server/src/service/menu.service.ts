@@ -1,6 +1,14 @@
-import { eq, and, ne, inArray, isNotNull, count, desc, asc } from "drizzle-orm";
+import { eq, and, ne, inArray, asc } from "drizzle-orm";
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+} from "../common/exception";
 import { getDb } from "../db";
 import { sysPages, sysRoles, sysRolePages } from "../db/schema";
+import type { AuthenticatedUser } from "../middlewares/auth";
+import { isSystemAdmin } from "../middlewares/rbac";
 import { isReachableHomePage } from "./home-page";
 import { deriveRouteName } from "./menu-route-name";
 
@@ -59,6 +67,19 @@ export async function listAllMenus() {
     .from(sysPages)
     .orderBy(asc(sysPages.parentId), asc(sysPages.rank), asc(sysPages.id));
   return rows.map(mapPage);
+}
+
+export async function getMenuById(id: number) {
+  const db = await getDb();
+  const [row] = await db
+    .select()
+    .from(sysPages)
+    .where(eq(sysPages.id, id))
+    .limit(1);
+  if (!row) {
+    throw new NotFoundException("Menu not found");
+  }
+  return mapPage(row);
 }
 
 export async function getRoleMenuTree() {
@@ -201,7 +222,6 @@ function collectPageIdsWithAncestors(
 }
 
 function buildRouterTree(pages: (typeof sysPages.$inferSelect)[]) {
-  // 排除根 Layout（path="/"），home.ts 已定义
   const filteredPages = pages.filter((p) => p.path !== "/" && p.menuType !== 1);
   const layoutId = pages.find((p) => p.path === "/")?.id;
 
@@ -236,7 +256,7 @@ function buildRouterTree(pages: (typeof sysPages.$inferSelect)[]) {
 
   const topLevelParentIds = layoutId ? [layoutId, 0] : [0];
   const seenIds = new Set<number>();
-  const routes = [];
+  const routes: Array<ReturnType<typeof toRoute>> = [];
   for (const parentId of topLevelParentIds) {
     for (const page of childrenMap.get(parentId) || []) {
       if (seenIds.has(page.id)) continue;
@@ -254,10 +274,19 @@ function normalizeOptionalString(value: unknown): string | null {
   return trimmed ? trimmed : null;
 }
 
-export async function createMenu(params: Record<string, any>) {
+export async function createMenu(
+  params: Record<string, any>,
+  actor?: AuthenticatedUser,
+) {
+  const menuType = Number(params.menuType ?? 0);
+  if (actor && !isSystemAdmin(actor) && (menuType !== 0 || params.auths)) {
+    throw new ForbiddenException(
+      "Only administrators can create button permissions",
+    );
+  }
+
   const db = await getDb();
   const parentId = Number(params.parentId) || 0;
-  const menuType = Number(params.menuType ?? 0);
   const title = typeof params.title === "string" ? params.title.trim() : "";
 
   await assertValidParent(db, parentId);
@@ -303,7 +332,10 @@ export async function createMenu(params: Record<string, any>) {
   return { id: Number(result.insertId) };
 }
 
-export async function updateMenu(params: Record<string, any>) {
+export async function updateMenu(
+  params: Record<string, any>,
+  actor?: AuthenticatedUser,
+) {
   const db = await getDb();
   const [existing] = await db
     .select({
@@ -314,6 +346,7 @@ export async function updateMenu(params: Record<string, any>) {
       name: sysPages.name,
       path: sysPages.path,
       component: sysPages.component,
+      auths: sysPages.auths,
       status: sysPages.status,
       showLink: sysPages.showLink,
     })
@@ -321,7 +354,20 @@ export async function updateMenu(params: Record<string, any>) {
     .where(eq(sysPages.id, params.id))
     .limit(1);
   if (!existing) {
-    throw { code: 10003, message: "菜单不存在", status: 404 };
+    throw new NotFoundException("Menu not found");
+  }
+
+  if (
+    actor &&
+    !isSystemAdmin(actor) &&
+    (existing.menuType === 1 ||
+      Boolean(existing.auths) ||
+      (params.menuType !== undefined && Number(params.menuType) !== 0) ||
+      Boolean(params.auths))
+  ) {
+    throw new ForbiddenException(
+      "Only administrators can modify button permissions",
+    );
   }
 
   const nextParentId =
@@ -377,7 +423,10 @@ export async function updateMenu(params: Record<string, any>) {
     db,
     {
       menuType: nextMenuType,
-      name: params.name !== undefined || nextName !== existing.name ? nextName : undefined,
+      name:
+        params.name !== undefined || nextName !== existing.name
+          ? nextName
+          : undefined,
       path: params.path !== undefined ? nextPath : undefined,
     },
     params.id,
@@ -413,7 +462,8 @@ export async function updateMenu(params: Record<string, any>) {
         path: nextPath,
         component: nextComponent,
         status: params.status !== undefined ? params.status : page.status,
-        showLink: params.showLink !== undefined ? params.showLink : page.showLink,
+        showLink:
+          params.showLink !== undefined ? params.showLink : page.showLink,
       };
     });
     const invalidatedIds = affectedIds.filter(
@@ -500,18 +550,41 @@ export async function updateMenu(params: Record<string, any>) {
     updateData.name = nextName;
   }
   if (Object.keys(updateData).length > 0) {
-    await db.update(sysPages).set(updateData).where(eq(sysPages.id, params.id));
+    updateData.updatedAt = new Date();
+    await db
+      .update(sysPages)
+      .set(updateData)
+      .where(eq(sysPages.id, params.id));
   }
+
+  return getMenuById(params.id);
 }
 
-export async function deleteMenu(id: number) {
+export async function deleteMenu(id: number, actor?: AuthenticatedUser) {
   const db = await getDb();
   const allPages = await db
-    .select({ id: sysPages.id, parentId: sysPages.parentId })
+    .select({
+      id: sysPages.id,
+      parentId: sysPages.parentId,
+      menuType: sysPages.menuType,
+      auths: sysPages.auths,
+    })
     .from(sysPages);
   const ids = collectDescendantIds(allPages, id);
   if (ids.length === 0) {
-    throw { code: 10003, message: "菜单不存在", status: 404 };
+    throw new NotFoundException("Menu not found");
+  }
+
+  if (actor && !isSystemAdmin(actor)) {
+    const idSet = new Set(ids);
+    const touchesButton = allPages.some(
+      (page) => idSet.has(page.id) && (page.menuType === 1 || Boolean(page.auths)),
+    );
+    if (touchesButton) {
+      throw new ForbiddenException(
+        "Only administrators can delete button permissions",
+      );
+    }
   }
 
   await db.transaction(async (tx) => {
@@ -537,22 +610,19 @@ async function assertRoleHomePagesNotInUse(db: any, pageIds: number[]) {
 
   if (assignments.length === 0) return;
 
-  const visibleAssignments = assignments
+  const summary = assignments
     .slice(0, 5)
-    .map((item) => `“${item.pageTitle}”（角色：${item.roleName}）`)
-    .join("、");
-  const hiddenCount = assignments.length - 5;
-  const suffix = hiddenCount > 0 ? `等 ${assignments.length} 项` : "";
+    .map(
+      (item: { roleName: string; pageTitle: string }) =>
+        `Role "${item.roleName}" uses page "${item.pageTitle}"`,
+    )
+    .join("; ");
+  const extraCount =
+    assignments.length > 5 ? ` (+${assignments.length - 5} more)` : "";
 
-  throw {
-    code: 10001,
-    message: `${visibleAssignments}${suffix}已被设置为角色首页，请先在角色权限中取消首页设置`,
-    status: 400,
-    data: {
-      reason: "ROLE_HOME_PAGE_IN_USE",
-      assignments,
-    },
-  };
+  throw new ConflictException(
+    `Menu is assigned as a role home page: ${summary}${extraCount}`,
+  );
 }
 
 async function assertValidParent(
@@ -562,7 +632,7 @@ async function assertValidParent(
 ) {
   if (!parentId) return;
   if (currentId && parentId === currentId) {
-    throw { code: 10001, message: "上级菜单不能选择自身", status: 400 };
+    throw new BadRequestException("A menu cannot be its own parent");
   }
 
   const allPages = await db
@@ -572,21 +642,19 @@ async function assertValidParent(
       menuType: sysPages.menuType,
     })
     .from(sysPages);
-  const parent = allPages.find((p) => p.id === parentId);
+  const parent = allPages.find((p: { id: number }) => p.id === parentId);
   if (!parent) {
-    throw { code: 10003, message: "上级菜单不存在", status: 404 };
+    throw new NotFoundException("Parent menu not found");
   }
   if (parent.menuType === 1) {
-    throw { code: 10001, message: "按钮不能作为上级菜单", status: 400 };
+    throw new BadRequestException("A button cannot be used as a parent menu");
   }
   if (currentId) {
     const descendantIds = collectDescendantIds(allPages, currentId);
     if (descendantIds.includes(parentId)) {
-      throw {
-        code: 10001,
-        message: "上级菜单不能选择自身或下级菜单",
-        status: 400,
-      };
+      throw new BadRequestException(
+        "Parent menu cannot be the menu itself or one of its descendants",
+      );
     }
   }
 }
@@ -604,7 +672,7 @@ async function assertUniqueRouteFields(
       .where(eq(sysPages.name, params.name))
       .limit(1);
     if (rows[0] && rows[0].id !== currentId) {
-      throw { code: 10001, message: "路由名称已存在", status: 400 };
+      throw new ConflictException("Route name already exists");
     }
   }
   if (params.path) {
@@ -614,7 +682,7 @@ async function assertUniqueRouteFields(
       .where(eq(sysPages.path, params.path))
       .limit(1);
     if (rows[0] && rows[0].id !== currentId) {
-      throw { code: 10001, message: "路由路径已存在", status: 400 };
+      throw new ConflictException("Route path already exists");
     }
   }
 }

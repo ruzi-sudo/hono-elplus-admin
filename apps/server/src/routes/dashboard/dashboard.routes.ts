@@ -1,105 +1,111 @@
 import { createRoute } from "@hono/zod-openapi";
-import { ErrorResponseSchema, ForbiddenResponse } from "../../common/schemas";
 import {
-  ResetMinePasswordSchema,
-  UpdateMineSchema,
+  BadRequestResponse,
+  ConflictResponse,
+  ForbiddenResponse,
+  InternalErrorResponse,
+  NotFoundResponse,
+  UnauthorizedResponse,
+  ValidationErrorResponse,
+} from "../../common/schemas";
+import {
+  ChangeProfilePasswordBodySchema,
+  DashboardCardsResponseSchema,
+  MapPointsResponseSchema,
+  ProfileResponseSchema,
+  UpdateProfileBodySchema,
 } from "./dashboard.schemas";
 
-export const getCardList = createRoute({
-  method: "post",
-  path: "/get-card-list",
-  tags: ["dashboard"],
-  responses: {
-    "200": { description: "卡片列表" },
-    "401": {
-      description: "未授权",
-      content: { "application/json": { schema: ErrorResponseSchema } },
-    },
-    "403": ForbiddenResponse,
-  },
-});
-export const getMapInfo = createRoute({
+export const listDashboardCards = createRoute({
   method: "get",
-  path: "/get-map-info",
+  path: "/dashboard/cards",
   tags: ["dashboard"],
   responses: {
-    "200": { description: "地图信息" },
-    "401": {
-      description: "未授权",
-      content: { "application/json": { schema: ErrorResponseSchema } },
+    200: {
+      description: "List of dashboard service cards",
+      content: { "application/json": { schema: DashboardCardsResponseSchema } },
     },
-    "403": ForbiddenResponse,
+    401: UnauthorizedResponse,
+    403: ForbiddenResponse,
+    500: InternalErrorResponse,
   },
 });
 
-export const getMine = createRoute({
+export const listMapPoints = createRoute({
   method: "get",
-  path: "/mine",
+  path: "/dashboard/map-points",
   tags: ["dashboard"],
   responses: {
-    "200": { description: "个人信息" },
-    "401": {
-      description: "未授权",
-      content: { "application/json": { schema: ErrorResponseSchema } },
+    200: {
+      description: "List of map telemetry points",
+      content: { "application/json": { schema: MapPointsResponseSchema } },
     },
-    "403": ForbiddenResponse,
+    401: UnauthorizedResponse,
+    403: ForbiddenResponse,
+    500: InternalErrorResponse,
   },
 });
 
-export const updateMine = createRoute({
-  method: "post",
-  path: "/mine/update",
-  tags: ["dashboard"],
+export const getProfile = createRoute({
+  method: "get",
+  path: "/profile",
+  tags: ["profile"],
+  responses: {
+    200: {
+      description: "Current user profile",
+      content: { "application/json": { schema: ProfileResponseSchema } },
+    },
+    401: UnauthorizedResponse,
+    403: ForbiddenResponse,
+    404: NotFoundResponse,
+    500: InternalErrorResponse,
+  },
+});
+
+export const updateProfile = createRoute({
+  method: "patch",
+  path: "/profile",
+  tags: ["profile"],
   request: {
     body: {
+      required: true,
+      content: { "application/json": { schema: UpdateProfileBodySchema } },
+    },
+  },
+  responses: {
+    200: {
+      description: "Current user profile updated",
+      content: { "application/json": { schema: ProfileResponseSchema } },
+    },
+    400: BadRequestResponse,
+    401: UnauthorizedResponse,
+    403: ForbiddenResponse,
+    404: NotFoundResponse,
+    409: ConflictResponse,
+    422: ValidationErrorResponse,
+    500: InternalErrorResponse,
+  },
+});
+
+export const changeProfilePassword = createRoute({
+  method: "put",
+  path: "/profile/password",
+  tags: ["profile"],
+  request: {
+    body: {
+      required: true,
       content: {
-        "application/json": {
-          schema: UpdateMineSchema,
-        },
+        "application/json": { schema: ChangeProfilePasswordBodySchema },
       },
     },
   },
   responses: {
-    "200": { description: "更新个人信息成功" },
-    "400": {
-      description: "参数错误",
-      content: { "application/json": { schema: ErrorResponseSchema } },
-    },
-    "401": {
-      description: "未授权",
-      content: { "application/json": { schema: ErrorResponseSchema } },
-    },
-    "403": ForbiddenResponse,
-  },
-});
-
-export const resetMinePassword = createRoute({
-  method: "post",
-  path: "/mine/reset-password",
-  tags: ["dashboard"],
-  request: {
-    body: {
-      content: {
-        "application/json": {
-          schema: ResetMinePasswordSchema,
-        },
-      },
-    },
-  },
-  responses: {
-    "200": { description: "更新密码成功" },
-    "400": {
-      description: "参数错误或当前密码不正确",
-      content: { "application/json": { schema: ErrorResponseSchema } },
-    },
-    "401": {
-      description: "未授权",
-      content: { "application/json": { schema: ErrorResponseSchema } },
-    },
-    "403": ForbiddenResponse,
-    "404": {
-      description: "用户不存在",
-      content: { "application/json": { schema: ErrorResponseSchema } },
-    },
+    204: { description: "Current user password updated" },
+    400: BadRequestResponse,
+    401: UnauthorizedResponse,
+    403: ForbiddenResponse,
+    404: NotFoundResponse,
+    422: ValidationErrorResponse,
+    500: InternalErrorResponse,
   },
 });

@@ -1,307 +1,332 @@
-import { createRoute, z } from "@hono/zod-openapi";
+import { createRoute } from "@hono/zod-openapi";
 import {
-  CreateApiPermissionSchema,
+  BadRequestResponse,
+  ConflictResponse,
+  ForbiddenResponse,
+  InternalErrorResponse,
+  NotFoundResponse,
+  UnauthorizedResponse,
+  ValidationErrorResponse,
+} from "../../common/schemas";
+import {
+  ApiPermissionDetailResponseSchema,
+  ApiPermissionIdParamSchema,
+  ApiPermissionRolesResponseSchema,
+  ApiPermissionsListResponseSchema,
+  CreateApiPermissionBodySchema,
+  CreateApiPermissionResponseSchema,
+  CreateRoleBodySchema,
+  CreateRoleResponseSchema,
   ListRolesQuerySchema,
-  RoleMenuIdsSchema,
-  SaveRoleMenuSchema,
-  SaveRoleApiPermissionsSchema,
-  UpdateApiPermissionSchema,
+  ListRolesResponseSchema,
+  RoleApiPermissionsResponseSchema,
+  RoleDetailResponseSchema,
+  RoleIdParamSchema,
+  RoleMenusResponseSchema,
+  RoleOptionsResponseSchema,
+  SaveRoleApiPermissionsBodySchema,
+  SaveRoleMenusBodySchema,
+  UpdateApiPermissionBodySchema,
+  UpdateRoleBodySchema,
 } from "./role.schemas";
-import { ErrorResponseSchema, ForbiddenResponse } from "../../common/schemas";
 
 export const listRoles = createRoute({
-  method: "post",
-  path: "/role",
-  tags: ["role"],
+  method: "get",
+  path: "/roles",
+  tags: ["roles"],
   request: {
-    body: { content: { "application/json": { schema: ListRolesQuerySchema } } },
+    query: ListRolesQuerySchema,
   },
   responses: {
-    "200": { description: "角色列表" },
-    "401": {
-      description: "未授权",
-      content: { "application/json": { schema: ErrorResponseSchema } },
+    200: {
+      description: "Paginated list of roles",
+      content: { "application/json": { schema: ListRolesResponseSchema } },
     },
-    "403": ForbiddenResponse,
+    401: UnauthorizedResponse,
+    403: ForbiddenResponse,
+    422: ValidationErrorResponse,
+    500: InternalErrorResponse,
+  },
+});
+
+export const listRoleOptions = createRoute({
+  method: "get",
+  path: "/roles/options",
+  tags: ["roles"],
+  responses: {
+    200: {
+      description: "Selectable role options",
+      content: { "application/json": { schema: RoleOptionsResponseSchema } },
+    },
+    401: UnauthorizedResponse,
+    403: ForbiddenResponse,
+    500: InternalErrorResponse,
+  },
+});
+
+export const getRole = createRoute({
+  method: "get",
+  path: "/roles/{id}",
+  tags: ["roles"],
+  request: {
+    params: RoleIdParamSchema,
+  },
+  responses: {
+    200: {
+      description: "Role details",
+      content: { "application/json": { schema: RoleDetailResponseSchema } },
+    },
+    401: UnauthorizedResponse,
+    403: ForbiddenResponse,
+    404: NotFoundResponse,
+    422: ValidationErrorResponse,
+    500: InternalErrorResponse,
   },
 });
 
 export const createRole = createRoute({
   method: "post",
-  path: "/role/create",
-  tags: ["role"],
+  path: "/roles",
+  tags: ["roles"],
   request: {
     body: {
-      content: {
-        "application/json": {
-          schema: z.object({
-            name: z.string().min(1).max(64),
-            code: z.string().min(1).max(64),
-            status: z.coerce.number().int().min(0).max(1).optional(),
-            remark: z.string().optional(),
-          }),
-        },
-      },
+      required: true,
+      content: { "application/json": { schema: CreateRoleBodySchema } },
     },
   },
   responses: {
-    "200": { description: "创建成功" },
-    "400": {
-      description: "参数错误或角色标识已存在/为系统保留值",
-      content: { "application/json": { schema: ErrorResponseSchema } },
+    201: {
+      description: "Role created",
+      content: { "application/json": { schema: CreateRoleResponseSchema } },
     },
-    "401": {
-      description: "未授权",
-      content: { "application/json": { schema: ErrorResponseSchema } },
-    },
-    "403": ForbiddenResponse,
+    400: BadRequestResponse,
+    401: UnauthorizedResponse,
+    403: ForbiddenResponse,
+    409: ConflictResponse,
+    422: ValidationErrorResponse,
+    500: InternalErrorResponse,
   },
 });
 
 export const updateRole = createRoute({
-  method: "post",
-  path: "/role/update",
-  tags: ["role"],
+  method: "patch",
+  path: "/roles/{id}",
+  tags: ["roles"],
   request: {
+    params: RoleIdParamSchema,
     body: {
-      content: {
-        "application/json": {
-          schema: z.object({
-            id: z.number(),
-            name: z.string().min(1).max(64).optional(),
-            code: z.string().min(1).max(64).optional(),
-            status: z.coerce.number().int().min(0).max(1).optional(),
-            remark: z.string().optional(),
-          }),
-        },
-      },
+      required: true,
+      content: { "application/json": { schema: UpdateRoleBodySchema } },
     },
   },
   responses: {
-    "200": { description: "修改成功" },
-    "400": {
-      description: "参数错误、内置角色不允许修改或角色标识冲突",
-      content: { "application/json": { schema: ErrorResponseSchema } },
+    200: {
+      description: "Role updated",
+      content: { "application/json": { schema: RoleDetailResponseSchema } },
     },
-    "401": {
-      description: "未授权",
-      content: { "application/json": { schema: ErrorResponseSchema } },
-    },
-    "403": ForbiddenResponse,
-    "404": {
-      description: "角色不存在",
-      content: { "application/json": { schema: ErrorResponseSchema } },
-    },
+    400: BadRequestResponse,
+    401: UnauthorizedResponse,
+    403: ForbiddenResponse,
+    404: NotFoundResponse,
+    409: ConflictResponse,
+    422: ValidationErrorResponse,
+    500: InternalErrorResponse,
   },
 });
 
 export const deleteRole = createRoute({
-  method: "post",
-  path: "/role/delete",
-  tags: ["role"],
+  method: "delete",
+  path: "/roles/{id}",
+  tags: ["roles"],
   request: {
+    params: RoleIdParamSchema,
+  },
+  responses: {
+    204: { description: "Role deleted" },
+    401: UnauthorizedResponse,
+    403: ForbiddenResponse,
+    404: NotFoundResponse,
+    422: ValidationErrorResponse,
+    500: InternalErrorResponse,
+  },
+});
+
+export const getRoleMenus = createRoute({
+  method: "get",
+  path: "/roles/{id}/menus",
+  tags: ["roles"],
+  request: {
+    params: RoleIdParamSchema,
+  },
+  responses: {
+    200: {
+      description: "Menu grants and home page for role",
+      content: { "application/json": { schema: RoleMenusResponseSchema } },
+    },
+    401: UnauthorizedResponse,
+    403: ForbiddenResponse,
+    404: NotFoundResponse,
+    422: ValidationErrorResponse,
+    500: InternalErrorResponse,
+  },
+});
+
+export const saveRoleMenus = createRoute({
+  method: "put",
+  path: "/roles/{id}/menus",
+  tags: ["roles"],
+  request: {
+    params: RoleIdParamSchema,
     body: {
-      content: { "application/json": { schema: z.object({ id: z.number() }) } },
+      required: true,
+      content: { "application/json": { schema: SaveRoleMenusBodySchema } },
     },
   },
   responses: {
-    "200": { description: "删除成功" },
-    "400": {
-      description: "内置角色不允许删除或参数错误",
-      content: { "application/json": { schema: ErrorResponseSchema } },
-    },
-    "401": {
-      description: "未授权",
-      content: { "application/json": { schema: ErrorResponseSchema } },
-    },
-    "403": ForbiddenResponse,
-    "404": {
-      description: "角色不存在",
-      content: { "application/json": { schema: ErrorResponseSchema } },
-    },
+    204: { description: "Role menu grants updated" },
+    400: BadRequestResponse,
+    401: UnauthorizedResponse,
+    403: ForbiddenResponse,
+    404: NotFoundResponse,
+    422: ValidationErrorResponse,
+    500: InternalErrorResponse,
   },
 });
 
-export const saveRoleMenu = createRoute({
-  method: "post",
-  path: "/role/save-menu",
-  tags: ["role"],
+export const getRoleApiPermissions = createRoute({
+  method: "get",
+  path: "/roles/{id}/api-permissions",
+  tags: ["roles"],
   request: {
-    body: { content: { "application/json": { schema: SaveRoleMenuSchema } } },
+    params: RoleIdParamSchema,
   },
   responses: {
-    "200": { description: "保存成功" },
-    "400": {
-      description: "菜单权限或角色首页配置无效",
-      content: { "application/json": { schema: ErrorResponseSchema } },
+    200: {
+      description: "API permission IDs granted to role",
+      content: {
+        "application/json": { schema: RoleApiPermissionsResponseSchema },
+      },
     },
-    "401": {
-      description: "未授权",
-      content: { "application/json": { schema: ErrorResponseSchema } },
-    },
-    "403": ForbiddenResponse,
-    "404": {
-      description: "角色不存在",
-      content: { "application/json": { schema: ErrorResponseSchema } },
-    },
+    401: UnauthorizedResponse,
+    403: ForbiddenResponse,
+    404: NotFoundResponse,
+    422: ValidationErrorResponse,
+    500: InternalErrorResponse,
   },
 });
 
-export const roleMenu = createRoute({
-  method: "post",
-  path: "/role-menu",
-  tags: ["role"],
-  responses: {
-    "200": { description: "菜单权限树" },
-    "401": {
-      description: "未授权",
-      content: { "application/json": { schema: ErrorResponseSchema } },
-    },
-    "403": ForbiddenResponse,
-  },
-});
-
-export const roleMenuIds = createRoute({
-  method: "post",
-  path: "/role-menu-ids",
-  tags: ["role"],
+export const saveRoleApiPermissions = createRoute({
+  method: "put",
+  path: "/roles/{id}/api-permissions",
+  tags: ["roles"],
   request: {
-    body: { content: { "application/json": { schema: RoleMenuIdsSchema } } },
+    params: RoleIdParamSchema,
+    body: {
+      required: true,
+      content: {
+        "application/json": { schema: SaveRoleApiPermissionsBodySchema },
+      },
+    },
   },
   responses: {
-    "200": { description: "角色已分配的菜单ID" },
-    "401": {
-      description: "未授权",
-      content: { "application/json": { schema: ErrorResponseSchema } },
-    },
-    "403": ForbiddenResponse,
-    "404": {
-      description: "角色不存在",
-      content: { "application/json": { schema: ErrorResponseSchema } },
-    },
+    204: { description: "Role API permissions updated" },
+    400: BadRequestResponse,
+    401: UnauthorizedResponse,
+    403: ForbiddenResponse,
+    404: NotFoundResponse,
+    422: ValidationErrorResponse,
+    500: InternalErrorResponse,
   },
 });
 
 export const listApiPermissions = createRoute({
   method: "get",
-  path: "/role-api-permissions",
-  tags: ["role"],
+  path: "/api-permissions",
+  tags: ["api-permissions"],
   responses: {
-    "200": { description: "接口权限列表" },
-    "401": {
-      description: "未授权",
-      content: { "application/json": { schema: ErrorResponseSchema } },
+    200: {
+      description: "API permission definitions catalog",
+      content: {
+        "application/json": { schema: ApiPermissionsListResponseSchema },
+      },
     },
-    "403": ForbiddenResponse,
+    401: UnauthorizedResponse,
+    403: ForbiddenResponse,
+    500: InternalErrorResponse,
   },
 });
 
 export const listApiPermissionRoles = createRoute({
   method: "get",
-  path: "/role-api-permissions/roles",
-  tags: ["role"],
+  path: "/api-permissions/roles",
+  tags: ["api-permissions"],
   responses: {
-    "200": { description: "接口权限可配置角色列表" },
-    "401": {
-      description: "未授权",
-      content: { "application/json": { schema: ErrorResponseSchema } },
-    },
-    "403": ForbiddenResponse,
-  },
-});
-
-export const getRoleApiPermissionIds = createRoute({
-  method: "post",
-  path: "/role-api-permission-ids",
-  tags: ["role"],
-  request: {
-    body: { content: { "application/json": { schema: RoleMenuIdsSchema } } },
-  },
-  responses: {
-    "200": { description: "角色已分配的接口权限ID" },
-    "401": {
-      description: "未授权",
-      content: { "application/json": { schema: ErrorResponseSchema } },
-    },
-    "403": ForbiddenResponse,
-    "404": {
-      description: "角色不存在",
-      content: { "application/json": { schema: ErrorResponseSchema } },
-    },
-  },
-});
-
-export const saveRoleApiPermissions = createRoute({
-  method: "post",
-  path: "/role/save-api-permissions",
-  tags: ["role"],
-  request: {
-    body: {
+    200: {
+      description: "Roles configurable for API permissions",
       content: {
-        "application/json": { schema: SaveRoleApiPermissionsSchema },
+        "application/json": { schema: ApiPermissionRolesResponseSchema },
       },
     },
-  },
-  responses: {
-    "200": { description: "保存角色接口权限成功" },
-    "400": {
-      description: "接口权限ID无效",
-      content: { "application/json": { schema: ErrorResponseSchema } },
-    },
-    "401": {
-      description: "未授权",
-      content: { "application/json": { schema: ErrorResponseSchema } },
-    },
-    "403": ForbiddenResponse,
-    "404": {
-      description: "角色不存在",
-      content: { "application/json": { schema: ErrorResponseSchema } },
-    },
+    401: UnauthorizedResponse,
+    403: ForbiddenResponse,
+    500: InternalErrorResponse,
   },
 });
 
 export const createApiPermission = createRoute({
   method: "post",
-  path: "/role-api-permissions/create",
-  tags: ["role"],
+  path: "/api-permissions",
+  tags: ["api-permissions"],
   request: {
     body: {
-      content: { "application/json": { schema: CreateApiPermissionSchema } },
+      required: true,
+      content: {
+        "application/json": { schema: CreateApiPermissionBodySchema },
+      },
     },
   },
   responses: {
-    "200": { description: "创建接口权限成功" },
-    "400": {
-      description: "参数错误或接口编码/方法路径已存在",
-      content: { "application/json": { schema: ErrorResponseSchema } },
+    201: {
+      description: "API permission created",
+      content: {
+        "application/json": { schema: CreateApiPermissionResponseSchema },
+      },
     },
-    "401": {
-      description: "未授权",
-      content: { "application/json": { schema: ErrorResponseSchema } },
-    },
-    "403": ForbiddenResponse,
+    400: BadRequestResponse,
+    401: UnauthorizedResponse,
+    403: ForbiddenResponse,
+    409: ConflictResponse,
+    422: ValidationErrorResponse,
+    500: InternalErrorResponse,
   },
 });
 
 export const updateApiPermission = createRoute({
-  method: "post",
-  path: "/role-api-permissions/update",
-  tags: ["role"],
+  method: "patch",
+  path: "/api-permissions/{id}",
+  tags: ["api-permissions"],
   request: {
+    params: ApiPermissionIdParamSchema,
     body: {
-      content: { "application/json": { schema: UpdateApiPermissionSchema } },
+      required: true,
+      content: {
+        "application/json": { schema: UpdateApiPermissionBodySchema },
+      },
     },
   },
   responses: {
-    "200": { description: "更新接口权限成功" },
-    "400": {
-      description: "参数错误、接口权限不存在或已分配接口不可变更方法路径",
-      content: { "application/json": { schema: ErrorResponseSchema } },
+    200: {
+      description: "API permission updated",
+      content: {
+        "application/json": { schema: ApiPermissionDetailResponseSchema },
+      },
     },
-    "401": {
-      description: "未授权",
-      content: { "application/json": { schema: ErrorResponseSchema } },
-    },
-    "403": ForbiddenResponse,
+    400: BadRequestResponse,
+    401: UnauthorizedResponse,
+    403: ForbiddenResponse,
+    404: NotFoundResponse,
+    409: ConflictResponse,
+    422: ValidationErrorResponse,
+    500: InternalErrorResponse,
   },
 });

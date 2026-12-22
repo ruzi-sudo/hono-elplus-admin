@@ -1,5 +1,7 @@
-import { eq, like, and, count, asc, desc, inArray } from 'drizzle-orm';
-import { getDb } from '../db';
+import { eq, like, and, count, asc, desc, inArray, type SQL } from "drizzle-orm";
+import { NotFoundException } from "../common/exception";
+import { buildPagination, toIsoTimestamp } from "../common/schemas";
+import { getDb } from "../db";
 import {
   authSessions,
   authUsers,
@@ -7,64 +9,85 @@ import {
   sysOnlineUsers,
   sysSystemLogDetails,
   sysSystemLogs,
-} from '../db/schema';
-import type { AuthenticatedUser } from '../middlewares/auth';
-import { isSystemAdmin } from '../middlewares/rbac';
+} from "../db/schema";
+import type { AuthenticatedUser } from "../middlewares/auth";
+import { isSystemAdmin } from "../middlewares/rbac";
+import {
+  redactHeaders,
+  redactSensitiveFields,
+} from "../middlewares/systemLog";
 import {
   getOnlineUserIdByAccessToken,
   getUserCredentialByOnlineUserId,
   removeUserCredentialByOnlineUserId,
-} from '@hono-elplus-admin/redis';
-import { resolveSort } from './list-sort';
-import { assertCanManageUser } from './user.service';
+} from "@hono-elplus-admin/redis";
+import { parseSort } from "./list-sort";
+import { assertCanManageUser } from "./user.service";
 
-export async function listOnlineUsers(params: { username?: string; pageNum: number; pageSize: number; sortBy?: string; sortOrder?: string }) {
+export async function listOnlineUsers(params: {
+  username?: string;
+  page: number;
+  limit: number;
+  sort?: string;
+}) {
   const db = await getDb();
-  const { pageNum, pageSize } = params;
+  const { page, limit } = params;
 
-  const whereClause = params.username ? like(sysOnlineUsers.username, `%${params.username}%`) : undefined;
+  const whereClause = params.username
+    ? like(sysOnlineUsers.username, `%${params.username}%`)
+    : undefined;
 
   const [{ count: total }] = await db
     .select({ count: count() })
     .from(sysOnlineUsers)
     .where(whereClause);
 
-  const offset = (pageNum - 1) * pageSize;
-  const sort = resolveSort(params.sortBy, params.sortOrder, ["loginTime"], "loginTime");
+  const offset = (page - 1) * limit;
+  const sort = parseSort(params.sort, ["loginTime"], "loginTime");
   const rows = await db
     .select()
     .from(sysOnlineUsers)
     .where(whereClause)
     .orderBy(
-      sort.direction === 'asc'
-          ? asc(sysOnlineUsers.loginTime)
-          : desc(sysOnlineUsers.loginTime),
-      sort.direction === 'asc' ? asc(sysOnlineUsers.id) : desc(sysOnlineUsers.id),
+      sort.direction === "asc"
+        ? asc(sysOnlineUsers.loginTime)
+        : desc(sysOnlineUsers.loginTime),
+      sort.direction === "asc" ? asc(sysOnlineUsers.id) : desc(sysOnlineUsers.id),
     )
-    .limit(pageSize)
+    .limit(limit)
     .offset(offset);
 
-  const list = rows.map(r => ({
+  const items = rows.map((r) => ({
     id: r.id,
     userId: r.userId ?? 0,
     username: r.username,
-    ip: r.ip || '',
-    address: r.address || '',
-    system: r.system || '',
-    browser: r.browser || '',
-    loginTime: r.loginTime,
+    ip: r.ip || "",
+    address: r.address || "",
+    system: r.system || "",
+    browser: r.browser || "",
+    loginTime: toIsoTimestamp(r.loginTime),
   }));
 
-  return { list, total, pageSize, currentPage: pageNum };
+  return { items, pagination: buildPagination(page, limit, total) };
 }
 
-export async function listLoginLogs(params: { username?: string; status?: number; pageNum: number; pageSize: number; sortBy?: string; sortOrder?: string }) {
+export async function listLoginLogs(params: {
+  username?: string;
+  status?: number;
+  page: number;
+  limit: number;
+  sort?: string;
+}) {
   const db = await getDb();
-  const { pageNum, pageSize } = params;
+  const { page, limit } = params;
 
-  const conditions = [];
-  if (params.username) conditions.push(like(sysLoginLogs.username, `%${params.username}%`));
-  if (params.status !== undefined && params.status !== null) conditions.push(eq(sysLoginLogs.status, params.status));
+  const conditions: SQL[] = [];
+  if (params.username) {
+    conditions.push(like(sysLoginLogs.username, `%${params.username}%`));
+  }
+  if (params.status !== undefined && params.status !== null) {
+    conditions.push(eq(sysLoginLogs.status, params.status));
+  }
 
   const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
 
@@ -73,80 +96,87 @@ export async function listLoginLogs(params: { username?: string; status?: number
     .from(sysLoginLogs)
     .where(whereClause);
 
-  const offset = (pageNum - 1) * pageSize;
-  const sort = resolveSort(params.sortBy, params.sortOrder, ["loginTime"], "loginTime");
+  const offset = (page - 1) * limit;
+  const sort = parseSort(params.sort, ["loginTime"], "loginTime");
   const rows = await db
     .select()
     .from(sysLoginLogs)
     .where(whereClause)
     .orderBy(
-      sort.direction === 'asc'
-          ? asc(sysLoginLogs.loginTime)
-          : desc(sysLoginLogs.loginTime),
-      sort.direction === 'asc' ? asc(sysLoginLogs.id) : desc(sysLoginLogs.id),
+      sort.direction === "asc"
+        ? asc(sysLoginLogs.loginTime)
+        : desc(sysLoginLogs.loginTime),
+      sort.direction === "asc" ? asc(sysLoginLogs.id) : desc(sysLoginLogs.id),
     )
-    .limit(pageSize)
+    .limit(limit)
     .offset(offset);
 
-  const list = rows.map(r => ({
+  const items = rows.map((r) => ({
     id: r.id,
     userId: r.userId ?? 0,
     username: r.username,
-    ip: r.ip || '',
-    address: r.address || '',
-    system: r.system || '',
-    browser: r.browser || '',
+    ip: r.ip || "",
+    address: r.address || "",
+    system: r.system || "",
+    browser: r.browser || "",
     status: r.status ?? 1,
-    behavior: r.status === 1 ? '账号登录' : '登录失败',
-    loginTime: r.loginTime,
+    behavior: r.status === 1 ? "Account login" : "Login failed",
+    loginTime: toIsoTimestamp(r.loginTime),
   }));
 
-  return { list, total, pageSize, currentPage: pageNum };
+  return { items, pagination: buildPagination(page, limit, total) };
 }
 
-export async function listSystemLogs(params: { module?: string; pageNum: number; pageSize: number; sortBy?: string; sortOrder?: string }) {
+export async function listSystemLogs(params: {
+  module?: string;
+  page: number;
+  limit: number;
+  sort?: string;
+}) {
   const db = await getDb();
-  const { pageNum, pageSize } = params;
+  const { page, limit } = params;
 
-  const whereClause = params.module ? like(sysSystemLogs.module, `%${params.module}%`) : undefined;
+  const whereClause = params.module
+    ? like(sysSystemLogs.module, `%${params.module}%`)
+    : undefined;
 
   const [{ count: total }] = await db
     .select({ count: count() })
     .from(sysSystemLogs)
     .where(whereClause);
 
-  const offset = (pageNum - 1) * pageSize;
-  const sort = resolveSort(params.sortBy, params.sortOrder, ["requestTime"], "requestTime");
+  const offset = (page - 1) * limit;
+  const sort = parseSort(params.sort, ["requestTime"], "requestTime");
   const rows = await db
     .select()
     .from(sysSystemLogs)
     .where(whereClause)
     .orderBy(
-      sort.direction === 'asc'
-          ? asc(sysSystemLogs.createdAt)
-          : desc(sysSystemLogs.createdAt),
-      sort.direction === 'asc' ? asc(sysSystemLogs.id) : desc(sysSystemLogs.id),
+      sort.direction === "asc"
+        ? asc(sysSystemLogs.createdAt)
+        : desc(sysSystemLogs.createdAt),
+      sort.direction === "asc" ? asc(sysSystemLogs.id) : desc(sysSystemLogs.id),
     )
-    .limit(pageSize)
+    .limit(limit)
     .offset(offset);
 
-  const list = rows.map(r => ({
+  const items = rows.map((r) => ({
     id: r.id,
     userId: r.userId ?? 0,
-    username: r.username || '',
+    username: r.username || "",
     level: r.status !== null ? (r.status === 1 ? 1 : r.status === 0 ? 3 : 1) : 1,
-    module: r.module || '',
-    url: r.requestUrl || '',
-    method: (r.requestMethod || 'GET').toUpperCase(),
-    ip: r.ip || '',
-    address: r.address || '',
-    system: r.system || '',
-    browser: r.browser || '',
+    module: r.module || "",
+    url: r.requestUrl || "",
+    method: (r.requestMethod || "GET").toUpperCase(),
+    ip: r.ip || "",
+    address: r.address || "",
+    system: r.system || "",
+    browser: r.browser || "",
     takesTime: r.takesTime ?? 0,
-    requestTime: r.createdAt,
+    requestTime: toIsoTimestamp(r.createdAt),
   }));
 
-  return { list, total, pageSize, currentPage: pageNum };
+  return { items, pagination: buildPagination(page, limit, total) };
 }
 
 export async function forceOffline(id: number, actor?: AuthenticatedUser) {
@@ -157,34 +187,47 @@ export async function forceOffline(id: number, actor?: AuthenticatedUser) {
     .where(eq(sysOnlineUsers.id, id))
     .limit(1);
 
+  if (!onlineUser) {
+    throw new NotFoundException("Online user session not found");
+  }
+
   if (
-    onlineUser &&
     actor &&
     !isSystemAdmin(actor) &&
     onlineUser.userId &&
     onlineUser.userId !== actor.userId
   ) {
-    await assertCanManageUser(actor, onlineUser.userId, 'update');
+    await assertCanManageUser(actor, onlineUser.userId, "update");
   }
 
   const credential = await getUserCredentialByOnlineUserId(id);
-  if (credential?.accessToken) {
-    await db
-      .delete(authSessions)
-      .where(eq(authSessions.token, credential.accessToken));
-  }
+
+  await db.transaction(async (tx) => {
+    if (credential?.accessToken) {
+      await tx
+        .delete(authSessions)
+        .where(eq(authSessions.token, credential.accessToken));
+    }
+    await tx.delete(sysOnlineUsers).where(eq(sysOnlineUsers.id, id));
+  });
+
   await removeUserCredentialByOnlineUserId(id);
-  await db.delete(sysOnlineUsers).where(eq(sysOnlineUsers.id, id));
 }
 
 export async function logoutCurrentSession(token: string) {
   if (!token) return;
   const onlineUserId = await getOnlineUserIdByAccessToken(token);
   const db = await getDb();
-  await db.delete(authSessions).where(eq(authSessions.token, token));
+  await db.transaction(async (tx) => {
+    await tx.delete(authSessions).where(eq(authSessions.token, token));
+    if (onlineUserId) {
+      await tx
+        .delete(sysOnlineUsers)
+        .where(eq(sysOnlineUsers.id, onlineUserId));
+    }
+  });
   if (onlineUserId) {
     await removeUserCredentialByOnlineUserId(onlineUserId);
-    await db.delete(sysOnlineUsers).where(eq(sysOnlineUsers.id, onlineUserId));
   }
 }
 
@@ -199,52 +242,57 @@ export async function forceOfflineByUsername(username: string) {
     ...new Set(
       onlineUsers
         .map((user) => user.userId)
-        .filter((uid): uid is number => typeof uid === 'number' && uid > 0),
+        .filter((uid): uid is number => typeof uid === "number" && uid > 0),
     ),
   ];
-  if (userIds.length > 0) {
-    const linked = await db
-      .select({ id: authUsers.id })
-      .from(authUsers)
-      .where(inArray(authUsers.legacyUserId, userIds));
-    const authUserIds = linked.map((row) => row.id);
-    if (authUserIds.length > 0) {
-      await db
-        .delete(authSessions)
-        .where(inArray(authSessions.userId, authUserIds));
+
+  await db.transaction(async (tx) => {
+    if (userIds.length > 0) {
+      const linked = await tx
+        .select({ id: authUsers.id })
+        .from(authUsers)
+        .where(inArray(authUsers.legacyUserId, userIds));
+      const authUserIds = linked.map((row) => row.id);
+      if (authUserIds.length > 0) {
+        await tx
+          .delete(authSessions)
+          .where(inArray(authSessions.userId, authUserIds));
+      }
     }
-  }
+    await tx
+      .delete(sysOnlineUsers)
+      .where(eq(sysOnlineUsers.username, username));
+  });
 
   for (const user of onlineUsers) {
     await removeUserCredentialByOnlineUserId(user.id);
   }
-
-  await db.delete(sysOnlineUsers).where(eq(sysOnlineUsers.username, username));
 }
 
 export async function forceOfflineByUserId(userId: number) {
   const db = await getDb();
-  const linked = await db
-    .select({ id: authUsers.id })
-    .from(authUsers)
-    .where(eq(authUsers.legacyUserId, userId));
-  const authUserIds = linked.map((row) => row.id);
-  if (authUserIds.length > 0) {
-    await db
-      .delete(authSessions)
-      .where(inArray(authSessions.userId, authUserIds));
-  }
-
   const onlineUsers = await db
     .select({ id: sysOnlineUsers.id })
     .from(sysOnlineUsers)
     .where(eq(sysOnlineUsers.userId, userId));
 
+  await db.transaction(async (tx) => {
+    const linked = await tx
+      .select({ id: authUsers.id })
+      .from(authUsers)
+      .where(eq(authUsers.legacyUserId, userId));
+    const authUserIds = linked.map((row) => row.id);
+    if (authUserIds.length > 0) {
+      await tx
+        .delete(authSessions)
+        .where(inArray(authSessions.userId, authUserIds));
+    }
+    await tx.delete(sysOnlineUsers).where(eq(sysOnlineUsers.userId, userId));
+  });
+
   for (const user of onlineUsers) {
     await removeUserCredentialByOnlineUserId(user.id);
   }
-
-  await db.delete(sysOnlineUsers).where(eq(sysOnlineUsers.userId, userId));
 }
 
 export async function deleteSystemLogs(ids: number[]) {
@@ -277,6 +325,15 @@ export async function clearLoginLogs() {
   await db.delete(sysLoginLogs);
 }
 
+function parseJsonSafe(raw: string | null | undefined): unknown {
+  if (!raw) return null;
+  try {
+    return redactSensitiveFields(JSON.parse(raw));
+  } catch {
+    return raw;
+  }
+}
+
 export async function getSystemLogDetail(id: number) {
   const db = await getDb();
   const [log] = await db
@@ -285,47 +342,57 @@ export async function getSystemLogDetail(id: number) {
     .where(eq(sysSystemLogs.id, id))
     .limit(1);
 
-  if (!log) return null;
+  if (!log) {
+    throw new NotFoundException("System log not found");
+  }
 
-  // 查询详情表中的请求头和响应头
   const [detail] = await db
     .select()
     .from(sysSystemLogDetails)
     .where(eq(sysSystemLogDetails.logId, id))
     .limit(1);
 
-  let reqHeaders = { Authorization: 'Bearer ***', 'Content-Type': 'application/json' };
-  let resHeaders = { 'Content-Type': 'application/json' };
-  let resBody = null;
+  let reqHeaders: Record<string, string> = {};
+  let resHeaders: Record<string, string> = {};
+  let resBody: unknown = null;
 
   if (detail) {
-    try { reqHeaders = JSON.parse(detail.requestHeaders || '{}'); } catch {}
-    try { resHeaders = JSON.parse(detail.responseHeaders || '{}'); } catch {}
-    resBody = detail.responseBody
-      ? (() => { try { return JSON.parse(detail.responseBody); } catch { return detail.responseBody; } })()
-      : null;
+    try {
+      reqHeaders = redactHeaders(
+        JSON.parse(detail.requestHeaders || "{}") as Record<string, string>,
+      );
+    } catch {
+      reqHeaders = {};
+    }
+    try {
+      resHeaders = redactHeaders(
+        JSON.parse(detail.responseHeaders || "{}") as Record<string, string>,
+      );
+    } catch {
+      resHeaders = {};
+    }
+    resBody = parseJsonSafe(detail.responseBody);
   }
 
   return {
     id: log.id,
     userId: log.userId ?? 0,
-    username: log.username || '',
-    level: log.status !== null ? (log.status === 1 ? 1 : log.status === 0 ? 3 : 1) : 1,
-    module: log.module || '',
-    url: log.requestUrl || '',
-    method: (log.requestMethod || 'GET').toUpperCase(),
-    ip: log.ip || '',
-    address: log.address || '',
-    system: log.system || '',
-    browser: log.browser || '',
+    username: log.username || "",
+    level:
+      log.status !== null ? (log.status === 1 ? 1 : log.status === 0 ? 3 : 1) : 1,
+    module: log.module || "",
+    url: log.requestUrl || "",
+    method: (log.requestMethod || "GET").toUpperCase(),
+    ip: log.ip || "",
+    address: log.address || "",
+    system: log.system || "",
+    browser: log.browser || "",
     takesTime: log.takesTime ?? 0,
     responseHeaders: resHeaders,
     responseBody: resBody,
     requestHeaders: reqHeaders,
-    requestBody: log.requestParams
-      ? (() => { try { return JSON.parse(log.requestParams); } catch { return log.requestParams; } })()
-      : null,
-    traceId: `trace-${log.id}-${Date.now()}`,
-    requestTime: log.createdAt,
+    requestBody: parseJsonSafe(detail?.requestBody ?? log.requestParams),
+    traceId: detail?.traceId || `trace-${log.id}`,
+    requestTime: toIsoTimestamp(log.createdAt),
   };
 }

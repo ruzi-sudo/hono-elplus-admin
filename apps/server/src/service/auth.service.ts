@@ -8,6 +8,14 @@ import {
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
 } from "../auth";
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+  ServiceUnavailableException,
+  UnauthorizedException,
+} from "../common/exception";
 import { getDb } from "../db";
 import {
   authAccounts,
@@ -39,9 +47,9 @@ export function formatExpires(expiresAt: Date): string {
 
 function parseUserAgentInfo(ua: string): { browser: string; system: string } {
   const browserMatch = ua.match(/(Chrome|Firefox|Safari|Edge|Opera)\/[\d.]+/);
-  const browser = browserMatch ? browserMatch[0] : "未知";
+  const browser = browserMatch ? browserMatch[0] : "Unknown";
   const systemMatch = ua.match(/\(([^)]+)\)/);
-  let system = "未知";
+  let system = "Unknown";
   if (systemMatch) {
     const raw = systemMatch[1];
     if (/Windows NT/.test(raw)) system = "Windows";
@@ -92,7 +100,7 @@ async function recordFailedLoginLog(
         .catch(() => {});
     }
   } catch {
-    /* 非关键 */
+    /* best-effort login audit */
   }
 }
 
@@ -101,11 +109,9 @@ function assertPasswordPolicy(password: string): void {
     password.length < PASSWORD_MIN_LENGTH ||
     password.length > PASSWORD_MAX_LENGTH
   ) {
-    throw {
-      code: 10001,
-      message: `密码长度必须为 ${PASSWORD_MIN_LENGTH}-${PASSWORD_MAX_LENGTH} 位`,
-      status: 400,
-    };
+    throw new BadRequestException(
+      `Password length must be between ${PASSWORD_MIN_LENGTH} and ${PASSWORD_MAX_LENGTH} characters`,
+    );
   }
 }
 
@@ -124,14 +130,14 @@ async function persistPasswordAndRevokeSessions(
       .where(eq(sysUsers.id, userId))
       .limit(1);
     if (!user) {
-      throw { code: 10003, message: "用户不存在", status: 404 };
+      throw new NotFoundException("User not found");
     }
 
     if (
       currentPassword !== undefined &&
       !(await bcrypt.compare(currentPassword, user.password))
     ) {
-      throw { code: 10001, message: "当前密码不正确", status: 400 };
+      throw new BadRequestException("Current password is incorrect");
     }
 
     const now = new Date();
@@ -219,7 +225,9 @@ async function issueBetterAuthSession(
       },
     });
     if (!signedUp.token) {
-      throw { code: 10002, message: "Better Auth 会话创建失败", status: 500 };
+      throw new ServiceUnavailableException(
+        "Failed to create authentication session",
+      );
     }
     return signedUp.token;
   }
@@ -272,7 +280,9 @@ async function issueBetterAuthSession(
     body: { email, password, rememberMe: true },
   });
   if (!signedIn.token) {
-    throw { code: 10002, message: "Better Auth 会话创建失败", status: 500 };
+    throw new ServiceUnavailableException(
+      "Failed to create authentication session",
+    );
   }
   return signedIn.token;
 }
@@ -299,17 +309,17 @@ export async function login(
 
   if (!user) {
     void recordFailedLoginLog(username, 0, clientInfo);
-    throw { code: 10001, message: "用户名或密码错误", status: 400 };
+    throw new UnauthorizedException("Invalid username or password");
   }
   if (user.status !== 1) {
     void recordFailedLoginLog(username, user.id, clientInfo);
-    throw { code: 10001, message: "账号已停用", status: 400 };
+    throw new ForbiddenException("Account is disabled");
   }
 
   const valid = await bcrypt.compare(password, user.password);
   if (!valid) {
     void recordFailedLoginLog(username, user.id, clientInfo);
-    throw { code: 10001, message: "用户名或密码错误", status: 400 };
+    throw new UnauthorizedException("Invalid username or password");
   }
 
   const roles = await db
@@ -405,7 +415,6 @@ export async function login(
   let credentialStored = false;
   let onlineUserId: number | null = null;
 
-  // 记录在线用户
   try {
     const { browser, system } = parseUserAgentInfo(clientInfo?.ua || "");
     const ip = clientInfo?.ip || "127.0.0.1";
@@ -458,13 +467,17 @@ export async function login(
                 onlineUser?.id
                   ? addressDb
                       .update(sysOnlineUsers)
-                      .set({ address } as Partial<typeof sysOnlineUsers.$inferInsert>)
+                      .set({ address } as Partial<
+                        typeof sysOnlineUsers.$inferInsert
+                      >)
                       .where(eq(sysOnlineUsers.id, onlineUser.id))
                   : Promise.resolve(),
                 loginLog?.id
                   ? addressDb
                       .update(sysLoginLogs)
-                      .set({ address } as Partial<typeof sysLoginLogs.$inferInsert>)
+                      .set({ address } as Partial<
+                        typeof sysLoginLogs.$inferInsert
+                      >)
                       .where(eq(sysLoginLogs.id, loginLog.id))
                   : Promise.resolve(),
               ]),
@@ -474,7 +487,7 @@ export async function login(
         .catch(() => {});
     }
   } catch {
-    /* 非关键 */
+    /* handled below if credential storage failed */
   }
 
   if (!credentialStored) {
@@ -483,7 +496,9 @@ export async function login(
         .delete(sysOnlineUsers)
         .where(eq(sysOnlineUsers.id, onlineUserId));
     }
-    throw { code: 10002, message: "登录凭证写入失败，请稍后重试", status: 500 };
+    throw new ServiceUnavailableException(
+      "Failed to persist session credentials, please try again",
+    );
   }
 
   return {
@@ -508,11 +523,11 @@ export async function register(
 ) {
   assertPasswordPolicy(password);
   if (password !== confirmPassword) {
-    throw { code: 10001, message: "两次输入的密码不一致", status: 400 };
+    throw new BadRequestException("Passwords do not match");
   }
 
   const db = await getDb();
-  const hashedPassword = await bcrypt.hash(password, 10);
+  const hashedPassword = await bcrypt.hash(password, PASSWORD_HASH_ROUNDS);
 
   return db.transaction(async (tx) => {
     const [existingUser] = await tx
@@ -521,7 +536,7 @@ export async function register(
       .where(eq(sysUsers.username, username))
       .limit(1);
     if (existingUser) {
-      throw { code: 10001, message: "用户名已存在", status: 400 };
+      throw new ConflictException("Username already exists");
     }
 
     const [result] = await tx.insert(sysUsers).values({
@@ -548,12 +563,12 @@ export async function register(
 
 export async function refreshToken(token: string, request: Request) {
   if (!token) {
-    throw { code: 10001, message: "请求参数缺失或格式不正确", status: 400 };
+    throw new BadRequestException("Refresh token is required");
   }
 
   const oldCredential = await getUserCredentialByRefreshToken(token);
   if (!oldCredential) {
-    throw { code: 10001, message: "登录状态已过期，请重新登录", status: 401 };
+    throw new UnauthorizedException("Session expired, please sign in again");
   }
 
   const db = await getDb();
@@ -567,7 +582,7 @@ export async function refreshToken(token: string, request: Request) {
     await db
       .delete(sysOnlineUsers)
       .where(eq(sysOnlineUsers.id, oldCredential.onlineUserId));
-    throw { code: 10002, message: "账号不存在或已停用", status: 401 };
+    throw new UnauthorizedException("Account does not exist or is disabled");
   }
 
   const auth = await getAuth(request);
@@ -575,7 +590,7 @@ export async function refreshToken(token: string, request: Request) {
     headers: new Headers({ Authorization: `Bearer ${token}` }),
   });
   if (!session || Number(session.user.legacyUserId) !== oldCredential.userId) {
-    throw { code: 10002, message: "登录状态已过期，请重新登录", status: 401 };
+    throw new UnauthorizedException("Session expired, please sign in again");
   }
 
   const replaced = await replaceUserCredential(oldCredential, {
@@ -586,7 +601,9 @@ export async function refreshToken(token: string, request: Request) {
     refreshToken: token,
   });
   if (!replaced) {
-    throw { code: 10002, message: "登录凭证刷新失败，请重新登录", status: 500 };
+    throw new ServiceUnavailableException(
+      "Failed to refresh session credentials, please sign in again",
+    );
   }
 
   return {
@@ -597,4 +614,3 @@ export async function refreshToken(token: string, request: Request) {
     ),
   };
 }
-

@@ -6,13 +6,19 @@ const MAX_READ_BODY_BYTES = 64 * 1024;
 
 const SENSITIVE_FIELDS = new Set([
   "password",
-  "confirmPassword",
-  "currentPassword",
-  "newPassword",
-  "oldPassword",
-  "accessToken",
-  "refreshToken",
+  "confirmpassword",
+  "currentpassword",
+  "newpassword",
+  "oldpassword",
+  "accesstoken",
+  "refreshtoken",
   "token",
+  "secret",
+  "secretkey",
+  "apikey",
+  "accesskey",
+  "authorization",
+  "x-api-key",
 ]);
 
 export function formatLocalTimestamp(date = new Date()): string {
@@ -37,7 +43,7 @@ export function redactSensitiveData(value: unknown): unknown {
   return Object.fromEntries(
     Object.entries(value).map(([key, nestedValue]) => [
       key,
-      SENSITIVE_FIELDS.has(key)
+      SENSITIVE_FIELDS.has(key.toLowerCase())
         ? "[REDACTED]"
         : redactSensitiveData(nestedValue),
     ]),

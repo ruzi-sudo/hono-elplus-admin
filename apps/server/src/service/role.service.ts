@@ -1,5 +1,13 @@
-import { eq, like, and, count, asc, desc, inArray } from "drizzle-orm";
+import { eq, like, and, count, asc, desc, inArray, type SQL } from "drizzle-orm";
 import type { MySql2Database } from "drizzle-orm/mysql2";
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  isDuplicateKeyError,
+  NotFoundException,
+} from "../common/exception";
+import { buildPagination, toIsoTimestamp } from "../common/schemas";
 import { getDb } from "../db";
 import {
   sysRoles,
@@ -11,17 +19,48 @@ import {
   sysRoleApiPermissions,
 } from "../db/schema";
 import type * as schema from "../db/schema";
-import { ForbiddenException, ParamsException } from "../common/exception";
 import type { AuthenticatedUser } from "../middlewares/auth";
 import { isSystemAdmin } from "../middlewares/rbac";
-import { resolveSort } from "./list-sort";
+import { parseSort } from "./list-sort";
 import { isReachableHomePage } from "./home-page";
 
 const PROTECTED_ROLE_CODES = new Set(["admin", "common"]);
 
+export interface RoleDto {
+  id: number;
+  name: string;
+  code: string;
+  status: number;
+  remark: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+function mapRole(row: {
+  id: number;
+  name: string;
+  code: string;
+  status: number | null;
+  remark: string | null;
+  createdAt: Date | null;
+  updatedAt: Date | null;
+}): RoleDto {
+  return {
+    id: row.id,
+    name: row.name,
+    code: row.code,
+    status: row.status ?? 1,
+    remark: row.remark || "",
+    createdAt: toIsoTimestamp(row.createdAt),
+    updatedAt: toIsoTimestamp(row.updatedAt),
+  };
+}
+
 function assertMutableRole(code: string): void {
   if (PROTECTED_ROLE_CODES.has(code)) {
-    throw new ParamsException("系统内置角色不允许修改");
+    throw new ForbiddenException(
+      "Built-in system roles cannot be modified or deleted",
+    );
   }
 }
 
@@ -54,7 +93,10 @@ async function getUserApiPermissionIds(
   const rows = await db
     .select({ apiPermissionId: sysRoleApiPermissions.apiPermissionId })
     .from(sysRoleApiPermissions)
-    .innerJoin(sysUserRoles, eq(sysRoleApiPermissions.roleId, sysUserRoles.roleId))
+    .innerJoin(
+      sysUserRoles,
+      eq(sysRoleApiPermissions.roleId, sysUserRoles.roleId),
+    )
     .innerJoin(sysRoles, eq(sysRoleApiPermissions.roleId, sysRoles.id))
     .innerJoin(
       sysApiPermissions,
@@ -77,7 +119,9 @@ async function assertValidHomePage(
 ): Promise<void> {
   if (homePageId === null) return;
   if (!menuIds.includes(homePageId)) {
-    throw new ParamsException("角色首页必须包含在菜单权限中");
+    throw new BadRequestException(
+      "Role home page must be included in granted menus",
+    );
   }
 
   const allPages = await db
@@ -93,7 +137,9 @@ async function assertValidHomePage(
     .from(sysPages);
 
   if (!isReachableHomePage(homePageId, allPages)) {
-    throw new ParamsException("角色首页必须是已启用、可见且可访问的页面");
+    throw new BadRequestException(
+      "Role home page must be an active, visible, and reachable page",
+    );
   }
 }
 
@@ -130,11 +176,11 @@ export async function assertRolesAssignable(
     .from(sysRoles)
     .where(inArray(sysRoles.id, uniqueRoleIds));
   if (roles.length !== uniqueRoleIds.length) {
-    throw new ParamsException("角色不存在");
+    throw new BadRequestException("One or more specified roles do not exist");
   }
   if (isSystemAdmin(user)) return;
   if (roles.some((role) => PROTECTED_ROLE_CODES.has(role.code))) {
-    throw new ForbiddenException("无权分配系统内置角色");
+    throw new ForbiddenException("Cannot assign built-in system roles");
   }
 
   await assertRoleGrantsAssignable(db, user.userId, uniqueRoleIds);
@@ -164,7 +210,9 @@ async function assertRoleGrantsAssignable(
   ]);
 
   if (targetPageRows.some((row) => !allowedPageIds.has(row.pageId))) {
-    throw new ForbiddenException("只能分配自身已有页面权限范围内的角色");
+    throw new ForbiddenException(
+      "Cannot manage or assign a role with broader menu permissions",
+    );
   }
 
   if (
@@ -172,17 +220,18 @@ async function assertRoleGrantsAssignable(
       (row) => !allowedApiPermissionIds.has(row.apiPermissionId),
     )
   ) {
-    throw new ForbiddenException("只能分配自身已有接口权限范围内的角色");
+    throw new ForbiddenException(
+      "Cannot manage or assign a role with broader API permissions",
+    );
   }
 }
 
 export async function listAllRoles() {
   const db = await getDb();
-  const roles = await db
+  return db
     .select({ id: sysRoles.id, name: sysRoles.name })
     .from(sysRoles)
     .orderBy(desc(sysRoles.id));
-  return roles;
 }
 
 export async function listApiPermissionRoles() {
@@ -248,8 +297,17 @@ export async function createApiPermission(input: {
   status?: number;
 }) {
   const db = await getDb();
-  const [result] = await db.insert(sysApiPermissions).values(input);
-  return { id: result.insertId };
+  try {
+    const [result] = await db.insert(sysApiPermissions).values(input);
+    return { id: Number(result.insertId) };
+  } catch (err) {
+    if (isDuplicateKeyError(err)) {
+      throw new ConflictException(
+        "API permission code or method/path already exists",
+      );
+    }
+    throw err;
+  }
 }
 
 export async function updateApiPermission(input: {
@@ -265,32 +323,70 @@ export async function updateApiPermission(input: {
 }) {
   const db = await getDb();
   const { id, ...changes } = input;
-  await db.transaction(async (tx) => {
-    const [current] = await tx
-      .select({ method: sysApiPermissions.method, path: sysApiPermissions.path })
-      .from(sysApiPermissions)
-      .where(eq(sysApiPermissions.id, id))
-      .for("update");
-    if (!current) throw new ParamsException("接口权限不存在");
-    const repointsEndpoint =
-      (changes.method !== undefined && changes.method !== current.method) ||
-      (changes.path !== undefined && changes.path !== current.path);
-    if (repointsEndpoint) {
-      const [grant] = await tx
-        .select({ id: sysRoleApiPermissions.id })
-        .from(sysRoleApiPermissions)
-        .where(eq(sysRoleApiPermissions.apiPermissionId, id))
-        .limit(1);
-      if (grant) {
-        throw new ParamsException("已分配的接口权限不能修改请求方法或路径");
+  try {
+    await db.transaction(async (tx) => {
+      const [current] = await tx
+        .select({
+          method: sysApiPermissions.method,
+          path: sysApiPermissions.path,
+        })
+        .from(sysApiPermissions)
+        .where(eq(sysApiPermissions.id, id))
+        .for("update");
+      if (!current) {
+        throw new NotFoundException("API permission not found");
       }
-    }
 
-    await tx
-      .update(sysApiPermissions)
-      .set({ ...changes, updatedAt: new Date() })
-      .where(eq(sysApiPermissions.id, id));
-  });
+      const repointsEndpoint =
+        (changes.method !== undefined && changes.method !== current.method) ||
+        (changes.path !== undefined && changes.path !== current.path);
+      if (repointsEndpoint) {
+        const [grant] = await tx
+          .select({ id: sysRoleApiPermissions.id })
+          .from(sysRoleApiPermissions)
+          .where(eq(sysRoleApiPermissions.apiPermissionId, id))
+          .limit(1);
+        if (grant) {
+          throw new ConflictException(
+            "Cannot change method or path for an assigned API permission",
+          );
+        }
+      }
+
+      await tx
+        .update(sysApiPermissions)
+        .set({ ...changes, updatedAt: new Date() })
+        .where(eq(sysApiPermissions.id, id));
+    });
+  } catch (err) {
+    if (isDuplicateKeyError(err)) {
+      throw new ConflictException(
+        "API permission code or method/path already exists",
+      );
+    }
+    throw err;
+  }
+
+  const [updated] = await db
+    .select({
+      id: sysApiPermissions.id,
+      code: sysApiPermissions.code,
+      name: sysApiPermissions.name,
+      module: sysApiPermissions.module,
+      method: sysApiPermissions.method,
+      path: sysApiPermissions.path,
+      description: sysApiPermissions.description,
+      sort: sysApiPermissions.sort,
+      status: sysApiPermissions.status,
+    })
+    .from(sysApiPermissions)
+    .where(eq(sysApiPermissions.id, id))
+    .limit(1);
+
+  if (!updated) {
+    throw new NotFoundException("API permission not found");
+  }
+  return updated;
 }
 
 export async function getRoleMenuIds(roleId: number) {
@@ -300,7 +396,9 @@ export async function getRoleMenuIds(roleId: number) {
     .from(sysRoles)
     .where(eq(sysRoles.id, roleId))
     .limit(1);
-  if (!role) throw { code: 10003, message: "角色不存在", status: 404 };
+  if (!role) {
+    throw new NotFoundException("Role not found");
+  }
 
   const rows = await db
     .select({ pageId: sysRolePages.pageId })
@@ -320,7 +418,9 @@ export async function getRoleApiPermissionIds(roleId: number) {
     .from(sysRoles)
     .where(eq(sysRoles.id, roleId))
     .limit(1);
-  if (!role) throw { code: 10003, message: "角色不存在", status: 404 };
+  if (!role) {
+    throw new NotFoundException("Role not found");
+  }
 
   const rows = await db
     .select({ apiPermissionId: sysRoleApiPermissions.apiPermissionId })
@@ -330,25 +430,53 @@ export async function getRoleApiPermissionIds(roleId: number) {
   return { apiPermissionIds: rows.map((row) => row.apiPermissionId) };
 }
 
+export async function getRoleById(id: number): Promise<RoleDto> {
+  const db = await getDb();
+  const [row] = await db
+    .select({
+      id: sysRoles.id,
+      name: sysRoles.name,
+      code: sysRoles.code,
+      status: sysRoles.status,
+      remark: sysRoles.remark,
+      createdAt: sysRoles.createdAt,
+      updatedAt: sysRoles.updatedAt,
+    })
+    .from(sysRoles)
+    .where(eq(sysRoles.id, id))
+    .limit(1);
+
+  if (!row) {
+    throw new NotFoundException("Role not found");
+  }
+
+  return mapRole(row);
+}
+
 export async function listRoles(params: {
   name?: string;
   status?: number;
-  code?: string | string[];
-  pageNum: number;
-  pageSize: number;
-  sortBy?: string;
-  sortOrder?: string;
+  code?: string;
+  page: number;
+  limit: number;
+  sort?: string;
 }) {
   const db = await getDb();
-  const { pageNum, pageSize } = params;
+  const { page, limit } = params;
 
-  const conditions = [];
+  const conditions: SQL[] = [];
   if (params.name) conditions.push(like(sysRoles.name, `%${params.name}%`));
-  if (params.status !== undefined && params.status !== null)
+  if (params.status !== undefined && params.status !== null) {
     conditions.push(eq(sysRoles.status, params.status));
+  }
   if (params.code) {
-    const codes = Array.isArray(params.code) ? params.code : [params.code];
-    conditions.push(inArray(sysRoles.code, codes));
+    const codes = params.code
+      .split(",")
+      .map((part) => part.trim())
+      .filter(Boolean);
+    if (codes.length > 0) {
+      conditions.push(inArray(sysRoles.code, codes));
+    }
   }
 
   const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
@@ -358,8 +486,8 @@ export async function listRoles(params: {
     .from(sysRoles)
     .where(whereClause);
 
-  const offset = (pageNum - 1) * pageSize;
-  const sort = resolveSort(params.sortBy, params.sortOrder, ["createTime"], "id");
+  const offset = (page - 1) * limit;
+  const sort = parseSort(params.sort, ["createdAt"], "id");
   const roles = await db
     .select({
       id: sysRoles.id,
@@ -367,8 +495,8 @@ export async function listRoles(params: {
       code: sysRoles.code,
       status: sysRoles.status,
       remark: sysRoles.remark,
-      createTime: sysRoles.createdAt,
-      updateTime: sysRoles.updatedAt,
+      createdAt: sysRoles.createdAt,
+      updatedAt: sysRoles.updatedAt,
     })
     .from(sysRoles)
     .where(whereClause)
@@ -382,20 +510,13 @@ export async function listRoles(params: {
         ? []
         : [sort.direction === "asc" ? asc(sysRoles.id) : desc(sysRoles.id)]),
     )
-    .limit(pageSize)
+    .limit(limit)
     .offset(offset);
 
-  const list = roles.map((r) => ({
-    id: r.id,
-    name: r.name,
-    code: r.code,
-    status: r.status ?? 1,
-    remark: r.remark || "",
-    createTime: r.createTime ? new Date(r.createTime).getTime() : Date.now(),
-    updateTime: r.updateTime ? new Date(r.updateTime).getTime() : Date.now(),
-  }));
-
-  return { list, total, pageSize, currentPage: pageNum };
+  return {
+    items: roles.map(mapRole),
+    pagination: buildPagination(page, limit, total),
+  };
 }
 
 export async function createRole(params: {
@@ -407,7 +528,7 @@ export async function createRole(params: {
   const db = await getDb();
 
   if (PROTECTED_ROLE_CODES.has(params.code)) {
-    throw new ParamsException("角色标识为系统保留值");
+    throw new BadRequestException("Role code is reserved by the system");
   }
 
   const [existing] = await db
@@ -416,7 +537,7 @@ export async function createRole(params: {
     .where(eq(sysRoles.code, params.code))
     .limit(1);
   if (existing) {
-    throw { code: 10001, message: "角色标识已存在", status: 400 };
+    throw new ConflictException("Role code already exists");
   }
 
   const [result] = await db.insert(sysRoles).values({
@@ -438,7 +559,7 @@ export async function updateRole(
     remark?: string;
   },
   user: AuthenticatedUser,
-) {
+): Promise<RoleDto> {
   const db = await getDb();
   const { id, ...changes } = params;
   await db.transaction(async (tx) => {
@@ -448,13 +569,13 @@ export async function updateRole(
       .where(eq(sysRoles.id, id))
       .for("update");
     if (!existing) {
-      throw { code: 10003, message: "角色不存在", status: 404 };
+      throw new NotFoundException("Role not found");
     }
     assertMutableRole(existing.code);
 
     if (changes.code !== undefined && changes.code !== existing.code) {
       if (PROTECTED_ROLE_CODES.has(changes.code)) {
-        throw new ParamsException("角色标识为系统保留值");
+        throw new BadRequestException("Role code is reserved by the system");
       }
       const [sameCode] = await tx
         .select({ id: sysRoles.id })
@@ -462,11 +583,10 @@ export async function updateRole(
         .where(eq(sysRoles.code, changes.code))
         .limit(1);
       if (sameCode && sameCode.id !== id) {
-        throw new ParamsException("角色标识已存在");
+        throw new ConflictException("Role code already exists");
       }
     }
 
-    // Any modification (enabling, disabling, renaming) of a role outside actor's grant scope is forbidden.
     if (!isSystemAdmin(user)) {
       await assertRoleGrantsAssignable(tx, user.userId, [id]);
     }
@@ -478,6 +598,8 @@ export async function updateRole(
         .where(eq(sysRoles.id, id));
     }
   });
+
+  return getRoleById(id);
 }
 
 export async function deleteRole(id: number, user: AuthenticatedUser) {
@@ -490,7 +612,7 @@ export async function deleteRole(id: number, user: AuthenticatedUser) {
       .where(eq(sysRoles.id, id))
       .for("update");
     if (!existing) {
-      throw { code: 10003, message: "角色不存在", status: 404 };
+      throw new NotFoundException("Role not found");
     }
 
     assertMutableRole(existing.code);
@@ -511,18 +633,16 @@ export async function deleteRole(id: number, user: AuthenticatedUser) {
 }
 
 async function ensureFallbackRole(db: any) {
-  // 查出所有无角色的用户
   const hasRoleRows = await db
     .select({ userId: sysUserRoles.userId })
     .from(sysUserRoles);
-  const hasRoleIds = [...new Set(hasRoleRows.map((r) => r.userId))];
+  const hasRoleIds = [...new Set(hasRoleRows.map((r: { userId: number }) => r.userId))];
   const allUsers = await db.select({ id: sysUsers.id }).from(sysUsers);
   const orphanUserIds = allUsers
-    .filter((u) => !hasRoleIds.includes(u.id))
-    .map((u) => u.id);
+    .filter((u: { id: number }) => !hasRoleIds.includes(u.id))
+    .map((u: { id: number }) => u.id);
   if (orphanUserIds.length === 0) return;
 
-  // 查找 common 角色（前端已禁用删除，肯定存在）
   const [commonRole] = await db
     .select({ id: sysRoles.id })
     .from(sysRoles)
@@ -548,7 +668,9 @@ export async function saveRoleMenu(
       .from(sysRoles)
       .where(eq(sysRoles.id, id))
       .for("update");
-    if (!role) throw { code: 10003, message: "角色不存在", status: 404 };
+    if (!role) {
+      throw new NotFoundException("Role not found");
+    }
     assertMutableRole(role.code);
 
     const rows = await tx
@@ -563,7 +685,7 @@ export async function saveRoleMenu(
       existingIds,
       menuIds,
       editableIds,
-      "只能配置自身已有权限范围内的菜单",
+      "Cannot grant menu permissions outside your own scope",
     );
 
     if (added.length > 0) {
@@ -572,7 +694,7 @@ export async function saveRoleMenu(
         .from(sysPages)
         .where(inArray(sysPages.id, added));
       if (pages.length !== added.length) {
-        throw new ParamsException("菜单权限中包含不存在的页面");
+        throw new BadRequestException("Menu grants contain non-existent page IDs");
       }
     }
 
@@ -582,12 +704,16 @@ export async function saveRoleMenu(
         role.homePageId !== null &&
         !editableIds.has(role.homePageId)
       ) {
-        throw new ForbiddenException("无权清空超出自身权限范围的角色首页");
+        throw new ForbiddenException(
+          "Cannot clear a role home page outside your own scope",
+        );
       }
     } else {
       if (editableIds && !editableIds.has(homePageId)) {
         if (homePageId !== role.homePageId) {
-          throw new ForbiddenException("只能设置自身已有权限范围内的角色首页");
+          throw new ForbiddenException(
+            "Cannot set a role home page outside your own scope",
+          );
         }
       } else {
         const finalIds = new Set(existingIds);
@@ -627,14 +753,15 @@ export async function saveRoleApiPermissions(
       .where(eq(sysRoles.id, id))
       .for("update");
     if (!role) {
-      throw { code: 10003, message: "角色不存在", status: 404 };
+      throw new NotFoundException("Role not found");
     }
     if (PROTECTED_ROLE_CODES.has(role.code) && !isSystemAdmin(user)) {
-      throw new ForbiddenException("只有超级管理员可以修改系统内置角色的接口权限");
+      throw new ForbiddenException(
+        "Only administrators can update built-in role API permissions",
+      );
     }
 
     const requestedIds = [...new Set(apiPermissionIds)];
-    // Serialize with catalog edits before deciding which endpoint IDs to grant.
     const definitions =
       requestedIds.length > 0
         ? await tx
@@ -654,10 +781,12 @@ export async function saveRoleApiPermissions(
       rows.map((row) => row.apiPermissionId),
       requestedIds,
       editableIds,
-      "只能配置自身已有权限范围内的接口",
+      "Cannot grant API permissions outside your own scope",
     );
     if (definitions.length !== requestedIds.length) {
-      throw new ParamsException("接口权限中包含不存在的权限");
+      throw new BadRequestException(
+        "API permissions contain non-existent permission IDs",
+      );
     }
 
     if (removed.length > 0) {

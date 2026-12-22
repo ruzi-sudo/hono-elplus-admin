@@ -27,7 +27,10 @@ export function evaluateUserManagementGuard(
   const targetIsAdmin = input.targetRoleCodes.includes("admin");
 
   if (input.action === "delete" && targetIsAdmin) {
-    return { allowed: false, message: "系统超级管理员账号不允许删除" };
+    return {
+      allowed: false,
+      message: "Built-in administrator account cannot be deleted",
+    };
   }
 
   if (
@@ -38,8 +41,8 @@ export function evaluateUserManagementGuard(
       allowed: false,
       message:
         input.action === "delete"
-          ? "不能删除当前登录账号"
-          : "不能停用当前登录账号",
+          ? "Cannot delete the current signed-in account"
+          : "Cannot disable the current signed-in account",
     };
   }
 
@@ -48,11 +51,17 @@ export function evaluateUserManagementGuard(
   }
 
   if (targetIsAdmin) {
-    return { allowed: false, message: "无权操作超级管理员账号" };
+    return {
+      allowed: false,
+      message: "Cannot manage an administrator account",
+    };
   }
 
   if (input.targetPageIds.some((pageId) => !input.actorPageIds.has(pageId))) {
-    return { allowed: false, message: "无权操作权限高于自身的用户" };
+    return {
+      allowed: false,
+      message: "Cannot manage a user with broader permissions",
+    };
   }
 
   if (
@@ -60,7 +69,10 @@ export function evaluateUserManagementGuard(
       (apiPermissionId) => !input.actorApiPermissionIds.has(apiPermissionId),
     )
   ) {
-    return { allowed: false, message: "无权操作权限高于自身的用户" };
+    return {
+      allowed: false,
+      message: "Cannot manage a user with broader permissions",
+    };
   }
 
   return { allowed: true };
