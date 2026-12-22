@@ -77,15 +77,11 @@ const onSubmit = async (formEl: FormInstance) => {
   await formEl.validate(async (valid) => {
     if (!valid) return;
     try {
-      const { code, message: msg } = await updateMine({
+      await updateMine({
         username: userInfos.username,
         email: userInfos.email,
         remark: userInfos.description,
       });
-      if (code !== 0) {
-        message(msg || "更新信息失败", { type: "error" });
-        return;
-      }
       const storedUser = storageLocal().getItem<DataInfo<number>>(userKey);
       if (storedUser?.username && storedUser.username !== userInfos.username) {
         storageLocal().removeItem(getAsyncRoutesCacheKey(storedUser.username));
@@ -116,14 +112,10 @@ const handleResetPassword = async () => {
   await passwordFormRef.value.validate(async (valid) => {
     if (!valid) return;
     try {
-      const { code, message: msg } = await resetMinePassword({
+      await resetMinePassword({
         currentPassword: passwordForm.currentPassword,
         password: passwordForm.password,
       });
-      if (code !== 0) {
-        message(msg || "重置密码失败", { type: "error" });
-        return;
-      }
       message("密码已更新，请重新登录", { type: "success" });
       passwordDialogVisible.value = false;
       useUserStoreHook().clearLoginState();
@@ -135,8 +127,8 @@ const handleResetPassword = async () => {
 
 onMounted(async () => {
   try {
-    const { code, data } = await getMine();
-    if (code === 0) {
+    const { data } = await getMine();
+    if (data) {
       Object.assign(userInfos, data);
       userInfos.description = data.description || data.remark || "";
     }

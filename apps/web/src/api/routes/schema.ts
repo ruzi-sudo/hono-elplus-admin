@@ -19,11 +19,12 @@ export type AsyncRoute = {
 };
 
 export type Result<T> = {
-  code: number;
-  message: string;
   data: T;
 };
 
-export type AsyncRoutesResult = Result<AsyncRoute[]> & {
-  forbiddenPaths?: string[];
+export type AsyncRoutesData = {
+  routes: AsyncRoute[];
+  forbiddenPaths: string[];
 };
+
+export type AsyncRoutesResult = Result<AsyncRoutesData>;

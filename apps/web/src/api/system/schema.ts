@@ -1,29 +1,33 @@
 export type Result<T = Record<string, unknown>> = {
-  code: number;
-  message: string;
   data: T;
 };
 
-export type ResultTable<T> = Result<{
-  list: T[];
+export type PaginationMeta = {
+  page: number;
+  limit: number;
   total: number;
-  pageSize: number;
-  currentPage: number;
-}>;
+  totalPages: number;
+  hasNext: boolean;
+  hasPrev: boolean;
+};
+
+export type ResultTable<T> = {
+  data: T[];
+  pagination: PaginationMeta;
+};
 
 export type SortOrder = "asc" | "desc";
 
 export type IdResult = Result<{ id: number }>;
-export type OperationResult = Result<Record<string, unknown>>;
 
 export type UserListQuery = {
+  q?: string;
   username?: string;
   status?: number | string;
   email?: string | null;
-  sortBy?: "createTime";
-  sortOrder?: SortOrder;
-  pageNum?: number;
-  pageSize?: number;
+  sort?: string;
+  page?: number;
+  limit?: number;
 };
 
 export type UserListItem = {
@@ -34,7 +38,7 @@ export type UserListItem = {
   roleIds: number[];
   roles: string[];
   remark: string;
-  createTime: number;
+  createdAt: string;
 };
 
 export type CreateUserRequest = {
@@ -66,10 +70,9 @@ export type RoleListQuery = {
   name?: string;
   status?: number | string;
   code?: string | string[];
-  sortBy?: "createTime";
-  sortOrder?: SortOrder;
-  pageNum?: number;
-  pageSize?: number;
+  sort?: string;
+  page?: number;
+  limit?: number;
 };
 
 export type RoleListItem = {
@@ -78,8 +81,8 @@ export type RoleListItem = {
   code: string;
   status: number;
   remark: string;
-  createTime: number;
-  updateTime: number;
+  createdAt: string;
+  updatedAt: string;
 };
 
 export type CreateRoleRequest = {
@@ -214,10 +217,9 @@ export type MonitorListQuery = {
   username?: string;
   status?: number | string;
   module?: string;
-  sortBy?: "loginTime" | "requestTime";
-  sortOrder?: SortOrder;
-  pageNum?: number;
-  pageSize?: number;
+  sort?: string;
+  page?: number;
+  limit?: number;
 };
 
 export type OnlineUser = {
@@ -263,7 +265,4 @@ export type SystemLogDetail = SystemLog & {
   traceId: string;
 };
 
-export type SystemLogDetailResult = {
-  code: number;
-  message: string;
-} & SystemLogDetail;
+export type SystemLogDetailResult = Result<SystemLogDetail>;

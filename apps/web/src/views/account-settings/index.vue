@@ -36,9 +36,13 @@ const panes = [
 const witchPane = ref("profile");
 
 onMounted(async () => {
-  const { code, data } = await getMine();
-  if (code === 0) {
-    userInfo.value = data;
+  try {
+    const { data } = await getMine();
+    if (data) {
+      userInfo.value = data;
+    }
+  } catch {
+    /* ignore initial load errors handled in Profile */
   }
 });
 </script>

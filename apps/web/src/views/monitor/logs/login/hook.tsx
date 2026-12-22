@@ -4,7 +4,7 @@ import { getKeyList } from "@pureadmin/utils";
 import { getLoginLogsList, deleteLoginLogs, clearLoginLogs } from "@/api/system";
 import { usePublicHooks } from "@/views/system/hooks";
 import type { PaginationProps } from "@pureadmin/table";
-import { type Ref, reactive, ref, onMounted, toRaw } from "vue";
+import { type Ref, reactive, ref, onMounted } from "vue";
 
 export function useRole(tableRef: Ref) {
   const form = reactive({
@@ -130,14 +130,10 @@ export function useRole(tableRef: Ref) {
     const ids = getKeyList(curSelected, "id");
     if (!ids.length) return message("请先选择要删除的日志", { type: "warning" });
     try {
-      const { code, message: msg } = await deleteLoginLogs({ ids });
-      if (code === 0) {
-        message(`已删除 ${ids.length} 条日志`, { type: "success" });
-        tableRef.value.getTableRef().clearSelection();
-        onSearch();
-      } else {
-        message(msg || "删除失败", { type: "error" });
-      }
+      await deleteLoginLogs({ ids });
+      message(`已删除 ${ids.length} 条日志`, { type: "success" });
+      tableRef.value.getTableRef().clearSelection();
+      onSearch();
     } catch (error: any) {
       message(error?.message || "删除失败", { type: "error" });
     }
@@ -146,13 +142,9 @@ export function useRole(tableRef: Ref) {
   /** 清空日志 */
   async function clearAll() {
     try {
-      const { code, message: msg } = await clearLoginLogs();
-      if (code === 0) {
-        message("已清空所有登录日志", { type: "success" });
-        onSearch();
-      } else {
-        message(msg || "清空失败", { type: "error" });
-      }
+      await clearLoginLogs();
+      message("已清空所有登录日志", { type: "success" });
+      onSearch();
     } catch (error: any) {
       message(error?.message || "清空失败", { type: "error" });
     }
@@ -161,24 +153,21 @@ export function useRole(tableRef: Ref) {
   async function onSearch() {
     loading.value = true;
     try {
-      const {
-        code,
-        data,
-        message: msg,
-      } = await getLoginLogsList({
-        ...toRaw(form),
-        ...sortState,
-        pageNum: pagination.currentPage,
-        pageSize: pagination.pageSize,
+      const sort =
+        sortState.sortBy && sortState.sortOrder
+          ? `${sortState.sortBy},${sortState.sortOrder}`
+          : undefined;
+      const { data, pagination: pageInfo } = await getLoginLogsList({
+        username: form.username,
+        status: form.status,
+        sort,
+        page: pagination.currentPage,
+        limit: pagination.pageSize,
       });
-      if (code === 0) {
-        dataList.value = data.list;
-        pagination.total = data.total;
-        pagination.pageSize = data.pageSize;
-        pagination.currentPage = data.currentPage;
-      } else {
-        message(msg || "查询登录日志失败", { type: "error" });
-      }
+      dataList.value = data;
+      pagination.total = pageInfo.total;
+      pagination.pageSize = pageInfo.limit;
+      pagination.currentPage = pageInfo.page;
     } catch (error: any) {
       message(error?.message || "查询登录日志失败", { type: "error" });
     } finally {

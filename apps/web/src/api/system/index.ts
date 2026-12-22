@@ -12,18 +12,17 @@ import type {
   MenuItem,
   MonitorListQuery,
   OnlineUser,
-  OperationResult,
   ResetUserPasswordRequest,
   Result,
   ResultTable,
+  RoleApiPermissionResult,
   RoleListItem,
   RoleListQuery,
   RoleMenuItem,
+  RoleMenuPermissionResult,
   RoleMenuRequest,
-  RoleApiPermissionResult,
   RoleOption,
   RolePermissionRequest,
-  RoleMenuPermissionResult,
   SystemLog,
   SystemLogDetailResult,
   UpdateMenuRequest,
@@ -35,221 +34,246 @@ import type {
   UserRoleIdsRequest,
 } from "./schema";
 
+function compactQueryParams(
+  query?: Record<string, unknown>,
+): Record<string, string | number | boolean> | undefined {
+  if (!query) return undefined;
+  const params: Record<string, string | number | boolean> = {};
+  for (const [key, value] of Object.entries(query)) {
+    if (value === undefined || value === null || value === "") continue;
+    if (Array.isArray(value)) {
+      const joined = value
+        .map((item) => String(item).trim())
+        .filter(Boolean)
+        .join(",");
+      if (joined) params[key] = joined;
+      continue;
+    }
+    if (
+      typeof value === "string" ||
+      typeof value === "number" ||
+      typeof value === "boolean"
+    ) {
+      params[key] = value;
+    }
+  }
+  return params;
+}
+
 /** 获取系统管理-用户管理列表 */
-export const getUserList = (data?: UserListQuery) => {
-  return http.request<ResultTable<UserListItem>>("post", "/api/user", { data });
+export const getUserList = (query?: UserListQuery) => {
+  return http.request<ResultTable<UserListItem>>("get", "/api/v1/users", {
+    params: compactQueryParams(query),
+  });
 };
 
 /** 新增用户 */
 export const createUser = (data: CreateUserRequest) => {
-  return http.request<IdResult>("post", "/api/user/create", { data });
+  return http.request<IdResult>("post", "/api/v1/users", { data });
 };
 
 /** 修改用户 */
-export const updateUser = (data: UpdateUserRequest) => {
-  return http.request<OperationResult>("post", "/api/user/update", { data });
+export const updateUser = ({ id, ...data }: UpdateUserRequest) => {
+  return http.request<Result<UserListItem>>("patch", `/api/v1/users/${id}`, {
+    data,
+  });
 };
 
 /** 删除用户 */
-export const deleteUser = (data: UserIdRequest) => {
-  return http.request<OperationResult>("post", "/api/user/delete", { data });
+export const deleteUser = ({ id }: UserIdRequest) => {
+  return http.request<void>("delete", `/api/v1/users/${id}`);
 };
 
 /** 批量删除用户 */
 export const batchDeleteUser = (data: BatchUserRequest) => {
-  return http.request<OperationResult>("post", "/api/user/batch-delete", {
-    data,
-  });
+  return http.request<void>("delete", "/api/v1/users", { data });
 };
 
 /** 重置密码 */
-export const resetPassword = (data: ResetUserPasswordRequest) => {
-  return http.request<OperationResult>("post", "/api/user/reset-password", {
-    data,
+export const resetPassword = ({ id, password }: ResetUserPasswordRequest) => {
+  return http.request<void>("put", `/api/v1/users/${id}/password`, {
+    data: { password },
   });
 };
 
-/** 系统管理-用户管理-获取所有角色列表 */
+/** 系统管理-用户管理-获取所有角色选项 */
 export const getAllRoleList = () => {
-  return http.request<Result<RoleOption[]>>("get", "/api/list-all-role");
+  return http.request<Result<RoleOption[]>>("get", "/api/v1/roles/options");
 };
 
-/** 系统管理-用户管理-根据userId，获取对应角色id列表（userId：用户id） */
-export const getRoleIds = (data: UserRoleIdsRequest) => {
-  return http.request<Result<number[]>>("post", "/api/list-role-ids", { data });
+/** 系统管理-用户管理-根据 userId 获取对应角色 ID 列表 */
+export const getRoleIds = ({ userId }: UserRoleIdsRequest) => {
+  return http.request<Result<number[]>>("get", `/api/v1/users/${userId}/roles`);
 };
 
 /** 获取系统管理-角色管理列表 */
-export const getRoleList = (data?: RoleListQuery) => {
-  return http.request<ResultTable<RoleListItem>>("post", "/api/role", { data });
+export const getRoleList = (query?: RoleListQuery) => {
+  return http.request<ResultTable<RoleListItem>>("get", "/api/v1/roles", {
+    params: compactQueryParams(query),
+  });
 };
 
 /** 新增角色 */
 export const createRole = (data: CreateRoleRequest) => {
-  return http.request<IdResult>("post", "/api/role/create", { data });
+  return http.request<IdResult>("post", "/api/v1/roles", { data });
 };
 
 /** 修改角色 */
-export const updateRole = (data: UpdateRoleRequest) => {
-  return http.request<OperationResult>("post", "/api/role/update", { data });
-};
-
-/** 删除角色 */
-export const deleteRole = (data: UserIdRequest) => {
-  return http.request<OperationResult>("post", "/api/role/delete", { data });
-};
-
-/** 保存角色菜单权限 */
-export const saveRoleMenu = (data: RoleMenuRequest) => {
-  return http.request<OperationResult>("post", "/api/role/save-menu", { data });
-};
-
-/** 获取角色菜单权限ID */
-export const getRoleMenuIds = (data: RolePermissionRequest) => {
-  return http.request<RoleMenuPermissionResult>("post", "/api/role-menu-ids", {
+export const updateRole = ({ id, ...data }: UpdateRoleRequest) => {
+  return http.request<Result<RoleListItem>>("patch", `/api/v1/roles/${id}`, {
     data,
   });
 };
 
-/** 获取接口权限目录。 */
+/** 删除角色 */
+export const deleteRole = ({ id }: UserIdRequest) => {
+  return http.request<void>("delete", `/api/v1/roles/${id}`);
+};
+
+/** 保存角色菜单权限 */
+export const saveRoleMenu = ({ id, ...data }: RoleMenuRequest) => {
+  return http.request<void>("put", `/api/v1/roles/${id}/menus`, { data });
+};
+
+/** 获取角色菜单权限ID */
+export const getRoleMenuIds = ({ id }: RolePermissionRequest) => {
+  return http.request<RoleMenuPermissionResult>(
+    "get",
+    `/api/v1/roles/${id}/menus`,
+  );
+};
+
+/** 获取接口权限目录 */
 export const listApiPermissions = () => {
   return http.request<Result<ApiPermission[]>>(
     "get",
-    "/api/role-api-permissions",
+    "/api/v1/api-permissions",
   );
 };
 
 export const createApiPermission = (data: ApiPermissionDefinition) => {
-  return http.request<IdResult>("post", "/api/role-api-permissions/create", {
-    data,
-  });
+  return http.request<IdResult>("post", "/api/v1/api-permissions", { data });
 };
 
-export const updateApiPermission = (
-  data: Partial<ApiPermissionDefinition> & { id: number },
-) => {
-  return http.request<OperationResult>(
-    "post",
-    "/api/role-api-permissions/update",
+export const updateApiPermission = ({
+  id,
+  ...data
+}: Partial<ApiPermissionDefinition> & { id: number }) => {
+  return http.request<Result<Omit<ApiPermission, "assignable">>>(
+    "patch",
+    `/api/v1/api-permissions/${id}`,
     { data },
   );
 };
 
-/** 获取可配置的角色列表。 */
+/** 获取可配置接口权限的角色列表 */
 export const listApiPermissionRoles = () => {
   return http.request<ApiPermissionRolesResult>(
     "get",
-    "/api/role-api-permissions/roles",
+    "/api/v1/api-permissions/roles",
   );
 };
 
-/** 查询角色已分配的接口权限。 */
-export const getRoleApiPermissionIds = (data: RolePermissionRequest) => {
+/** 查询角色已分配的接口权限 */
+export const getRoleApiPermissionIds = ({ id }: RolePermissionRequest) => {
   return http.request<RoleApiPermissionResult>(
-    "post",
-    "/api/role-api-permission-ids",
-    { data },
+    "get",
+    `/api/v1/roles/${id}/api-permissions`,
   );
 };
 
-/** 保存角色接口权限。 */
-export const saveRoleApiPermissions = (data: {
+/** 保存角色接口权限 */
+export const saveRoleApiPermissions = ({
+  id,
+  apiPermissionIds,
+}: {
   id: number;
   apiPermissionIds: number[];
 }) => {
-  return http.request<OperationResult>(
-    "post",
-    "/api/role/save-api-permissions",
-    { data },
-  );
+  return http.request<void>("put", `/api/v1/roles/${id}/api-permissions`, {
+    data: { apiPermissionIds },
+  });
 };
 
 /** 获取系统管理-菜单管理列表 */
 export const getMenuList = () => {
-  return http.request<Result<MenuItem[]>>("post", "/api/menu");
+  return http.request<Result<MenuItem[]>>("get", "/api/v1/menus");
 };
 
 /** 新增菜单 */
 export const createMenu = (data: CreateMenuRequest) => {
-  return http.request<IdResult>("post", "/api/menu/create", { data });
+  return http.request<IdResult>("post", "/api/v1/menus", { data });
 };
 
 /** 修改菜单 */
-export const updateMenu = (data: UpdateMenuRequest) => {
-  return http.request<OperationResult>("post", "/api/menu/update", { data });
+export const updateMenu = ({ id, ...data }: UpdateMenuRequest) => {
+  return http.request<Result<MenuItem>>("patch", `/api/v1/menus/${id}`, {
+    data,
+  });
 };
 
 /** 删除菜单 */
-export const deleteMenu = (data: UserIdRequest) => {
-  return http.request<OperationResult>("post", "/api/menu/delete", { data });
+export const deleteMenu = ({ id }: UserIdRequest) => {
+  return http.request<void>("delete", `/api/v1/menus/${id}`);
 };
 
 /** 获取系统监控-在线用户列表 */
-export const getOnlineLogsList = (data?: MonitorListQuery) => {
-  return http.request<ResultTable<OnlineUser>>("post", "/api/online-logs", {
-    data,
+export const getOnlineLogsList = (query?: MonitorListQuery) => {
+  return http.request<ResultTable<OnlineUser>>("get", "/api/v1/online-users", {
+    params: compactQueryParams(query),
   });
 };
 
 /** 获取系统监控-登录日志列表 */
-export const getLoginLogsList = (data?: MonitorListQuery) => {
-  return http.request<ResultTable<LoginLog>>("post", "/api/login-logs", {
-    data,
+export const getLoginLogsList = (query?: MonitorListQuery) => {
+  return http.request<ResultTable<LoginLog>>("get", "/api/v1/login-logs", {
+    params: compactQueryParams(query),
   });
 };
 
 /** 获取系统监控-系统日志列表 */
-export const getSystemLogsList = (data?: MonitorListQuery) => {
-  return http.request<ResultTable<SystemLog>>("post", "/api/system-logs", {
-    data,
+export const getSystemLogsList = (query?: MonitorListQuery) => {
+  return http.request<ResultTable<SystemLog>>("get", "/api/v1/system-logs", {
+    params: compactQueryParams(query),
   });
 };
 
-/** 获取系统监控-系统日志-根据 id 查日志详情 */
-export const getSystemLogsDetail = (data: UserIdRequest) => {
+/** 获取系统监控-系统日志详情 */
+export const getSystemLogsDetail = ({ id }: UserIdRequest) => {
   return http.request<SystemLogDetailResult>(
-    "post",
-    "/api/system-logs-detail",
-    { data },
+    "get",
+    `/api/v1/system-logs/${id}`,
   );
 };
 
 /** 强退在线用户 */
-export const forceOffline = (data: UserIdRequest) => {
-  return http.request<OperationResult>(
-    "post",
-    "/api/online-logs/force-offline",
-    { data },
-  );
+export const forceOffline = ({ id }: UserIdRequest) => {
+  return http.request<void>("delete", `/api/v1/online-users/${id}`);
 };
 
 /** 删除系统日志 */
 export const deleteSystemLogs = (data: BatchUserRequest) => {
-  return http.request<OperationResult>("post", "/api/system-logs/delete", {
-    data,
-  });
+  return http.request<void>("delete", "/api/v1/system-logs/batch", { data });
 };
 
 /** 清空系统日志 */
 export const clearSystemLogs = () => {
-  return http.request<OperationResult>("post", "/api/system-logs/clear");
+  return http.request<void>("delete", "/api/v1/system-logs");
 };
 
 /** 删除登录日志 */
 export const deleteLoginLogs = (data: BatchUserRequest) => {
-  return http.request<OperationResult>("post", "/api/login-logs/delete", {
-    data,
-  });
+  return http.request<void>("delete", "/api/v1/login-logs/batch", { data });
 };
 
 /** 清空登录日志 */
 export const clearLoginLogs = () => {
-  return http.request<OperationResult>("post", "/api/login-logs/clear");
+  return http.request<void>("delete", "/api/v1/login-logs");
 };
 
-/** 获取角色管理-权限-菜单权限 */
+/** 获取角色管理-权限-菜单选项 */
 export const getRoleMenu = () => {
-  return http.request<Result<RoleMenuItem[]>>("post", "/api/role-menu");
+  return http.request<Result<RoleMenuItem[]>>("get", "/api/v1/menus/options");
 };
 
 export type * from "./schema";

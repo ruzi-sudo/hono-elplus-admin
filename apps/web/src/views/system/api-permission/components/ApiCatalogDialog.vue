@@ -127,10 +127,11 @@ async function save() {
   };
 
   try {
-    const result = form.id
-      ? await updateApiPermission({ id: form.id, ...payload })
-      : await createApiPermission(payload);
-    if (result.code !== 0) throw new Error(result.message || "接口目录保存失败");
+    if (form.id) {
+      await updateApiPermission({ id: form.id, ...payload });
+    } else {
+      await createApiPermission(payload);
+    }
     visible.value = false;
     message("接口目录保存成功", { type: "success" });
     emit("saved");

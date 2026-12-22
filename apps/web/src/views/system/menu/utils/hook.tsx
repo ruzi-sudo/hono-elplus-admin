@@ -17,32 +17,25 @@ import { useRenderIcon } from "@/components/ReIcon/src/hooks";
 import { cloneDeep, isAllEmpty, deviceDetection } from "@pureadmin/utils";
 import { usePublicHooks } from "../../hooks";
 
-const ROLE_HOME_PAGE_IN_USE = "ROLE_HOME_PAGE_IN_USE";
-
 async function handleMenuOperationError(
   error: any,
   title: string,
   fallbackMessage: string,
 ) {
   let errorMessage = error?.message || fallbackMessage;
-  if (error?.data?.reason !== ROLE_HOME_PAGE_IN_USE) {
+  const isRoleHomePageConflict =
+    error?.code === 409 &&
+    typeof errorMessage === "string" &&
+    errorMessage.includes("role home page");
+  if (!isRoleHomePageConflict) {
     message(errorMessage, { type: "error" });
     return;
   }
 
-  const assignments = error?.data?.assignments;
-  if (Array.isArray(assignments) && assignments.length > 0) {
-    const visibleAssignments = assignments
-      .slice(0, 5)
-      .map(
-        (item) =>
-          `“${transformI18n(item.pageTitle)}”（角色：${item.roleName}）`,
-      )
-      .join("、");
-    const hiddenCount = assignments.length - 5;
-    const suffix = hiddenCount > 0 ? `等 ${assignments.length} 项` : "";
-    errorMessage = `${visibleAssignments}${suffix}已被设置为角色首页，请先在角色权限中取消首页设置`;
-  }
+  errorMessage = errorMessage.replace(
+    /"(menus\.[^"]+)"/g,
+    (_, key) => `"${transformI18n(key)}"`,
+  );
 
   try {
     await ElMessageBox.alert(errorMessage, title, {
@@ -211,8 +204,8 @@ export function useMenu() {
 
   async function onSearch() {
     loading.value = true;
-    const { code, data } = await getMenuList(); // 这里是返回一维数组结构，前端自行处理成树结构，返回格式要求：唯一id加父节点parentId，parentId取父节点id
-    if (code === 0) {
+    try {
+      const { data } = await getMenuList(); // 这里是返回一维数组结构，前端自行处理成树结构，返回格式要求：唯一id加父节点parentId，parentId取父节点id
       const menuData = Array.isArray(data) ? data : [];
       flatMenuList.value = menuData;
       let newData = menuData;
@@ -220,11 +213,13 @@ export function useMenu() {
         newData = filterMenusWithAncestors(newData, form.title);
       }
       dataList.value = handleTree(newData);
+    } catch (error: any) {
+      message(error?.message || "查询菜单列表失败", { type: "error" });
+    } finally {
+      setTimeout(() => {
+        loading.value = false;
+      }, 500);
     }
-
-    setTimeout(() => {
-      loading.value = false;
-    }, 500);
   }
 
   function filterMenusWithAncestors(list, keyword: string) {
@@ -306,24 +301,12 @@ export function useMenu() {
         try {
           const payload = buildMenuPayload(curData);
           if (title === "新增") {
-            const result = await createMenu(payload);
-            if (result.code !== 0) {
-              await handleMenuOperationError(result, "创建失败", "创建失败");
-              return;
-            }
+            await createMenu(payload);
             message(`已新增菜单 ${transformI18n(payload.title)}`, {
               type: "success",
             });
           } else {
-            const result = await updateMenu({ id: row?.id, ...payload });
-            if (result.code !== 0) {
-              await handleMenuOperationError(
-                result,
-                payload.status === 0 ? "无法停用菜单" : "修改失败",
-                "修改失败",
-              );
-              return;
-            }
+            await updateMenu({ id: row?.id, ...payload });
             message(`已修改菜单 ${transformI18n(payload.title)}`, {
               type: "success",
             });
@@ -349,11 +332,7 @@ export function useMenu() {
 
   async function handleDelete(row) {
     try {
-      const result = await deleteMenu({ id: row.id });
-      if (result.code !== 0) {
-        await handleMenuOperationError(result, "无法删除菜单", "删除失败");
-        return;
-      }
+      await deleteMenu({ id: row.id });
       message(`已删除菜单 ${transformI18n(row.title)}`, { type: "success" });
       onSearch();
     } catch (error) {
@@ -366,15 +345,7 @@ export function useMenu() {
     const newStatus = Number(value);
     switchLoadMap.value[row.id] = { loading: true };
     try {
-      const result = await updateMenu({ id: row.id, status: newStatus });
-      if (result.code !== 0) {
-        await handleMenuOperationError(
-          result,
-          newStatus === 0 ? "无法停用菜单" : "操作失败",
-          "操作失败",
-        );
-        return;
-      }
+      await updateMenu({ id: row.id, status: newStatus });
       row.status = newStatus;
       message(newStatus === 1 ? "已启用" : "已停用", { type: "success" });
     } catch (error) {

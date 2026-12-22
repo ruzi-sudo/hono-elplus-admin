@@ -41,8 +41,8 @@ export function useRoleApiGrants() {
     try {
       const result = await getRoleApiPermissionIds({ id: nextRole.id });
       if (version !== requestVersion) return;
-      if (result.code !== 0 || !Array.isArray(result.data?.apiPermissionIds)) {
-        throw new Error(result.message || "接口授权加载失败");
+      if (!Array.isArray(result.data?.apiPermissionIds)) {
+        throw new Error("接口授权加载失败");
       }
       const ids = new Set(result.data.apiPermissionIds);
       selectedIds.value = ids;
@@ -78,8 +78,7 @@ export function useRoleApiGrants() {
     saving.value = true;
     saveError.value = "";
     try {
-      const result = await saveRoleApiPermissions({ id: role.value.id, apiPermissionIds: [...ids] });
-      if (result.code !== 0) throw new Error(result.message || "接口授权保存失败");
+      await saveRoleApiPermissions({ id: role.value.id, apiPermissionIds: [...ids] });
       savedIds.value = ids;
       return true;
     } catch (cause) {

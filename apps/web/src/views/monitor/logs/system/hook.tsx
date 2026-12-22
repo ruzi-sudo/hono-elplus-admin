@@ -3,7 +3,7 @@ import Detail from "./detail.vue";
 import { message } from "@/utils/message";
 import { addDialog } from "@/components/ReDialog";
 import type { PaginationProps } from "@pureadmin/table";
-import { type Ref, reactive, ref, onMounted, toRaw } from "vue";
+import { type Ref, reactive, ref, onMounted } from "vue";
 import { getKeyList, useCopyToClipboard } from "@pureadmin/utils";
 import { getSystemLogsList, getSystemLogsDetail, deleteSystemLogs, clearSystemLogs } from "@/api/system";
 import Info from "~icons/ri/question-line";
@@ -191,14 +191,10 @@ export function useRole(tableRef: Ref) {
     const ids = getKeyList(curSelected, "id");
     if (!ids.length) return message("请先选择要删除的日志", { type: "warning" });
     try {
-      const { code, message: msg } = await deleteSystemLogs({ ids });
-      if (code === 0) {
-        message(`已删除 ${ids.length} 条日志`, { type: "success" });
-        tableRef.value.getTableRef().clearSelection();
-        onSearch();
-      } else {
-        message(msg || "删除失败", { type: "error" });
-      }
+      await deleteSystemLogs({ ids });
+      message(`已删除 ${ids.length} 条日志`, { type: "success" });
+      tableRef.value.getTableRef().clearSelection();
+      onSearch();
     } catch (error: any) {
       message(error?.message || "删除失败", { type: "error" });
     }
@@ -207,13 +203,9 @@ export function useRole(tableRef: Ref) {
   /** 清空日志 */
   async function clearAll() {
     try {
-      const { code, message: msg } = await clearSystemLogs();
-      if (code === 0) {
-        message("已清空所有系统日志", { type: "success" });
-        onSearch();
-      } else {
-        message(msg || "清空失败", { type: "error" });
-      }
+      await clearSystemLogs();
+      message("已清空所有系统日志", { type: "success" });
+      onSearch();
     } catch (error: any) {
       message(error?.message || "清空失败", { type: "error" });
     }
@@ -221,14 +213,14 @@ export function useRole(tableRef: Ref) {
 
   function onDetail(row) {
     getSystemLogsDetail({ id: row.id })
-      .then((res) => {
+      .then(({ data }) => {
         addDialog({
           title: "系统日志详情",
           fullscreen: true,
           hideFooter: true,
           contentRenderer: () => Detail,
           props: {
-            data: [res],
+            data: [data],
           },
         });
       })
@@ -240,24 +232,20 @@ export function useRole(tableRef: Ref) {
   async function onSearch() {
     loading.value = true;
     try {
-      const {
-        code,
-        data,
-        message: msg,
-      } = await getSystemLogsList({
-        ...toRaw(form),
-        ...sortState,
-        pageNum: pagination.currentPage,
-        pageSize: pagination.pageSize,
+      const sort =
+        sortState.sortBy && sortState.sortOrder
+          ? `${sortState.sortBy},${sortState.sortOrder}`
+          : undefined;
+      const { data, pagination: pageInfo } = await getSystemLogsList({
+        module: form.module,
+        sort,
+        page: pagination.currentPage,
+        limit: pagination.pageSize,
       });
-      if (code === 0) {
-        dataList.value = data.list;
-        pagination.total = data.total;
-        pagination.pageSize = data.pageSize;
-        pagination.currentPage = data.currentPage;
-      } else {
-        message(msg || "查询系统日志失败", { type: "error" });
-      }
+      dataList.value = data;
+      pagination.total = pageInfo.total;
+      pagination.pageSize = pageInfo.limit;
+      pagination.currentPage = pageInfo.page;
     } catch (error: any) {
       message(error?.message || "查询系统日志失败", { type: "error" });
     } finally {

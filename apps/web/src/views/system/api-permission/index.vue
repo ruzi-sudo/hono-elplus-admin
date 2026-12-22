@@ -130,7 +130,7 @@ async function loadRoles() {
   try {
     const result = await listApiPermissionRoles();
     if (version !== rolesRequestVersion) return;
-    if (result.code !== 0 || !Array.isArray(result.data)) throw new Error(result.message || "角色列表加载失败");
+    if (!Array.isArray(result.data)) throw new Error("角色列表加载失败");
     roles.value = result.data;
     if (!role.value && result.data.length) await load(result.data[0]);
   } catch (cause) {
@@ -147,7 +147,7 @@ async function loadCatalog() {
   try {
     const result = await listApiPermissions();
     if (version !== catalogRequestVersion) return;
-    if (result.code !== 0 || !Array.isArray(result.data)) throw new Error(result.message || "接口目录加载失败");
+    if (!Array.isArray(result.data)) throw new Error("接口目录加载失败");
     catalog.value = result.data;
   } catch (cause) {
     if (version === catalogRequestVersion) catalogError.value = errorMessage(cause, "接口目录加载失败");

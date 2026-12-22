@@ -110,7 +110,11 @@ class PureHttp {
           return config;
         }
         /** 请求白名单，放置一些不需要`token`的接口（通过设置请求白名单，防止`token`过期后再请求造成的死循环问题） */
-        const whiteList = ["/api/refresh-token", "/api/login", "/api/register"];
+        const whiteList = [
+          "/api/v1/auth/tokens",
+          "/api/v1/auth/sessions",
+          "/api/v1/auth/registrations",
+        ];
         return whiteList.some((url) => config.url.endsWith(url))
           ? config
           : new Promise((resolve, reject) => {
@@ -187,22 +191,43 @@ class PureHttp {
           PureHttp.initConfig.beforeResponseCallback(response);
           return response.data;
         }
-        if (response.data?.code === 10002) {
-          PureHttp.redirectToLogin(response.data?.message);
-          return Promise.reject(response.data);
-        }
         return response.data;
       },
       (error: PureHttpError) => {
         const $error = error;
         $error.isCancelRequest = Axios.isCancel($error);
-        // 对于有响应体的错误（如 400/401），透传 response.data 方便上层使用 message
+        // 统一提取 RESTful 扁平 { code, message } 错误响应结构
         if ($error.response?.data) {
-          const data = $error.response.data as any;
-          if ($error.response.status === 401 || data?.code === 10002) {
-            PureHttp.redirectToLogin(data?.message);
+          const raw = $error.response.data as any;
+          const isStructuredError =
+            raw &&
+            typeof raw === "object" &&
+            typeof raw.code === "number" &&
+            typeof raw.message === "string";
+          const errorCode = isStructuredError
+            ? raw.code
+            : $error.response.status;
+          const errorMessage = isStructuredError
+            ? raw.message
+            : typeof raw?.message === "string"
+              ? raw.message
+              : undefined;
+          const requestUrl = $error.config?.url || "";
+          const isSignInRequest = requestUrl.endsWith("/api/v1/auth/sessions");
+          if (
+            !isSignInRequest &&
+            ($error.response.status === 401 || errorCode === 401)
+          ) {
+            PureHttp.redirectToLogin(errorMessage);
           }
-          return Promise.reject($error.response.data);
+          if (isStructuredError) {
+            return Promise.reject({
+              code: raw.code,
+              message: raw.message,
+              status: $error.response.status,
+            });
+          }
+          return Promise.reject(raw);
         }
         // 所有的响应异常 区分来源为取消请求/非取消请求
         return Promise.reject($error);

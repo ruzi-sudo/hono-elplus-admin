@@ -264,24 +264,24 @@ function initRouter() {
         return router;
       }
 
-      const { code, data, forbiddenPaths = [] } = await getAsyncRoutes();
-      if (code === 0 && Array.isArray(data)) {
-        handleAsyncRoutes(cloneDeep(data), forbiddenPaths);
-        if (key) {
-          storageLocal().setItem(key, { routes: data, forbiddenPaths });
-        }
-      } else {
-        handleAsyncRoutes([], forbiddenPaths);
+      const { data } = await getAsyncRoutes();
+      const routes = Array.isArray(data?.routes) ? data.routes : [];
+      const forbiddenPaths = Array.isArray(data?.forbiddenPaths)
+        ? data.forbiddenPaths
+        : [];
+      handleAsyncRoutes(cloneDeep(routes), forbiddenPaths);
+      if (key) {
+        storageLocal().setItem(key, { routes, forbiddenPaths });
       }
       return router;
     }
 
-    const { code, data, forbiddenPaths = [] } = await getAsyncRoutes();
-    if (code === 0 && Array.isArray(data)) {
-      handleAsyncRoutes(cloneDeep(data), forbiddenPaths);
-    } else {
-      handleAsyncRoutes([], forbiddenPaths);
-    }
+    const { data } = await getAsyncRoutes();
+    const routes = Array.isArray(data?.routes) ? data.routes : [];
+    const forbiddenPaths = Array.isArray(data?.forbiddenPaths)
+      ? data.forbiddenPaths
+      : [];
+    handleAsyncRoutes(cloneDeep(routes), forbiddenPaths);
     return router;
   };
 

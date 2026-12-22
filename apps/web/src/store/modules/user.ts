@@ -87,12 +87,12 @@ export const useUserStore = defineStore("pure-user", {
     async loginByUsername(data) {
       return new Promise<UserResult>((resolve, reject) => {
         getLogin(data)
-          .then((data) => {
-            if (data.code === 0) {
-              setToken(data.data);
-              resolve(data);
+          .then((res) => {
+            if (res?.data?.accessToken) {
+              setToken(res.data);
+              resolve(res);
             } else {
-              reject(data.message);
+              reject(new Error("Invalid authentication response"));
             }
           })
           .catch((error) => {
@@ -127,12 +127,12 @@ export const useUserStore = defineStore("pure-user", {
     async handRefreshToken(data) {
       return new Promise<RefreshTokenResult>((resolve, reject) => {
         refreshTokenApi(data)
-          .then((data) => {
-            if (data.code === 0) {
-              setToken(data.data);
-              resolve(data);
+          .then((res) => {
+            if (res?.data?.accessToken) {
+              setToken(res.data);
+              resolve(res);
             } else {
-              reject(data.message);
+              reject(new Error("Invalid token refresh response"));
             }
           })
           .catch((error) => {

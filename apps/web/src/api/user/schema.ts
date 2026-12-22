@@ -1,10 +1,8 @@
 export type Result<T> = {
-  code: number;
-  message: string;
   data: T;
 };
 
-export type OperationResult = Result<Record<string, never>>;
+export type IdResult = Result<{ id: number }>;
 
 export type LoginRequest = {
   username: string;

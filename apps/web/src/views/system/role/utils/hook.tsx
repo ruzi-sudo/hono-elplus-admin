@@ -71,7 +71,7 @@ export function useRole(treeRef: Ref) {
     currentPage: 1,
     background: true,
   });
-  const sortState = reactive<{ sortBy?: "createTime"; sortOrder?: "asc" | "desc" }>({});
+  const sortState = reactive<{ sortBy?: "createdAt"; sortOrder?: "asc" | "desc" }>({});
   const columns: TableColumnList = [
     {
       label: "角色编号",
@@ -110,12 +110,12 @@ export function useRole(treeRef: Ref) {
     },
     {
       label: "创建时间",
-      prop: "createTime",
+      prop: "createdAt",
       minWidth: 160,
       sortable: "custom",
       sortOrders: ["ascending", "descending"],
-      formatter: ({ createTime }) =>
-        dayjs(createTime).format("YYYY-MM-DD HH:mm:ss"),
+      formatter: ({ createdAt }) =>
+        dayjs(createdAt).format("YYYY-MM-DD HH:mm:ss"),
     },
     {
       label: "操作",
@@ -156,18 +156,13 @@ export function useRole(treeRef: Ref) {
       loading: true,
     };
     try {
-      const { code, message: msg } = await updateRole({
+      await updateRole({
         id: row.id,
         status: row.status,
       });
-      if (code === 0) {
-        message(`已${row.status === 0 ? "停用" : "启用"}${row.name}`, {
-          type: "success",
-        });
-      } else {
-        row.status === 0 ? (row.status = 1) : (row.status = 0);
-        message(msg || "修改角色状态失败", { type: "error" });
-      }
+      message(`已${row.status === 0 ? "停用" : "启用"}${row.name}`, {
+        type: "success",
+      });
     } catch (error: any) {
       row.status === 0 ? (row.status = 1) : (row.status = 0);
       message(error?.message || "修改角色状态失败", { type: "error" });
@@ -181,13 +176,9 @@ export function useRole(treeRef: Ref) {
 
   async function handleDelete(row) {
     try {
-      const { code, message: msg } = await deleteRole({ id: row.id });
-      if (code === 0) {
-        message(`已删除角色 ${row.name}`, { type: "success" });
-        onSearch();
-      } else {
-        message(msg || "删除失败", { type: "error" });
-      }
+      await deleteRole({ id: row.id });
+      message(`已删除角色 ${row.name}`, { type: "success" });
+      onSearch();
     } catch (error: any) {
       message(error?.message || "删除失败", { type: "error" });
     }
@@ -214,24 +205,20 @@ export function useRole(treeRef: Ref) {
   async function onSearch() {
     loading.value = true;
     try {
-      const {
-        code,
-        data,
-        message: msg,
-      } = await getRoleList({
+      const sort =
+        sortState.sortBy && sortState.sortOrder
+          ? `${sortState.sortBy},${sortState.sortOrder}`
+          : undefined;
+      const { data, pagination: pageInfo } = await getRoleList({
         ...toRaw(form),
-        ...sortState,
-        pageNum: pagination.currentPage,
-        pageSize: pagination.pageSize,
+        sort,
+        page: pagination.currentPage,
+        limit: pagination.pageSize,
       });
-      if (code === 0) {
-        dataList.value = data.list;
-        pagination.total = data.total;
-        pagination.pageSize = data.pageSize;
-        pagination.currentPage = data.currentPage;
-      } else {
-        message(msg || "查询角色列表失败", { type: "error" });
-      }
+      dataList.value = data;
+      pagination.total = pageInfo.total;
+      pagination.pageSize = pageInfo.limit;
+      pagination.currentPage = pageInfo.page;
     } catch (error: any) {
       message(error?.message || "查询角色列表失败", { type: "error" });
     } finally {
@@ -272,21 +259,13 @@ export function useRole(treeRef: Ref) {
           if (valid) {
             try {
               if (title === "新增") {
-                const { code, message: msg } = await createRole(curData);
-                if (code !== 0) {
-                  message(msg || "创建失败", { type: "error" });
-                  return;
-                }
+                await createRole(curData);
                 message(`已新增角色 ${curData.name}`, { type: "success" });
               } else {
-                const { code, message: msg } = await updateRole({
+                await updateRole({
                   id: curData.id,
                   ...curData,
                 });
-                if (code !== 0) {
-                  message(msg || "修改失败", { type: "error" });
-                  return;
-                }
                 message(`已修改角色 ${curData.name}`, { type: "success" });
               }
               done();
@@ -345,9 +324,9 @@ export function useRole(treeRef: Ref) {
   }
 
   async function loadMenuCatalog() {
-    const { code, data, message: msg } = await getRoleMenu();
-    if (code !== 0 || !Array.isArray(data)) {
-      throw new Error(msg || "菜单目录加载失败");
+    const { data } = await getRoleMenu();
+    if (!Array.isArray(data)) {
+      throw new Error("菜单目录加载失败");
     }
     treeIds.value = getKeyList(data, "id");
     treeData.value = handleTree(data);
@@ -377,13 +356,13 @@ export function useRole(treeRef: Ref) {
       // Don't reload a role from before a pending write has settled.
       if (pendingSave) await pendingSave.catch(() => undefined);
       if (requestId !== permissionRequest) return;
-      const [{ code, data, message: msg }] = await Promise.all([
+      const [{ data }] = await Promise.all([
         getRoleMenuIds({ id }),
         loadMenuCatalog(),
       ]);
       if (requestId !== permissionRequest) return;
-      if (code !== 0 || !Array.isArray(data?.menuIds)) {
-        throw new Error(msg || "菜单权限加载失败");
+      if (!Array.isArray(data?.menuIds)) {
+        throw new Error("菜单权限加载失败");
       }
       await nextTick();
       if (requestId !== permissionRequest) return;
@@ -433,9 +412,8 @@ export function useRole(treeRef: Ref) {
         homePageId: homePageId.value ?? null,
       });
       pendingSave = request;
-      const { code, message: msg } = await request;
+      await request;
       if (requestId !== permissionRequest) return;
-      if (code !== 0) throw new Error(msg || "菜单权限保存失败");
       message(`角色 ${row.name} 的菜单权限修改成功`, { type: "success" });
     } catch (error) {
       if (requestId === permissionRequest) {

@@ -61,7 +61,7 @@ export function useUser(tableRef: Ref) {
     currentPage: 1,
     background: true,
   });
-  const sortState = reactive<{ sortBy?: "createTime"; sortOrder?: "asc" | "desc" }>({});
+  const sortState = reactive<{ sortBy?: "createdAt"; sortOrder?: "asc" | "desc" }>({});
   const columns: TableColumnList = [
     {
       label: "勾选列", // 如果需要表格多选，此处label必须设置
@@ -142,11 +142,11 @@ export function useUser(tableRef: Ref) {
     {
       label: "创建时间",
       minWidth: 90,
-      prop: "createTime",
+      prop: "createdAt",
       sortable: "custom",
       sortOrders: ["ascending", "descending"],
-      formatter: ({ createTime }) =>
-        dayjs(createTime).format("YYYY-MM-DD HH:mm:ss"),
+      formatter: ({ createdAt }) =>
+        dayjs(createdAt).format("YYYY-MM-DD HH:mm:ss"),
     },
     {
       label: "操作",
@@ -204,16 +204,11 @@ export function useUser(tableRef: Ref) {
       loading: true,
     };
     try {
-      const { code, message: msg } = await updateUser({
+      await updateUser({
         id: row.id,
         status: row.status,
       });
-      if (code === 0) {
-        message("已成功修改用户状态", { type: "success" });
-      } else {
-        row.status === 0 ? (row.status = 1) : (row.status = 0);
-        message(msg || "修改用户状态失败", { type: "error" });
-      }
+      message("已成功修改用户状态", { type: "success" });
     } catch (error: any) {
       row.status === 0 ? (row.status = 1) : (row.status = 0);
       message(error?.message || "修改用户状态失败", { type: "error" });
@@ -227,13 +222,9 @@ export function useUser(tableRef: Ref) {
 
   async function handleDelete(row) {
     try {
-      const { code, message: msg } = await deleteUser({ id: row.id });
-      if (code === 0) {
-        message(`已删除用户 ${row.username}`, { type: "success" });
-        onSearch();
-      } else {
-        message(msg || "删除失败", { type: "error" });
-      }
+      await deleteUser({ id: row.id });
+      message(`已删除用户 ${row.username}`, { type: "success" });
+      onSearch();
     } catch (error: any) {
       message(error?.message || "删除失败", { type: "error" });
     }
@@ -278,14 +269,10 @@ export function useUser(tableRef: Ref) {
     if (!ids.length)
       return message("请先选择要删除的用户", { type: "warning" });
     try {
-      const { code, message: msg } = await batchDeleteUser({ ids });
-      if (code === 0) {
-        message(`已删除 ${ids.length} 个用户`, { type: "success" });
-        tableRef.value.getTableRef().clearSelection();
-        onSearch();
-      } else {
-        message(msg || "批量删除失败", { type: "error" });
-      }
+      await batchDeleteUser({ ids });
+      message(`已删除 ${ids.length} 个用户`, { type: "success" });
+      tableRef.value.getTableRef().clearSelection();
+      onSearch();
     } catch (error: any) {
       message(error?.message || "批量删除失败", { type: "error" });
     }
@@ -294,24 +281,20 @@ export function useUser(tableRef: Ref) {
   async function onSearch() {
     loading.value = true;
     try {
-      const {
-        code,
-        data,
-        message: msg,
-      } = await getUserList({
+      const sort =
+        sortState.sortBy && sortState.sortOrder
+          ? `${sortState.sortBy},${sortState.sortOrder}`
+          : undefined;
+      const { data, pagination: pageInfo } = await getUserList({
         ...toRaw(form),
-        ...sortState,
-        pageNum: pagination.currentPage,
-        pageSize: pagination.pageSize,
+        sort,
+        page: pagination.currentPage,
+        limit: pagination.pageSize,
       });
-      if (code === 0) {
-        dataList.value = data.list;
-        pagination.total = data.total;
-        pagination.pageSize = data.pageSize;
-        pagination.currentPage = data.currentPage;
-      } else {
-        message(msg || "查询用户列表失败", { type: "error" });
-      }
+      dataList.value = data;
+      pagination.total = pageInfo.total;
+      pagination.pageSize = pageInfo.limit;
+      pagination.currentPage = pageInfo.page;
     } catch (error: any) {
       message(error?.message || "查询用户列表失败", { type: "error" });
     } finally {
@@ -359,21 +342,13 @@ export function useUser(tableRef: Ref) {
             if (!canAssignRoles) delete payload.roleIds;
             try {
               if (title === "新增") {
-                const { code, message: msg } = await createUser(payload);
-                if (code !== 0) {
-                  message(msg || "创建失败", { type: "error" });
-                  return;
-                }
+                await createUser(payload);
                 message(`已新增用户 ${curData.username}`, { type: "success" });
               } else {
-                const { code, message: msg } = await updateUser({
+                await updateUser({
                   id: curData.id,
                   ...payload,
                 });
-                if (code !== 0) {
-                  message(msg || "修改失败", { type: "error" });
-                  return;
-                }
                 message(`已修改用户 ${curData.username}`, { type: "success" });
               }
               done();
@@ -457,14 +432,10 @@ export function useUser(tableRef: Ref) {
         ruleFormRef.value.validate(async (valid) => {
           if (valid) {
             try {
-              const { code, message: msg } = await resetPassword({
+              await resetPassword({
                 id: row.id,
                 password: pwdForm.newPwd,
               });
-              if (code !== 0) {
-                message(msg || "重置失败", { type: "error" });
-                return;
-              }
               message(`已成功重置 ${row.username} 用户的密码`, {
                 type: "success",
               });
