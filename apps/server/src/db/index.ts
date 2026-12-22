@@ -1,8 +1,9 @@
 import mysql from 'mysql2/promise';
-import { drizzle } from 'drizzle-orm/mysql2';
+import { drizzle, type MySql2Database } from 'drizzle-orm/mysql2';
 import * as schema from './schema';
 
 let pool: mysql.Pool | null = null;
+let dbInstance: MySql2Database<typeof schema> | null = null;
 
 interface DbConfig {
   host: string;
@@ -20,6 +21,10 @@ const defaultConfig: DbConfig = {
   database: process.env.DB_NAME || 'pureadmin',
 };
 
+function isSqlLogEnabled(): boolean {
+  return process.env.DB_LOG !== 'false';
+}
+
 export async function getDb() {
   if (!pool) {
     pool = mysql.createPool({
@@ -34,12 +39,20 @@ export async function getDb() {
       charset: 'utf8mb4',
     });
   }
-  return drizzle(pool, { schema, mode: 'default' });
+  if (!dbInstance) {
+    dbInstance = drizzle(pool, {
+      schema,
+      mode: 'default',
+      logger: isSqlLogEnabled(),
+    });
+  }
+  return dbInstance;
 }
 
 export async function closePool(): Promise<void> {
   if (pool) {
     await pool.end();
     pool = null;
+    dbInstance = null;
   }
 }

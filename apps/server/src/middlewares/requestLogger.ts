@@ -1,0 +1,188 @@
+import { randomUUID } from "node:crypto";
+import type { Context, Next } from "hono";
+
+const MAX_LOGGED_BODY_CHARS = 2000;
+const MAX_READ_BODY_BYTES = 64 * 1024;
+
+const SENSITIVE_FIELDS = new Set([
+  "password",
+  "confirmPassword",
+  "currentPassword",
+  "newPassword",
+  "oldPassword",
+  "accessToken",
+  "refreshToken",
+  "token",
+]);
+
+export function formatLocalTimestamp(date = new Date()): string {
+  const pad = (value: number) => String(value).padStart(2, "0");
+  const offsetMinutes = -date.getTimezoneOffset();
+  const sign = offsetMinutes >= 0 ? "+" : "-";
+  const absOffset = Math.abs(offsetMinutes);
+  const offsetHours = pad(Math.floor(absOffset / 60));
+  const offsetMins = pad(absOffset % 60);
+
+  return (
+    `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}` +
+    `T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}` +
+    `${sign}${offsetHours}:${offsetMins}`
+  );
+}
+
+export function redactSensitiveData(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(redactSensitiveData);
+  if (!value || typeof value !== "object") return value;
+
+  return Object.fromEntries(
+    Object.entries(value).map(([key, nestedValue]) => [
+      key,
+      SENSITIVE_FIELDS.has(key)
+        ? "[REDACTED]"
+        : redactSensitiveData(nestedValue),
+    ]),
+  );
+}
+
+export function truncateForLog(text: string, maxChars = MAX_LOGGED_BODY_CHARS): string {
+  if (text.length <= maxChars) return text;
+  return `${text.slice(0, maxChars)}...(truncated, total ${text.length} chars)`;
+}
+
+function formatPayloadText(raw: string, contentType: string): string {
+  if (!raw) return "{}";
+  if (contentType.includes("application/json")) {
+    try {
+      const parsed = JSON.parse(raw);
+      return truncateForLog(JSON.stringify(redactSensitiveData(parsed)));
+    } catch {
+      return truncateForLog(raw);
+    }
+  }
+  if (contentType.startsWith("text/plain") || contentType.includes("x-www-form-urlencoded")) {
+    return truncateForLog(raw);
+  }
+  return `[${contentType.split(";")[0] || "binary"} omitted]`;
+}
+
+async function readRequestParams(c: Context, url: URL): Promise<string> {
+  const queryEntries = Object.fromEntries(url.searchParams.entries());
+  const hasQuery = Object.keys(queryEntries).length > 0;
+
+  const contentType = c.req.header("content-type")?.toLowerCase() || "";
+  let bodyValue: unknown = undefined;
+
+  if (c.req.method !== "GET" && c.req.method !== "HEAD") {
+    if (contentType.startsWith("multipart/form-data")) {
+      bodyValue = "[multipart/form-data omitted]";
+    } else {
+      const contentLength = Number(c.req.header("content-length"));
+      if (Number.isFinite(contentLength) && contentLength > MAX_READ_BODY_BYTES) {
+        bodyValue = `[body omitted, ${contentLength} bytes]`;
+      } else {
+        try {
+          const raw = await c.req.raw.clone().text();
+          if (raw) {
+            if (contentType.includes("application/json")) {
+              bodyValue = redactSensitiveData(JSON.parse(raw));
+            } else {
+              bodyValue = truncateForLog(raw);
+            }
+          }
+        } catch {
+          bodyValue = "[unreadable body]";
+        }
+      }
+    }
+  }
+
+  if (hasQuery && bodyValue !== undefined) {
+    return truncateForLog(
+      JSON.stringify({
+        query: redactSensitiveData(queryEntries),
+        body: bodyValue,
+      }),
+    );
+  }
+  if (hasQuery) {
+    return truncateForLog(JSON.stringify(redactSensitiveData(queryEntries)));
+  }
+  if (bodyValue !== undefined) {
+    return typeof bodyValue === "string"
+      ? truncateForLog(bodyValue)
+      : truncateForLog(JSON.stringify(bodyValue));
+  }
+  return "{}";
+}
+
+async function readResponsePayload(res: Response): Promise<string> {
+  const contentType = res.headers.get("content-type")?.toLowerCase() || "";
+  if (
+    !contentType.includes("application/json") &&
+    !contentType.startsWith("text/plain")
+  ) {
+    return `[${contentType.split(";")[0] || "empty"} omitted]`;
+  }
+
+  const contentLength = Number(res.headers.get("content-length"));
+  if (Number.isFinite(contentLength) && contentLength > MAX_READ_BODY_BYTES) {
+    return `[response omitted, ${contentLength} bytes]`;
+  }
+
+  try {
+    const raw = await res.clone().text();
+    return formatPayloadText(raw, contentType);
+  } catch {
+    return "[unreadable response]";
+  }
+}
+
+function getLogLevel(status: number): "INFO " | "WARN " | "ERROR" {
+  if (status >= 500) return "ERROR";
+  if (status >= 400) return "WARN ";
+  return "INFO ";
+}
+
+/**
+ * 全局 HTTP 请求/响应控制台日志中间件
+ * 在路由执行前打印请求方法、路径、参数，执行后打印状态码、耗时与响应体。
+ */
+export async function requestLoggerMiddleware(c: Context, next: Next) {
+  if (c.req.method === "OPTIONS") {
+    await next();
+    return;
+  }
+
+  const start = Date.now();
+  const url = new URL(c.req.url);
+  const method = c.req.method;
+  const pathname = url.pathname;
+  const requestId =
+    c.req.header("x-request-id")?.trim() || randomUUID().slice(0, 8);
+  const paramsText = await readRequestParams(c, url);
+
+  console.log(
+    `${formatLocalTimestamp()} [INFO ]: [${requestId} ${method} ${pathname}]->[参数:${paramsText}]`,
+  );
+
+  try {
+    await next();
+  } catch (error) {
+    const duration = Date.now() - start;
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(
+      `${formatLocalTimestamp()} [ERROR]: [${requestId} ${method} ${pathname}]<-[耗时:${duration}ms 异常:${message}]`,
+    );
+    throw error;
+  }
+
+  const duration = Date.now() - start;
+  const status = c.res.status;
+  const level = getLogLevel(status);
+  const responseText = await readResponsePayload(c.res);
+  const logFn = status >= 500 ? console.error : status >= 400 ? console.warn : console.log;
+
+  logFn(
+    `${formatLocalTimestamp()} [${level}]: [${requestId} ${method} ${pathname}]<-[状态:${status} 耗时:${duration}ms 响应:${responseText}]`,
+  );
+}
