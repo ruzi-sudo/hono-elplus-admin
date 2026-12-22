@@ -1,0 +1,30 @@
+{
+  "name": "@hono-elplus-admin/database",
+  "version": "7.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit --skipLibCheck",
+    "test": "pnpm build && node --experimental-strip-types --test tests/*.test.ts",
+    "clean": "rimraf dist"
+  },
+  "dependencies": {
+    "drizzle-orm": "^0.45.2",
+    "mysql2": "^3.9.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.41",
+    "rimraf": "^6.1.3",
+    "typescript": "^6.0.3"
+  }
+}
