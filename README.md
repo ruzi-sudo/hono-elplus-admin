@@ -56,6 +56,7 @@ hono-elplus-admin/
 │   └── server/                 # 后端 API 服务，Hono + Drizzle + Better Auth + Redis
 ├── packages/
 │   └── config/                 # 共享 ESLint / TypeScript 配置
+├── test/                       # 单元测试目录（按 test/server、test/web 分模块组织）
 ├── docker/
 │   ├── Dockerfile              # 集成 MySQL + Redis 的开发容器镜像
 │   ├── docker-compose.yml      # 本地基础服务编排（MySQL 3308 / Redis 6381）
@@ -120,13 +121,14 @@ pnpm dev
 
 - 前端：`http://localhost:8848`
 - 后端：`http://localhost:8080`
-- OpenAPI 文档：`http://localhost:8080/docs`
+- OpenAPI 文档：`http://localhost:8080/api/docs`
 
 ### 常用命令
 
 ```bash
 pnpm dev                # 同时启动前后端开发服务
 pnpm build              # 构建所有子包
+pnpm test               # 运行 test/ 下的单元测试
 pnpm typecheck          # 全仓库 TypeScript 类型检查
 pnpm lint               # ESLint / Prettier / Stylelint 检查
 pnpm db:check:dev       # Drizzle Schema 检查
@@ -144,6 +146,11 @@ pnpm db:studio:dev      # 启动 Drizzle Studio
 ## 环境配置
 
 本地开发优先读取根目录 `.env.dev`，不存在时回退到 `.env`。后端会从该文件读取数据库、Redis、Token 有效期和 Better Auth 密钥等配置；Shell 或容器显式传入的环境变量优先级更高。可从 `.env.example` 复制配置模板，`BETTER_AUTH_SECRET` 必须替换为至少 32 个字符的随机密钥；`BETTER_AUTH_URL` 可选，未配置时默认回退到 `http://127.0.0.1:${PORT}`。
+
+常用调试与安全开关：
+
+- `DB_LOG`：默认开启 Drizzle SQL 日志打印；设为 `false` 可关闭。
+- `ENABLE_DOCS`：OpenAPI 文档在非生产环境默认开启，生产环境默认关闭；生产环境如需开启，显式配置 `ENABLE_DOCS=true`。
 
 本地开发时需要确认 MySQL 和 Redis 配置与 `docker/docker-compose.yml` 保持一致（Docker 默认端口映射为 MySQL `3308:3306`、Redis `6381:6379`，数据库名默认 `hono_elplus_admin`）。
 
@@ -182,7 +189,7 @@ mysql -h 127.0.0.1 -P 3308 -u root -p hono_elplus_admin \
 
 用户头像由用户名的第一个字符生成，系统不提供头像上传或修改接口，也不在用户信息接口中返回头像字段。已有数据库执行 `docker/migrations/20261126_remove_avatar.sql` 后，会删除用户表头像字段、头像内容和相关权限。
 
-接口权限页面支持按角色、接口名称/路径/编码、所属模块、HTTP 方法和授权状态筛选；「全选当前筛选结果」作用于全部匹配项，跨页保留勾选。修改后可撤销，切换角色或离开页面会提醒未保存内容。admin/common 内置角色的接口授权同样可编辑；超级管理员可维护接口定义，已分配的接口不允许改动请求方法或路径。
+接口权限页面支持按角色、接口名称/路径/编码、所属模块、HTTP 方法和授权状态筛选；「全选当前筛选结果」作用于全部匹配项，跨页保留勾选。修改后可撤销，切换角色或离开页面会提醒未保存内容。`admin`/`common` 内置角色的接口授权仅超级管理员可编辑；普通管理员只能在其自身权限范围内管理用户和角色（禁止越权管理更高权限账号或内置 `admin` 账号）；页面权限被撤销后，访问原页面路径将在后台框架内展示 `403` 无权限页，不会自动跳转到首页。超级管理员可维护接口定义，已分配的接口不允许改动请求方法或路径。
 
 该文件包含：
 
@@ -198,10 +205,11 @@ mysql -h 127.0.0.1 -P 3308 -u root -p hono_elplus_admin \
 
 ## API 文档
 
-后端启动后访问：
+非生产环境（或配置 `ENABLE_DOCS=true`）下，后端启动后可访问：
 
 ```text
-http://localhost:8080/docs
+Scalar 文档界面：http://localhost:8080/api/docs
+OpenAPI 3.1 JSON：http://localhost:8080/api/docs/openapi.json
 ```
 
 接口由 Hono + Zod OpenAPI 定义生成，便于调试和后续前后端协作。
