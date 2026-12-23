@@ -99,6 +99,7 @@ declare global {
     HideTabs?: boolean;
     HideFooter?: boolean;
     Stretch?: boolean | number;
+    SidebarWidth?: boolean | number;
     SidebarStatus?: boolean;
     EpThemeColor?: string;
     ShowLogo?: boolean;
@@ -186,6 +187,7 @@ declare global {
       tagsStyle?: string;
       multiTagsCache?: boolean;
       stretch?: boolean | number;
+      sidebarWidth?: boolean | number;
     };
     tags?: Array<any>;
   }

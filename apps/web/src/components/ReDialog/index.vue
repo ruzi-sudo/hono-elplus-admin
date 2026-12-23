@@ -7,6 +7,7 @@ import {
   dialogStore,
 } from "./index";
 import { ref, computed } from "vue";
+import { useI18n } from "vue-i18n";
 import { isFunction } from "@pureadmin/utils";
 import Fullscreen from "~icons/ri/fullscreen-fill";
 import ExitFullscreen from "~icons/ri/fullscreen-exit-fill";
@@ -15,6 +16,7 @@ defineOptions({
   name: "ReDialog",
 });
 
+const { t } = useI18n();
 const sureBtnMap = ref({});
 const fullscreen = ref(false);
 
@@ -24,7 +26,7 @@ const footerButtons = computed(() => {
       ? options.footerButtons
       : ([
           {
-            label: "取消",
+            label: t("common.cancel"),
             text: true,
             bg: true,
             btnClick: ({ dialog: { options, index } }) => {
@@ -38,7 +40,7 @@ const footerButtons = computed(() => {
             },
           },
           {
-            label: "确定",
+            label: t("common.confirm"),
             type: "primary",
             text: true,
             bg: true,

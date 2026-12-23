@@ -3,6 +3,7 @@ import type { App } from "vue";
 import Storage from "responsive-storage";
 import { routerArrays } from "@/layout/types";
 import { responsiveStorageNameSpace } from "@/config";
+import { applySidebarWidth } from "@/layout/utils/sidebarWidth";
 
 export const injectResponsiveStorage = (app: App, config: PlatformConfigs) => {
   const nameSpace = responsiveStorageNameSpace();
@@ -34,6 +35,7 @@ export const injectResponsiveStorage = (app: App, config: PlatformConfigs) => {
         tagsStyle: config.TagsStyle ?? "chrome",
         multiTagsCache: config.MultiTagsCache ?? false,
         stretch: config.Stretch ?? false,
+        sidebarWidth: config.SidebarWidth ?? false,
       },
     },
     config.MultiTagsCache
@@ -44,5 +46,6 @@ export const injectResponsiveStorage = (app: App, config: PlatformConfigs) => {
       : {},
   );
 
+  applySidebarWidth(configObj.configure?.sidebarWidth);
   app.use(Storage, { nameSpace, memory: configObj });
 };

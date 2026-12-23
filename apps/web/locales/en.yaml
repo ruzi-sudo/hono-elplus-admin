@@ -1,22 +1,22 @@
 buttons:
-  pureAccountSettings: Account
-  pureLoginOut: LoginOut
+  pureAccountSettings: Account Settings
+  pureLoginOut: Sign Out
   pureLogin: Login
-  pureOpenSystemSet: Open System Configs
+  pureOpenSystemSet: Open System Settings
   pureReload: Reload
-  pureCloseCurrentTab: Close CurrentTab
-  pureCloseLeftTabs: Close LeftTabs
-  pureCloseRightTabs: Close RightTabs
-  pureCloseOtherTabs: Close OtherTabs
-  pureCloseAllTabs: Close AllTabs
-  pureContentFullScreen: Content FullScreen
-  pureContentExitFullScreen: Content ExitFullScreen
+  pureCloseCurrentTab: Close Current Tab
+  pureCloseLeftTabs: Close Left Tabs
+  pureCloseRightTabs: Close Right Tabs
+  pureCloseOtherTabs: Close Other Tabs
+  pureCloseAllTabs: Close All Tabs
+  pureContentFullScreen: Content Full Screen
+  pureContentExitFullScreen: Exit Full Screen
   pureClickCollapse: Collapse
   pureClickExpand: Expand
   pureConfirm: Confirm
   pureSwitch: Switch
   pureClose: Close
-  pureBackTop: BackTop
+  pureBackTop: Back to Top
   pureOpenText: Open
   pureCloseText: Close
   pureWatchMore: Watch More
@@ -25,7 +25,7 @@ search:
   pureTotal: Total
   pureHistory: History
   pureCollect: Collect
-  pureDragSort: （Drag Sort）
+  pureDragSort: (Drag to Sort)
   pureEmpty: Empty
   purePlaceholder: Search Menu
 panel:
@@ -50,6 +50,11 @@ panel:
   pureStretchFixedTip: Compact pages make it easy to find the information you need
   pureStretchCustom: Custom
   pureStretchCustomTip: Minimum 1280, maximum 1600
+  pureSidebarWidth: Sidebar Width
+  pureSidebarWidthFixed: Fixed
+  pureSidebarWidthFixedTip: Default 260px; click below to toggle compact width (210px)
+  pureSidebarWidthCustom: Custom
+  pureSidebarWidthCustomTip: Minimum 180px, maximum 360px
   pureTagsStyle: Tags Style
   pureTagsStyleSmart: Smart
   pureTagsStyleSmartTip: Smart tags add fun and brilliance
@@ -72,20 +77,37 @@ menus:
   pureLogin: Login
   pureEmpty: Empty Page
   pureTable: Table
-  pureSysManagement: System Manage
-  pureUser: User Manage
-  pureRole: Role Manage
-  pureSystemMenu: Menu Manage
+  pureSysManagement: System Management
+  pureUser: User Management
+  pureRole: Role Management
+  pureSystemMenu: Menu Management
   pureApiPermission: API Permissions
-  pureSysMonitor: System Monitor
-  pureOnlineUser: Online User
-  pureLoginLog: Login Log
-  pureOperationLog: Operation Log
-  pureSystemLog: System Log
+  pureSysMonitor: System Monitoring
+  pureOnlineUser: Online Users
+  pureLoginLog: Login Logs
+  pureOperationLog: Operation Logs
+  pureSystemLog: System Logs
+  btnViewDetail: View Details
+  btnAddUser: Add User
+  btnBatchDelete: Batch Delete
+  btnEdit: Edit
+  btnDelete: Delete
+  btnResetPassword: Reset Password
+  btnAssignRole: Assign Roles
+  btnAddRole: Add Role
+  btnPermission: Permissions
+  btnSavePermission: Save Permissions
+  btnAddMenu: Add Menu
+  btnAddChildMenu: Add Child Menu
+  btnForceLogout: Force Sign Out
+  btnClearLogs: Clear Logs
+  btnDetail: Details
+  btnAddApi: Add API
+  btnSaveGrants: Save Grants
   pureCodeMirror: CodeMirror
   pureMarkdown: Markdown
   pureEditor: Editor
-  pureAbnormal: Abnormal Page
+  pureAbnormal: Error Pages
   purePageNotFound: "404"
   pureAccessDenied: "403"
   pureServerError: "500"
@@ -246,20 +268,451 @@ login:
   purePassWordDifferentReg: The two passwords do not match!
   purePassWordUpdateReg: Password has been updated
   pureLoginExpired: Login expired, please login again
+  pureEmail: Email
+  pureEmailReg: Please enter email
+  pureEmailCorrectReg: Please enter a valid email address
+  pureRegisterFail: Registration failed
 tableBar:
   pureList: List
   pureLarge: Large
   pureDefault: Default
   pureSmall: Small
-  pureColumnSettings: ColumnSettings
+  pureColumnSettings: Column Settings
   pureCollapse: Collapse
   pureExpand: Expand
   pureRefresh: Refresh
   pureDensity: Density
-  pureColumnDisplay: ColumnDisplay
+  pureColumnDisplay: Show Columns
   pureReset: Reset
-  pureExitFullScreen: ExitFullScreen
-  pureFullScreen: FullScreen
+  pureExitFullScreen: Exit Full Screen
+  pureFullScreen: Full Screen
   purePinLeft: Pin Left
   purePinRight: Pin Right
   pureUnpin: Unpin
+common:
+  search: Search
+  reset: Reset
+  add: Add
+  edit: Edit
+  delete: Delete
+  batchDelete: Batch Delete
+  cancel: Cancel
+  confirm: Confirm
+  save: Save
+  back: Back
+  retry: Retry
+  reload: Reload
+  clear: Clear
+  details: Details
+  operation: Actions
+  status: Status
+  enabled: Enabled
+  disabled: Disabled
+  statusEnabled: Enabled
+  statusDisabled: Disabled
+  all: All
+  selectPlaceholder: Please select
+  selectedCount: "{count} selected"
+  cancelSelection: Clear selection
+  confirmDelete: Confirm deletion?
+  systemTip: System Notice
+  yes: "Yes"
+  no: "No"
+  noData: No Data
+  createdAt: Created At
+  remark: Remark
+  remarkPlaceholder: Please enter remark
+  sort: Sort
+  id: ID
+  index: "#"
+  userId: User ID
+  username: Username
+  usernamePlaceholder: Please enter username
+  email: Email
+  emailPlaceholder: Please enter email
+  password: Password
+  gotIt: Got it
+  createFailed: Create failed
+  updateFailed: Update failed
+  deleteFailed: Delete failed
+  operationFailed: Operation failed
+  copySuccess: "Copied {text}"
+  copyDone: Copied
+  copyFailed: Copy failed
+  startDateTime: Start date & time
+  endDateTime: End date & time
+  rangeSeparator: To
+  selectAnimate: Select animation
+  animateNotFound: Animation "{name}" not found
+  searchIcon: Search icons
+  iconNotFound: Icon "{name}" not found
+  upload: Upload
+  download: Download
+  cropShape: Circle / Rectangle crop
+  moveUp: Move up (hold)
+  moveDown: Move down (hold)
+  moveLeft: Move left (hold)
+  moveRight: Move right (hold)
+  flipHorizontal: Flip horizontal
+  flipVertical: Flip vertical
+  rotateLeft: Rotate counter-clockwise
+  rotateRight: Rotate clockwise
+  zoomIn: Zoom in (hold)
+  zoomOut: Zoom out (hold)
+  cropTip: "Tip: Right-click the crop area to open the context menu"
+  imageSize: "Image size: "
+  pixel: px
+  fileSize: "File size: "
+  byte: bytes
+errorPage:
+  forbidden: Sorry, you do not have permission to access this page
+  notFound: Sorry, the page you visited does not exist
+  serverError: Sorry, something went wrong on the server
+  backHome: Back Home
+welcome:
+  lastWeek: Last Week
+  thisWeek: This Week
+  analysisOverview: Overview
+  resolveProbability: Resolution Rate
+  dataStatistics: Data Statistics
+  latestNews: Latest Updates
+  requiredPeople: Requests
+  questionCount: Questions
+  resolveCount: Resolved
+  satisfaction: Satisfaction
+  statDate: Date
+  viewDetailTitle: "View details for #{id}"
+  newsSummary: "{required} new issues, {resolved} resolved"
+  weekDays:
+    sun: Sun
+    mon: Mon
+    tue: Tue
+    wed: Wed
+    thu: Thu
+    fri: Fri
+    sat: Sat
+accountSettings:
+  profile: Profile
+  avatar: Avatar
+  username: Username
+  usernamePlaceholder: Please enter username
+  usernameRequired: Username is required
+  email: Email
+  emailPlaceholder: Please enter email
+  emailRequired: Email is required
+  emailInvalid: Invalid email address
+  role: Roles
+  status: Status
+  bio: Bio
+  bioPlaceholder: Please enter a short bio
+  updateInfo: Update Profile
+  resetPassword: Reset Password
+  updateSuccess: Profile updated successfully
+  updateFailed: Failed to update profile
+  loadFailed: Failed to load profile
+  currentPassword: Current Password
+  currentPasswordPlaceholder: Please enter current password
+  currentPasswordRequired: Current password is required
+  newPassword: New Password
+  newPasswordPlaceholder: Please enter new password
+  newPasswordRequired: New password is required
+  confirmPassword: Confirm Password
+  confirmPasswordPlaceholder: Please re-enter new password
+  confirmPasswordRequired: Please confirm new password
+  passwordMinLength: Password must be at least 6 characters
+  passwordMismatch: The two passwords do not match
+  passwordUpdated: Password updated, please sign in again
+  passwordResetFailed: Failed to reset password
+systemUser:
+  title: User Management
+  addUser: Add User
+  dialogAddTitle: Add User
+  dialogEditTitle: Edit User
+  selectionCol: Select
+  username: Username
+  usernameLabel: "Username:"
+  usernamePlaceholder: Please enter username
+  usernameRequired: Username is required
+  password: Password
+  passwordPlaceholder: Please enter password
+  passwordRequired: Password is required
+  emailLabel: "Email:"
+  emailRequired: Email is required
+  emailInvalid: Please enter a valid email address
+  role: Roles
+  selectRoles: Roles
+  selectRolesPlaceholder: Please select roles
+  unassigned: Unassigned
+  statusLabel: "Status:"
+  statusOpen: Enabled
+  statusClosed: Disabled
+  userStatus: Status
+  singleSession: Single-Device Login
+  singleSessionTip: Only one active device allowed; new sign-ins sign out previous devices
+  singleSessionEnabled: "On"
+  singleSessionDisabled: "Off"
+  resetPassword: Reset Password
+  resetPasswordTitle: Reset password for {username}
+  newPasswordPlaceholder: Please enter new password
+  newPasswordRequired: Please enter new password
+  resetPasswordSuccess: Password reset for {username}
+  resetPasswordFailed: Failed to reset password
+  confirmToggleStatus: Confirm {action} user "{username}"?
+  statusUpdateSuccess: User status updated
+  statusUpdateFailed: Failed to update user status
+  confirmDeleteRow: "Delete user #{id}?"
+  deletedUser: Deleted user {username}
+  selectUsersToDelete: Please select users to delete
+  batchDeletedUsers: Deleted {count} users
+  batchDeleteFailed: Batch delete failed
+  queryFailed: Failed to load users
+  createdUser: Created user {username}
+  updatedUser: Updated user {username}
+  pwdVeryWeak: Very Weak
+  pwdWeak: Weak
+  pwdNormal: Fair
+  pwdStrong: Strong
+  pwdVeryStrong: Very Strong
+  nickname: Nickname
+  roleList: Role List
+systemRole:
+  title: Role Management
+  addRole: Add Role
+  dialogAddTitle: Add Role
+  dialogEditTitle: Edit Role
+  roleId: Role ID
+  roleName: Role Name
+  roleNameLabel: "Role Name:"
+  roleNamePlaceholder: Please enter role name
+  roleNameRequired: Role name is required
+  roleCode: Role Code
+  roleCodeLabel: "Role Code:"
+  roleCodePlaceholder: Please enter role code
+  roleCodeFilterPlaceholder: Select or enter role code
+  roleCodeRequired: Role code is required
+  statusLabel: "Status:"
+  statusPlaceholder: Please select status
+  permission: Permissions
+  permissionConfigTitle: Permissions (Pages & Buttons)
+  savePermissionConfig: Save Permissions
+  builtInReadOnlyNotice: Built-in system role page and button permissions are read-only.
+  pageAndButtonTab: Pages & Buttons
+  roleHomeTab: Home Page
+  loginHomePage: Default Home Page
+  selectHomePage: Select role home page
+  noAvailablePages: No reachable pages available
+  searchMenuPlaceholder: Search menus
+  expandCollapse: Expand / Collapse
+  selectAllToggle: Select All
+  parentChildLinkage: Parent-Child Link
+  confirmToggleStatus: Confirm {action} role "{name}"?
+  statusUpdated: "{action} {name}"
+  statusUpdateFailed: Failed to update role status
+  confirmDeleteRow: Delete role "{name}"?
+  deletedRole: Deleted role {name}
+  queryFailed: Failed to load roles
+  createdRole: Created role {name}
+  updatedRole: Updated role {name}
+  menuCatalogLoadFailed: Failed to load menu catalog
+  menuPermLoadFailed: Failed to load role menu permissions
+  menuTreeLoadFailed: Failed to initialize menu tree
+  menuPermSaveSuccess: Updated menu permissions for {name}
+  menuPermSaveFailed: Failed to save menu permissions
+systemMenu:
+  title: Menu Management
+  addMenu: Add Menu
+  dialogAddTitle: Add Menu
+  dialogEditTitle: Edit Menu
+  menuName: Menu Name
+  menuNameLabel: "Menu Name:"
+  menuNamePlaceholder: Please enter menu name
+  menuNameRequired: Menu name is required
+  menuType: Type
+  typeMenu: Menu
+  typeButton: Button
+  parentMenu: Parent Menu
+  parentMenuPlaceholder: Select parent menu
+  routeName: Route Name
+  routeNamePlaceholder: Enter route name (auto-generated if empty)
+  routeNameRequired: Route name is required
+  routePath: Route Path
+  routePathPlaceholder: Enter route path
+  routePathRequired: Route path is required
+  componentPath: Component
+  componentPathPlaceholder: Enter component path
+  auths: Permission Key
+  authsPlaceholder: Enter button permission key
+  authsRequired: Permission key is required
+  rank: Sort Order
+  redirect: Redirect
+  redirectPlaceholder: Enter default redirect path
+  menuIcon: Icon
+  extraIcon: Extra Icon
+  extraIconPlaceholder: Secondary icon shown on the right
+  enterTransition: Enter Animation
+  enterTransitionPlaceholder: Select page enter animation
+  leaveTransition: Leave Animation
+  leaveTransitionPlaceholder: Select page leave animation
+  activePath: Active Menu
+  activePathPlaceholder: Enter highlighted menu path
+  showInMenu: Menu Visibility
+  showParent: Show Parent
+  keepAlive: Keep Alive
+  tabTag: Tab Bar
+  fixedTag: Pin Tab
+  hidden: Hidden
+  menuStatus: Status
+  optShow: Show
+  optShowTip: Visible in sidebar menu
+  optHide: Hide
+  optHideTip: Hidden from sidebar menu
+  optFixed: Pin
+  optFixedTip: Pinned in tab bar and cannot be closed
+  optUnfixed: Unpin
+  optUnfixedTip: Not pinned in tab bar and can be closed
+  optCache: Cache
+  optCacheTip: Keeps page state in memory until full reload
+  optNoCache: No Cache
+  optNoCacheTip: Does not cache page state
+  optAllow: Allow
+  optAllowTip: Allowed to appear in the tab bar
+  optForbid: Forbid
+  optForbidTip: Excluded from the tab bar
+  optShowParentTip: Always displays the parent menu
+  optHideParentTip: Hides the parent menu when only one child exists
+  confirmDeleteRow: Delete menu "{title}"?{warn}
+  confirmDeleteChildrenWarn: " Child menus will also be deleted."
+  queryFailed: Failed to load menus
+  createdMenu: Created menu {title}
+  updatedMenu: Updated menu {title}
+  deletedMenu: Deleted menu {title}
+  cannotDisableTitle: Cannot Disable Menu
+  cannotDeleteTitle: Cannot Delete Menu
+systemApiPermission:
+  roleList: Roles
+  searchRolePlaceholder: Search role name or code
+  searchRoleAria: Search roles
+  noMatchingRoles: No matching roles
+  apiSearch: Search APIs
+  apiSearchPlaceholder: Name / path / permission code
+  apiSearchAria: Search APIs
+  module: Module
+  allModules: All Modules
+  httpMethod: Method
+  allMethods: All Methods
+  httpMethodFilterAria: Filter by HTTP method
+  grantStatus: Grant Status
+  grantStatusFilterAria: Filter by grant status
+  granted: Granted
+  ungranted: Not Granted
+  apiList: API Catalog
+  addApi: Add API
+  saveGrants: Save Grants
+  selectRoleHint: Select a role on the left to configure API permissions
+  adminRoleHint: Administrator role has full access to all APIs by default (read-only).
+  disabledRoleHint: This role is disabled; saved grants take effect once re-enabled.
+  normalRoleHint: Select endpoints accessible to this role and save. Disabled APIs are never allowed.
+  selectAllFiltered: Select all filtered
+  totalApis: "{count} APIs"
+  discardChanges: Discard changes
+  grantedLabel: Granted
+  colGrant: Grant
+  colName: API Name
+  colMethod: Method
+  colEndpoint: Endpoint / Code
+  colModule: Module
+  colStatus: Status
+  cannotAssignTooltip: Cannot assign permissions you do not own
+  grantAria: Grant {name}
+  catalogLoadFailed: Failed to load API catalog
+  noMatchingApis: No matching APIs
+  pendingChanges: "Unsaved: +{added} granted, -{removed} revoked. Filters and pagination preserve selections."
+  unsavedTitle: Unsaved Changes
+  unsavedConfirm: API permission changes for this role are unsaved. Discard them?
+  discardButton: Discard
+  keepEditingButton: Keep Editing
+  grantsSaved: API permissions saved
+  roleListLoadFailed: Failed to load roles
+  grantsLoadFailed: Failed to load role API grants
+  grantsSaveFailed: Failed to save API permissions
+  dialogAddTitle: Add API Definition
+  dialogEditTitle: Edit API Definition
+  dialogNotice: Method and path match incoming requests. Assigned APIs cannot change method or path; unassigned APIs can be updated subject to server validation.
+  fieldName: API Name
+  fieldNamePlaceholder: Enter API name
+  fieldNameRequired: API name is required
+  fieldCode: Permission Code
+  fieldCodePlaceholder: Enter permission code
+  fieldCodeRequired: Permission code is required
+  fieldModule: Module
+  fieldModulePlaceholder: Enter module name
+  fieldModuleRequired: Module name is required
+  fieldMethod: HTTP Method
+  fieldMethodPlaceholder: Select HTTP method
+  fieldMethodRequired: HTTP method is required
+  fieldPath: Endpoint Path
+  fieldPathPlaceholder: e.g. /users/:id
+  fieldPathRequired: Endpoint path is required
+  fieldDescription: Description
+  fieldDescriptionPlaceholder: Optional endpoint usage or permission notes
+  saveCatalogButton: Save API Definition
+  catalogSaved: API definition saved
+  catalogSaveFailed: Failed to save API definition, please check inputs and retry
+monitor:
+  shortcuts:
+    today: Today
+    yesterday: Yesterday
+    dayBeforeYesterday: 2 Days Ago
+    thisWeek: This Week
+    lastWeek: Last Week
+    thisMonth: This Month
+    lastMonth: Last Month
+    thisYear: This Year
+  online:
+    title: Online Users
+    loginIp: Login IP
+    loginLocation: Location
+    os: OS
+    browser: Browser
+    loginTime: Sign-in Time
+    forceLogout: Sign Out
+    confirmForceLogout: Force sign out {username}?
+    forceLogoutSuccess: "{username} has been signed out"
+    forceLogoutFailed: Failed to sign out user
+    queryFailed: Failed to load online users
+  loginLog:
+    title: Login Logs
+    loginStatus: Status
+    statusSuccess: Success
+    statusFail: Failed
+    loginTime: Sign-in Time
+    clearLogs: Clear Logs
+    confirmClearAll: Clear all log records?
+    loginBehavior: Action
+    behaviorSuccess: Account Sign-in
+    behaviorFail: Sign-in Failed
+    selectLogsToDelete: Please select logs to delete
+    deletedLogs: Deleted {count} logs
+    clearedAll: Cleared all login logs
+    clearFailed: Failed to clear logs
+    queryFailed: Failed to load login logs
+  systemLog:
+    title: System Logs
+    module: Module
+    modulePlaceholder: Enter module name
+    requestTime: Request Time
+    requestUrl: Endpoint
+    doubleClickCopyTip: Double-click endpoint below to copy
+    requestMethod: Method
+    ipAddress: IP Address
+    location: Location
+    takesTime: Duration
+    detailTitle: System Log Details
+    responseHeaders: Response Headers
+    responseBody: Response Body
+    requestHeaders: Request Headers
+    requestBody: Request Body
+    loadDetailFailed: Failed to load log details
+    clearedAll: Cleared all system logs
+    queryFailed: Failed to load system logs
+    traceId: TraceId

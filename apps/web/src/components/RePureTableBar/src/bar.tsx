@@ -460,7 +460,11 @@ export default defineComponent({
           </div>
           {slots.default({
             size: size.value,
-            dynamicColumns: dynamicColumns.value,
+            dynamicColumns: dynamicColumns.value.map((column) =>
+              typeof column?.label === "string"
+                ? { ...column, label: transformI18n(column.label) }
+                : column,
+            ),
           })}
         </div>
       </>

@@ -2,6 +2,7 @@ import "./circled.css";
 import Cropper from "cropperjs";
 import { ElUpload } from "element-plus";
 import type { CSSProperties } from "vue";
+import { $t, transformI18n } from "@/plugins/i18n";
 import { useEventListener } from "@vueuse/core";
 import { longpress } from "@/directives/longpress";
 import { useTippy, directive as tippy } from "vue-tippy";
@@ -260,7 +261,7 @@ export default defineComponent({
               <Upload
                 class={iconClass.value}
                 v-tippy={{
-                  content: "上传",
+                  content: transformI18n($t("common.upload")),
                   placement: "left-start",
                 }}
               />
@@ -268,7 +269,7 @@ export default defineComponent({
             <DownloadIcon
               class={iconClass.value}
               v-tippy={{
-                content: "下载",
+                content: transformI18n($t("common.download")),
                 placement: "right-start",
               }}
               onClick={() => downloadByBase64(imgBase64.value, "cropping.png")}
@@ -276,7 +277,7 @@ export default defineComponent({
             <ChangeIcon
               class={iconClass.value}
               v-tippy={{
-                content: "圆形、矩形裁剪",
+                content: transformI18n($t("common.cropShape")),
                 placement: "left-start",
               }}
               onClick={() => {
@@ -287,7 +288,7 @@ export default defineComponent({
             <Reload
               class={iconClass.value}
               v-tippy={{
-                content: "重置",
+                content: transformI18n($t("common.reset")),
                 placement: "right-start",
               }}
               onClick={() => handCropper("reset")}
@@ -295,7 +296,7 @@ export default defineComponent({
             <ArrowUp
               class={iconClass.value}
               v-tippy={{
-                content: "上移（可长按）",
+                content: transformI18n($t("common.moveUp")),
                 placement: "left-start",
               }}
               v-longpress={[() => handCropper("move", [0, -10]), "0:100"]}
@@ -303,7 +304,7 @@ export default defineComponent({
             <ArrowDown
               class={iconClass.value}
               v-tippy={{
-                content: "下移（可长按）",
+                content: transformI18n($t("common.moveDown")),
                 placement: "right-start",
               }}
               v-longpress={[() => handCropper("move", [0, 10]), "0:100"]}
@@ -311,7 +312,7 @@ export default defineComponent({
             <ArrowLeft
               class={iconClass.value}
               v-tippy={{
-                content: "左移（可长按）",
+                content: transformI18n($t("common.moveLeft")),
                 placement: "left-start",
               }}
               v-longpress={[() => handCropper("move", [-10, 0]), "0:100"]}
@@ -319,7 +320,7 @@ export default defineComponent({
             <ArrowRight
               class={iconClass.value}
               v-tippy={{
-                content: "右移（可长按）",
+                content: transformI18n($t("common.moveRight")),
                 placement: "right-start",
               }}
               v-longpress={[() => handCropper("move", [10, 0]), "0:100"]}
@@ -327,7 +328,7 @@ export default defineComponent({
             <ArrowH
               class={iconClass.value}
               v-tippy={{
-                content: "水平翻转",
+                content: transformI18n($t("common.flipHorizontal")),
                 placement: "left-start",
               }}
               onClick={() => handCropper("scaleX", -1)}
@@ -335,7 +336,7 @@ export default defineComponent({
             <ArrowV
               class={iconClass.value}
               v-tippy={{
-                content: "垂直翻转",
+                content: transformI18n($t("common.flipVertical")),
                 placement: "right-start",
               }}
               onClick={() => handCropper("scaleY", -1)}
@@ -343,7 +344,7 @@ export default defineComponent({
             <RotateLeft
               class={iconClass.value}
               v-tippy={{
-                content: "逆时针旋转",
+                content: transformI18n($t("common.rotateLeft")),
                 placement: "left-start",
               }}
               onClick={() => handCropper("rotate", -45)}
@@ -351,7 +352,7 @@ export default defineComponent({
             <RotateRight
               class={iconClass.value}
               v-tippy={{
-                content: "顺时针旋转",
+                content: transformI18n($t("common.rotateRight")),
                 placement: "right-start",
               }}
               onClick={() => handCropper("rotate", 45)}
@@ -359,7 +360,7 @@ export default defineComponent({
             <SearchPlus
               class={iconClass.value}
               v-tippy={{
-                content: "放大（可长按）",
+                content: transformI18n($t("common.zoomIn")),
                 placement: "left-start",
               }}
               v-longpress={[() => handCropper("zoom", 0.1), "0:100"]}
@@ -367,7 +368,7 @@ export default defineComponent({
             <SearchMinus
               class={iconClass.value}
               v-tippy={{
-                content: "缩小（可长按）",
+                content: transformI18n($t("common.zoomOut")),
                 placement: "right-start",
               }}
               v-longpress={[() => handCropper("zoom", -0.1), "0:100"]}

@@ -50,6 +50,11 @@ panel:
   pureStretchFixedTip: 紧凑页面，轻松找到所需信息
   pureStretchCustom: 自定义
   pureStretchCustomTip: 最小1280、最大1600
+  pureSidebarWidth: 侧边栏宽度
+  pureSidebarWidthFixed: 固定
+  pureSidebarWidthFixedTip: 默认 260px，点击下方按钮可切换紧凑宽度（210px）
+  pureSidebarWidthCustom: 自定义
+  pureSidebarWidthCustomTip: 最小 180px、最大 360px
   pureTagsStyle: 页签风格
   pureTagsStyleSmart: 灵动
   pureTagsStyleSmartTip: 灵动标签，添趣生辉
@@ -82,6 +87,23 @@ menus:
   pureLoginLog: 登录日志
   pureOperationLog: 操作日志
   pureSystemLog: 系统日志
+  btnViewDetail: 查看详情
+  btnAddUser: 新增用户
+  btnBatchDelete: 批量删除
+  btnEdit: 修改
+  btnDelete: 删除
+  btnResetPassword: 重置密码
+  btnAssignRole: 分配角色
+  btnAddRole: 新增角色
+  btnPermission: 权限
+  btnSavePermission: 保存权限配置
+  btnAddMenu: 新增菜单
+  btnAddChildMenu: 新增子菜单
+  btnForceLogout: 强退
+  btnClearLogs: 清空日志
+  btnDetail: 详情
+  btnAddApi: 新增接口
+  btnSaveGrants: 保存授权
   pureCodeMirror: 代码编辑器
   pureMarkdown: Markdown
   pureEditor: 编辑器
@@ -246,6 +268,10 @@ login:
   purePassWordDifferentReg: 两次密码不一致!
   purePassWordUpdateReg: 修改密码成功
   pureLoginExpired: 登录已过期，请重新登录
+  pureEmail: 邮箱
+  pureEmailReg: 请输入邮箱
+  pureEmailCorrectReg: 邮箱格式不正确
+  pureRegisterFail: 注册失败
 tableBar:
   pureList: 列表
   pureLarge: 宽松
@@ -263,3 +289,430 @@ tableBar:
   purePinLeft: 固定在左边
   purePinRight: 固定在右边
   pureUnpin: 取消固定
+common:
+  search: 搜索
+  reset: 重置
+  add: 新增
+  edit: 修改
+  delete: 删除
+  batchDelete: 批量删除
+  cancel: 取消
+  confirm: 确定
+  save: 保存
+  back: 返回
+  retry: 重试
+  reload: 重新加载
+  clear: 清空
+  details: 详情
+  operation: 操作
+  status: 状态
+  enabled: 启用
+  disabled: 停用
+  statusEnabled: 已启用
+  statusDisabled: 已停用
+  all: 全部
+  selectPlaceholder: 请选择
+  selectedCount: 已选 {count} 项
+  cancelSelection: 取消选择
+  confirmDelete: 是否确认删除?
+  systemTip: 系统提示
+  yes: 是
+  no: 否
+  noData: 暂无数据
+  createdAt: 创建时间
+  remark: 备注
+  remarkPlaceholder: 请输入备注信息
+  sort: 排序
+  id: ID
+  index: 序号
+  userId: 用户ID
+  username: 用户名
+  usernamePlaceholder: 请输入用户名
+  email: 邮箱
+  emailPlaceholder: 请输入邮箱
+  password: 密码
+  gotIt: 知道了
+  createFailed: 创建失败
+  updateFailed: 修改失败
+  deleteFailed: 删除失败
+  operationFailed: 操作失败
+  copySuccess: "{text} 已拷贝"
+  copyDone: 复制成功
+  copyFailed: 复制失败
+  startDateTime: 开始日期时间
+  endDateTime: 结束日期时间
+  rangeSeparator: 至
+  selectAnimate: 请选择动画
+  animateNotFound: "{name} 动画不存在"
+  searchIcon: 搜索图标
+  iconNotFound: "{name} 图标不存在"
+  upload: 上传
+  download: 下载
+  cropShape: 圆形、矩形裁剪
+  moveUp: 上移（可长按）
+  moveDown: 下移（可长按）
+  moveLeft: 左移（可长按）
+  moveRight: 右移（可长按）
+  flipHorizontal: 水平翻转
+  flipVertical: 垂直翻转
+  rotateLeft: 逆时针旋转
+  rotateRight: 顺时针旋转
+  zoomIn: 放大（可长按）
+  zoomOut: 缩小（可长按）
+  cropTip: 温馨提示：右键上方裁剪区可开启功能菜单
+  imageSize: 图像大小：
+  pixel: 像素
+  fileSize: 文件大小：
+  byte: 字节
+errorPage:
+  forbidden: 抱歉，你无权访问该页面
+  notFound: 抱歉，你访问的页面不存在
+  serverError: 抱歉，服务器出错了
+  backHome: 返回首页
+welcome:
+  lastWeek: 上周
+  thisWeek: 本周
+  analysisOverview: 分析概览
+  resolveProbability: 解决概率
+  dataStatistics: 数据统计
+  latestNews: 最新动态
+  requiredPeople: 需求人数
+  questionCount: 提问数量
+  resolveCount: 解决数量
+  satisfaction: 用户满意度
+  statDate: 统计日期
+  viewDetailTitle: 查看序号为 {id} 的详情
+  newsSummary: 新增 {required} 条问题，{resolved} 条已解决
+  weekDays:
+    sun: 周日
+    mon: 周一
+    tue: 周二
+    wed: 周三
+    thu: 周四
+    fri: 周五
+    sat: 周六
+accountSettings:
+  profile: 个人信息
+  avatar: 头像
+  username: 用户名
+  usernamePlaceholder: 请输入用户名
+  usernameRequired: 用户名必填
+  email: 邮箱
+  emailPlaceholder: 请输入邮箱
+  emailRequired: 邮箱必填
+  emailInvalid: 邮箱格式不正确
+  role: 角色
+  status: 状态
+  bio: 简介
+  bioPlaceholder: 请输入简介
+  updateInfo: 更新信息
+  resetPassword: 重置密码
+  updateSuccess: 更新信息成功
+  updateFailed: 更新信息失败
+  loadFailed: 加载个人信息失败
+  currentPassword: 当前密码
+  currentPasswordPlaceholder: 请输入当前密码
+  currentPasswordRequired: 请输入当前密码
+  newPassword: 新密码
+  newPasswordPlaceholder: 请输入新密码
+  newPasswordRequired: 请输入新密码
+  confirmPassword: 确认密码
+  confirmPasswordPlaceholder: 请再次输入新密码
+  confirmPasswordRequired: 请确认新密码
+  passwordMinLength: 密码至少 6 位
+  passwordMismatch: 两次输入的密码不一致
+  passwordUpdated: 密码已更新，请重新登录
+  passwordResetFailed: 重置密码失败
+systemUser:
+  title: 用户管理
+  addUser: 新增用户
+  dialogAddTitle: 新增用户
+  dialogEditTitle: 修改用户
+  selectionCol: 勾选列
+  username: 用户名称
+  usernameLabel: 用户名称：
+  usernamePlaceholder: 请输入用户名称
+  usernameRequired: 用户名称为必填项
+  password: 用户密码
+  passwordPlaceholder: 请输入用户密码
+  passwordRequired: 用户密码为必填项
+  emailLabel: 邮箱：
+  emailRequired: 邮箱为必填项
+  emailInvalid: 请输入正确的邮箱格式
+  role: 角色
+  selectRoles: 选择角色
+  selectRolesPlaceholder: 请选择角色
+  unassigned: 未分配
+  statusLabel: 状态：
+  statusOpen: 已开启
+  statusClosed: 已关闭
+  userStatus: 用户状态
+  singleSession: 单点登录
+  singleSessionTip: 开启后仅允许单端登录，新设备登录将退出旧设备
+  singleSessionEnabled: 开启
+  singleSessionDisabled: 关闭
+  resetPassword: 重置密码
+  resetPasswordTitle: 重置 {username} 用户的密码
+  newPasswordPlaceholder: 请输入新密码
+  newPasswordRequired: 请输入新密码
+  resetPasswordSuccess: 已成功重置 {username} 用户的密码
+  resetPasswordFailed: 重置失败
+  confirmToggleStatus: 确认要{action}「{username}」用户吗?
+  statusUpdateSuccess: 已成功修改用户状态
+  statusUpdateFailed: 修改用户状态失败
+  confirmDeleteRow: 是否确认删除用户编号为 {id} 的这条数据
+  deletedUser: 已删除用户 {username}
+  selectUsersToDelete: 请先选择要删除的用户
+  batchDeletedUsers: 已删除 {count} 个用户
+  batchDeleteFailed: 批量删除失败
+  queryFailed: 查询用户列表失败
+  createdUser: 已新增用户 {username}
+  updatedUser: 已修改用户 {username}
+  pwdVeryWeak: 非常弱
+  pwdWeak: 弱
+  pwdNormal: 一般
+  pwdStrong: 强
+  pwdVeryStrong: 非常强
+  nickname: 用户昵称
+  roleList: 角色列表
+systemRole:
+  title: 角色管理
+  addRole: 新增角色
+  dialogAddTitle: 新增角色
+  dialogEditTitle: 修改角色
+  roleId: 角色编号
+  roleName: 角色名称
+  roleNameLabel: 角色名称：
+  roleNamePlaceholder: 请输入角色名称
+  roleNameRequired: 角色名称为必填项
+  roleCode: 角色标识
+  roleCodeLabel: 角色标识：
+  roleCodePlaceholder: 请输入角色标识
+  roleCodeFilterPlaceholder: 请选择或输入角色标识
+  roleCodeRequired: 角色标识为必填项
+  statusLabel: 状态：
+  statusPlaceholder: 请选择状态
+  permission: 权限
+  permissionConfigTitle: 权限配置（页面与按钮）
+  savePermissionConfig: 保存权限配置
+  builtInReadOnlyNotice: 内置系统角色的页面与按钮权限仅支持查看，不可修改。
+  pageAndButtonTab: 页面与按钮权限
+  roleHomeTab: 角色首页
+  loginHomePage: 登录首页
+  selectHomePage: 请选择角色首页
+  noAvailablePages: 暂无可用页面
+  searchMenuPlaceholder: 请输入菜单进行搜索
+  expandCollapse: 展开/折叠
+  selectAllToggle: 全选/全不选
+  parentChildLinkage: 父子联动
+  confirmToggleStatus: 确认要{action}「{name}」吗?
+  statusUpdated: 已{action} {name}
+  statusUpdateFailed: 修改角色状态失败
+  confirmDeleteRow: 是否确认删除角色名称为 {name} 的这条数据
+  deletedRole: 已删除角色 {name}
+  queryFailed: 查询角色列表失败
+  createdRole: 已新增角色 {name}
+  updatedRole: 已修改角色 {name}
+  menuCatalogLoadFailed: 菜单目录加载失败
+  menuPermLoadFailed: 菜单权限加载失败
+  menuTreeLoadFailed: 菜单树加载失败
+  menuPermSaveSuccess: 角色 {name} 的菜单权限修改成功
+  menuPermSaveFailed: 菜单权限保存失败
+systemMenu:
+  title: 菜单管理
+  addMenu: 新增菜单
+  dialogAddTitle: 新增菜单
+  dialogEditTitle: 修改菜单
+  menuName: 菜单名称
+  menuNameLabel: 菜单名称：
+  menuNamePlaceholder: 请输入菜单名称
+  menuNameRequired: 菜单名称为必填项
+  menuType: 菜单类型
+  typeMenu: 菜单
+  typeButton: 按钮
+  parentMenu: 上级菜单
+  parentMenuPlaceholder: 请选择上级菜单
+  routeName: 路由名称
+  routeNamePlaceholder: 请输入路由名称（未填写时将自动生成）
+  routeNameRequired: 路由名称为必填项
+  routePath: 路由路径
+  routePathPlaceholder: 请输入路由路径
+  routePathRequired: 路由路径为必填项
+  componentPath: 组件路径
+  componentPathPlaceholder: 请输入组件路径
+  auths: 权限标识
+  authsPlaceholder: 请输入权限标识
+  authsRequired: 权限标识为必填项
+  rank: 菜单排序
+  redirect: 路由重定向
+  redirectPlaceholder: 请输入默认跳转地址
+  menuIcon: 菜单图标
+  extraIcon: 右侧图标
+  extraIconPlaceholder: 菜单名称右侧的额外图标
+  enterTransition: 进场动画
+  enterTransitionPlaceholder: 请选择页面进场加载动画
+  leaveTransition: 离场动画
+  leaveTransitionPlaceholder: 请选择页面离场加载动画
+  activePath: 菜单激活
+  activePathPlaceholder: 请输入需要激活的菜单
+  showInMenu: 菜单
+  showParent: 父级菜单
+  keepAlive: 缓存页面
+  tabTag: 标签页
+  fixedTag: 固定标签页
+  hidden: 隐藏
+  menuStatus: 菜单状态
+  optShow: 显示
+  optShowTip: 会在菜单中显示
+  optHide: 隐藏
+  optHideTip: 不会在菜单中显示
+  optFixed: 固定
+  optFixedTip: 当前菜单名称固定显示在标签页且不可关闭
+  optUnfixed: 不固定
+  optUnfixedTip: 当前菜单名称不固定显示在标签页且可关闭
+  optCache: 缓存
+  optCacheTip: 会保存该页面的整体状态，刷新后会清空状态
+  optNoCache: 不缓存
+  optNoCacheTip: 不会保存该页面的整体状态
+  optAllow: 允许
+  optAllowTip: 当前菜单名称或自定义信息允许添加到标签页
+  optForbid: 禁止
+  optForbidTip: 当前菜单名称或自定义信息禁止添加到标签页
+  optShowParentTip: 会显示父级菜单
+  optHideParentTip: 不会显示父级菜单
+  confirmDeleteRow: 是否确认删除菜单名称为 {title} 的这条数据{warn}
+  confirmDeleteChildrenWarn: 。注意下级菜单也会一并删除，请谨慎操作
+  queryFailed: 查询菜单列表失败
+  createdMenu: 已新增菜单 {title}
+  updatedMenu: 已修改菜单 {title}
+  deletedMenu: 已删除菜单 {title}
+  cannotDisableTitle: 无法停用菜单
+  cannotDeleteTitle: 无法删除菜单
+systemApiPermission:
+  roleList: 角色列表
+  searchRolePlaceholder: 搜索角色名称或标识
+  searchRoleAria: 搜索角色
+  noMatchingRoles: 暂无匹配角色
+  apiSearch: 接口搜索
+  apiSearchPlaceholder: 名称 / 路径 / 权限编码
+  apiSearchAria: 搜索接口
+  module: 所属模块
+  allModules: 全部模块
+  httpMethod: 请求方法
+  allMethods: 全部方法
+  httpMethodFilterAria: 请求方法筛选
+  grantStatus: 授权状态
+  grantStatusFilterAria: 授权状态筛选
+  granted: 已授权
+  ungranted: 未授权
+  apiList: 接口列表
+  addApi: 新增接口
+  saveGrants: 保存授权
+  selectRoleHint: 请选择左侧角色后配置接口授权
+  adminRoleHint: 超级管理员默认拥有全部接口权限，无需单独授权（只读）。
+  disabledRoleHint: 该角色已停用，保存的授权将在角色启用后生效。
+  normalRoleHint: 勾选角色可访问的接口，保存后生效。禁用的接口不会放行请求。
+  selectAllFiltered: 全选当前筛选结果
+  totalApis: 共 {count} 个接口
+  discardChanges: 撤销本次修改
+  grantedLabel: 已授权
+  colGrant: 授权
+  colName: 接口名称
+  colMethod: 请求方法
+  colEndpoint: 接口路径 / 权限编码
+  colModule: 所属模块
+  colStatus: 状态
+  cannotAssignTooltip: 不能分配自身未拥有的接口权限
+  grantAria: 授权 {name}
+  catalogLoadFailed: 接口目录加载失败
+  noMatchingApis: 暂无匹配接口
+  pendingChanges: 待保存：新增 {added} 项授权，取消 {removed} 项授权。筛选和翻页不会丢失勾选。
+  unsavedTitle: 未保存的修改
+  unsavedConfirm: 当前角色的接口授权尚未保存，是否放弃修改？
+  discardButton: 放弃修改
+  keepEditingButton: 继续编辑
+  grantsSaved: 接口授权已保存
+  roleListLoadFailed: 角色列表加载失败
+  grantsLoadFailed: 接口授权加载失败
+  grantsSaveFailed: 接口授权保存失败
+  dialogAddTitle: 新增接口定义
+  dialogEditTitle: 编辑接口定义
+  dialogNotice: 接口方法和路径用于匹配实际请求。已分配给角色的接口不能修改方法或路径；未分配的接口可以调整，具体限制由服务端校验。
+  fieldName: 接口名称
+  fieldNamePlaceholder: 请输入接口名称
+  fieldNameRequired: 请输入接口名称
+  fieldCode: 权限编码
+  fieldCodePlaceholder: 请输入权限编码
+  fieldCodeRequired: 请输入权限编码
+  fieldModule: 所属模块
+  fieldModulePlaceholder: 请输入所属模块
+  fieldModuleRequired: 请输入所属模块
+  fieldMethod: 请求方法
+  fieldMethodPlaceholder: 请选择请求方法
+  fieldMethodRequired: 请选择请求方法
+  fieldPath: 接口路径
+  fieldPathPlaceholder: 例如 /users/:id
+  fieldPathRequired: 请输入接口路径
+  fieldDescription: 描述
+  fieldDescriptionPlaceholder: 补充接口用途或授权说明
+  saveCatalogButton: 保存接口定义
+  catalogSaved: 接口目录保存成功
+  catalogSaveFailed: 接口目录保存失败，请检查填写内容后重试
+monitor:
+  shortcuts:
+    today: 今天
+    yesterday: 昨天
+    dayBeforeYesterday: 前天
+    thisWeek: 本周
+    lastWeek: 上周
+    thisMonth: 本月
+    lastMonth: 上个月
+    thisYear: 本年
+  online:
+    title: 在线用户
+    loginIp: 登录 IP
+    loginLocation: 登录地点
+    os: 操作系统
+    browser: 浏览器类型
+    loginTime: 登录时间
+    forceLogout: 强退
+    confirmForceLogout: 是否强制下线 {username}
+    forceLogoutSuccess: "{username} 已被强制下线"
+    forceLogoutFailed: 强退失败
+    queryFailed: 查询在线用户失败
+  loginLog:
+    title: 登录日志
+    loginStatus: 登录状态
+    statusSuccess: 成功
+    statusFail: 失败
+    loginTime: 登录时间
+    clearLogs: 清空日志
+    confirmClearAll: 确定要删除所有日志数据吗？
+    loginBehavior: 登录行为
+    behaviorSuccess: 账号登录
+    behaviorFail: 登录失败
+    selectLogsToDelete: 请先选择要删除的日志
+    deletedLogs: 已删除 {count} 条日志
+    clearedAll: 已清空所有登录日志
+    clearFailed: 清空失败
+    queryFailed: 查询登录日志失败
+  systemLog:
+    title: 系统日志
+    module: 所属模块
+    modulePlaceholder: 请输入所属模块
+    requestTime: 请求时间
+    requestUrl: 请求接口
+    doubleClickCopyTip: 双击下面请求接口进行拷贝
+    requestMethod: 请求方法
+    ipAddress: IP 地址
+    location: 地点
+    takesTime: 请求耗时
+    detailTitle: 系统日志详情
+    responseHeaders: 响应头
+    responseBody: 响应体
+    requestHeaders: 请求头
+    requestBody: 请求体
+    loadDetailFailed: 加载日志详情失败
+    clearedAll: 已清空所有系统日志
+    queryFailed: 查询系统日志失败
+    traceId: TraceId

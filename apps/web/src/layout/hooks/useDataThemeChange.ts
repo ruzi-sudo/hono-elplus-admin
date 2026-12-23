@@ -8,6 +8,7 @@ import type { themeColorsType } from "../types";
 import { useAppStoreHook } from "@/store/modules/app";
 import { useEpThemeStoreHook } from "@/store/modules/epTheme";
 import { useMultiTagsStoreHook } from "@/store/modules/multiTags";
+import { applySidebarWidth } from "../utils/sidebarWidth";
 import { darken, lighten, useGlobal, storageLocal } from "@pureadmin/utils";
 
 export function useDataThemeChange() {
@@ -118,8 +119,10 @@ export function useDataThemeChange() {
   function onReset() {
     removeToken();
     storageLocal().clear();
-    const { Grey, Weak, MultiTagsCache, EpThemeColor, Layout } = getConfig();
+    const { Grey, Weak, MultiTagsCache, EpThemeColor, Layout, SidebarWidth } =
+      getConfig();
     useAppStoreHook().setLayout(Layout);
+    applySidebarWidth(SidebarWidth ?? false);
     setEpThemeColor(EpThemeColor);
     useMultiTagsStoreHook().multiTagsCacheChange(MultiTagsCache);
     toggleClass(Grey, "html-grey", document.querySelector("html"));

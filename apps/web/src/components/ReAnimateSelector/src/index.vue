@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, computed } from "vue";
+import { useI18n } from "vue-i18n";
 import { animates } from "./animate";
 import { cloneDeep } from "@pureadmin/utils";
 
@@ -7,12 +8,17 @@ defineOptions({
   name: "ReAnimateSelector",
 });
 
-defineProps({
+const props = defineProps({
   placeholder: {
     type: String,
-    default: "请选择动画",
+    default: "",
   },
 });
+
+const { t } = useI18n();
+const resolvedPlaceholder = computed(
+  () => props.placeholder || t("common.selectAnimate"),
+);
 
 const inputValue = defineModel({ type: String });
 
@@ -79,7 +85,7 @@ function onMouseleave() {
   <el-select
     clearable
     filterable
-    :placeholder="placeholder"
+    :placeholder="resolvedPlaceholder"
     popper-class="pure-animate-popper"
     :model-value="inputValue"
     :filter-method="filterMethod"
@@ -118,7 +124,9 @@ function onMouseleave() {
           </ul>
           <el-empty
             v-show="animatesList.length === 0"
-            :description="`${searchVal} 动画不存在`"
+            :description="
+              t('common.animateNotFound', { name: searchVal ?? '' })
+            "
             :image-size="60"
           />
         </el-scrollbar>

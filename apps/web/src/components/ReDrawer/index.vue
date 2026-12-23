@@ -7,12 +7,14 @@ import {
   drawerStore,
 } from "./index";
 import { computed, ref } from "vue";
+import { useI18n } from "vue-i18n";
 import { isFunction } from "@pureadmin/utils";
 
 defineOptions({
   name: "ReDrawer",
 });
 
+const { t } = useI18n();
 const sureBtnMap = ref({});
 
 const footerButtons = computed(() => {
@@ -21,7 +23,7 @@ const footerButtons = computed(() => {
       ? options.footerButtons
       : ([
           {
-            label: "取消",
+            label: t("common.cancel"),
             text: true,
             bg: true,
             btnClick: ({ drawer: { options, index } }) => {
@@ -35,7 +37,7 @@ const footerButtons = computed(() => {
             },
           },
           {
-            label: "确定",
+            label: t("common.confirm"),
             type: "primary",
             text: true,
             bg: true,

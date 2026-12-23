@@ -17,6 +17,13 @@ import { useAppStoreHook } from "@/store/modules/app";
 import { useMultiTagsStoreHook } from "@/store/modules/multiTags";
 import Segmented, { type OptionsType } from "@/components/ReSegmented";
 import { useDataThemeChange } from "@/layout/hooks/useDataThemeChange";
+import {
+  DEFAULT_SIDEBAR_WIDTH,
+  MIN_SIDEBAR_WIDTH,
+  MAX_SIDEBAR_WIDTH,
+  applySidebarWidth,
+  resolveSidebarWidth,
+} from "@/layout/utils/sidebarWidth";
 import { useDark, useGlobal, debounce, isNumber } from "@pureadmin/utils";
 
 import Check from "~icons/ep/check";
@@ -72,6 +79,7 @@ const settings = reactive({
   hideFooter: $storage.configure.hideFooter,
   multiTagsCache: $storage.configure.multiTagsCache,
   stretch: $storage.configure.stretch,
+  sidebarWidth: $storage.configure.sidebarWidth ?? false,
 });
 
 const getThemeColorStyle = computed(() => {
@@ -180,6 +188,46 @@ const setStretch = (value) => {
 const stretchTypeChange = ({ option }) => {
   const { value } = option;
   value === "custom" ? setStretch(1440) : setStretch(false);
+};
+
+/** 侧边栏宽度 */
+const sidebarWidthTypeOptions = computed<Array<OptionsType>>(() => {
+  return [
+    {
+      label: t("panel.pureSidebarWidthFixed"),
+      tip: t("panel.pureSidebarWidthFixedTip"),
+      value: "fixed",
+    },
+    {
+      label: t("panel.pureSidebarWidthCustom"),
+      tip: t("panel.pureSidebarWidthCustomTip"),
+      value: "custom",
+    },
+  ];
+});
+
+const setSidebarWidth = (value: boolean | number | undefined) => {
+  if (typeof value === "number") {
+    const resolved = applySidebarWidth(value);
+    settings.sidebarWidth = resolved;
+    storageConfigureChange("sidebarWidth", resolved);
+    return;
+  }
+  const nextValue = value === true;
+  settings.sidebarWidth = nextValue;
+  storageConfigureChange("sidebarWidth", nextValue);
+  applySidebarWidth(nextValue);
+};
+
+const sidebarWidthTypeChange = ({ option }) => {
+  const { value } = option;
+  value === "custom"
+    ? setSidebarWidth(
+        isNumber(settings.sidebarWidth)
+          ? settings.sidebarWidth
+          : resolveSidebarWidth(settings.sidebarWidth) || DEFAULT_SIDEBAR_WIDTH,
+      )
+    : setSidebarWidth(false);
 };
 
 /** 主题色 激活选择项 */
@@ -313,6 +361,7 @@ onBeforeMount(() => {
       document.querySelector("html")?.classList.add("html-weakness");
     settings.tabsVal && tagsChange();
     settings.hideFooter && hideFooterChange();
+    applySidebarWidth(settings.sidebarWidth);
   });
 });
 
@@ -400,6 +449,51 @@ onUnmounted(() => removeMatchMedia);
           <div />
         </li>
       </ul>
+
+      <span v-if="layoutTheme.layout !== 'horizontal' && device !== 'mobile'">
+        <p :class="['mt-5!', pClass]">{{ t("panel.pureSidebarWidth") }}</p>
+        <Segmented
+          resize
+          class="mb-2 select-none"
+          :modelValue="isNumber(settings.sidebarWidth) ? 1 : 0"
+          :options="sidebarWidthTypeOptions"
+          @change="sidebarWidthTypeChange"
+        />
+        <el-input-number
+          v-if="isNumber(settings.sidebarWidth)"
+          v-model="settings.sidebarWidth as number"
+          :min="MIN_SIDEBAR_WIDTH"
+          :max="MAX_SIDEBAR_WIDTH"
+          :step="10"
+          controls-position="right"
+          @change="(value) => setSidebarWidth(value ?? DEFAULT_SIDEBAR_WIDTH)"
+        />
+        <button
+          v-else
+          v-ripple="{ class: 'text-gray-300' }"
+          type="button"
+          :title="`${resolveSidebarWidth(settings.sidebarWidth)}px`"
+          class="bg-transparent flex-c w-full h-20 rounded-md border border-(--pure-border-color)"
+          @click="setSidebarWidth(!settings.sidebarWidth)"
+        >
+          <div
+            class="flex-bc transition-all duration-300"
+            :class="[settings.sidebarWidth ? 'w-[24%]' : 'w-[50%]']"
+            style="color: var(--el-color-primary)"
+          >
+            <IconifyIconOffline
+              :icon="settings.sidebarWidth ? RightArrow : LeftArrow"
+            />
+            <div
+              class="grow border-0 border-b border-dashed"
+              style="border-color: var(--el-color-primary)"
+            />
+            <IconifyIconOffline
+              :icon="settings.sidebarWidth ? LeftArrow : RightArrow"
+            />
+          </div>
+        </button>
+      </span>
 
       <span v-if="useAppStoreHook().getViewportWidth > 1280">
         <p :class="['mt-5!', pClass]">{{ t("panel.pureStretch") }}</p>
@@ -600,8 +694,6 @@ onUnmounted(() => removeMatchMedia);
 html.dark .theme-color li {
   border: 1px solid #fff !important;
 }
-
-
 
 .pure-theme {
   display: flex;

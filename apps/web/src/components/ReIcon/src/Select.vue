@@ -2,6 +2,7 @@
 import { IconJson } from "@/components/ReIcon/data";
 import { cloneDeep, isAllEmpty } from "@pureadmin/utils";
 import { ref, computed, CSSProperties, watch } from "vue";
+import { useI18n } from "vue-i18n";
 import Search from "~icons/ri/search-eye-line";
 
 type ParameterCSSProperties = (item?: string) => CSSProperties | undefined;
@@ -10,6 +11,7 @@ defineOptions({
   name: "IconSelect",
 });
 
+const { t } = useI18n();
 const inputValue = defineModel({ type: String });
 
 const iconList = ref(IconJson);
@@ -165,7 +167,7 @@ watch(
           <el-input
             v-model="filterValue"
             class="px-2 pt-2"
-            placeholder="搜索图标"
+            :placeholder="t('common.searchIcon')"
             clearable
           />
 
@@ -195,7 +197,7 @@ watch(
                 </ul>
                 <el-empty
                   v-show="pageList.length === 0"
-                  :description="`${filterValue} 图标不存在`"
+                  :description="t('common.iconNotFound', { name: filterValue })"
                   :image-size="60"
                 />
               </el-scrollbar>
@@ -224,7 +226,7 @@ watch(
               bg
               @click="onClear"
             >
-              清空
+              {{ t("common.clear") }}
             </el-button>
           </div>
         </el-popover>

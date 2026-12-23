@@ -23,7 +23,7 @@ const showLogo = ref(
   )?.showLogo ?? true,
 );
 
-const { t, route, locale, translationCh, translationEn } =
+const { t, route, locale, translationCh, translationTw, translationEn } =
   useTranslationLang(menuRef);
 const {
   title,
@@ -98,6 +98,19 @@ onMounted(() => {
                 <IconifyIconOffline :icon="Check" />
               </span>
               简体中文
+            </el-dropdown-item>
+            <el-dropdown-item
+              :style="getDropdownItemStyle(locale, 'zh-TW')"
+              :class="[
+                'dark:text-white!',
+                getDropdownItemClass(locale, 'zh-TW'),
+              ]"
+              @click="translationTw"
+            >
+              <span v-show="locale === 'zh-TW'" class="check-zh">
+                <IconifyIconOffline :icon="Check" />
+              </span>
+              繁體中文
             </el-dropdown-item>
             <el-dropdown-item
               :style="getDropdownItemStyle(locale, 'en')"

@@ -7,6 +7,7 @@ import { storageLocal } from "@pureadmin/utils";
 // element-plus国际化
 import enLocale from "element-plus/es/locale/lang/en";
 import zhLocale from "element-plus/es/locale/lang/zh-cn";
+import zhTwLocale from "element-plus/es/locale/lang/zh-tw";
 
 const siphonI18n = (function () {
   // 仅初始化一次国际化配置
@@ -28,10 +29,45 @@ export const localesConfigs = {
     ...siphonI18n("zh-CN"),
     ...zhLocale,
   },
+  "zh-TW": {
+    ...siphonI18n("zh-TW"),
+    ...zhTwLocale,
+  },
   en: {
     ...siphonI18n("en"),
     ...enLocale,
   },
+};
+
+/** 兼容历史库中直接存储中文标题的菜单与按钮项 */
+const LEGACY_MENU_TITLE_KEYS: Record<string, string> = {
+  首页: "menus.pureHome",
+  系统管理: "menus.pureSysManagement",
+  用户管理: "menus.pureUser",
+  角色管理: "menus.pureRole",
+  菜单管理: "menus.pureSystemMenu",
+  接口权限管理: "menus.pureApiPermission",
+  系统监控: "menus.pureSysMonitor",
+  在线用户: "menus.pureOnlineUser",
+  登录日志: "menus.pureLoginLog",
+  系统日志: "menus.pureSystemLog",
+  查看详情: "menus.btnViewDetail",
+  新增用户: "menus.btnAddUser",
+  批量删除: "menus.btnBatchDelete",
+  修改: "menus.btnEdit",
+  删除: "menus.btnDelete",
+  重置密码: "menus.btnResetPassword",
+  分配角色: "menus.btnAssignRole",
+  新增角色: "menus.btnAddRole",
+  权限: "menus.btnPermission",
+  保存权限配置: "menus.btnSavePermission",
+  新增菜单: "menus.btnAddMenu",
+  新增子菜单: "menus.btnAddChildMenu",
+  强退: "menus.btnForceLogout",
+  清空日志: "menus.btnClearLogs",
+  详情: "menus.btnDetail",
+  新增接口: "menus.btnAddApi",
+  保存授权: "menus.btnSaveGrants",
 };
 
 /**
@@ -39,7 +75,10 @@ export const localesConfigs = {
  * @param message message
  * @returns 转化后的message
  */
-export function transformI18n(message: any = "") {
+export function transformI18n(
+  message: any = "",
+  named?: Record<string, unknown>,
+) {
   if (!message) {
     return "";
   }
@@ -51,8 +90,19 @@ export function transformI18n(message: any = "") {
     return message[locale?.value];
   }
 
-  if (i18n.global.te(message, "zh") || i18n.global.te(message, "en")) {
-    return i18n.global.t.call(i18n.global.locale, message);
+  const resolvedKey =
+    typeof message === "string"
+      ? (LEGACY_MENU_TITLE_KEYS[message] ?? message)
+      : message;
+
+  if (
+    i18n.global.te(resolvedKey, "zh") ||
+    i18n.global.te(resolvedKey, "zh-TW") ||
+    i18n.global.te(resolvedKey, "en")
+  ) {
+    return named
+      ? (i18n.global.t as any)(resolvedKey, named)
+      : (i18n.global.t as any)(resolvedKey);
   }
   return message;
 }

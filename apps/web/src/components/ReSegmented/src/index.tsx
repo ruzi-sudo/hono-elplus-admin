@@ -131,6 +131,16 @@ export default defineComponent({
       immediate: true,
     });
 
+    watch(
+      () => props.options,
+      () => {
+        nextTick(() => {
+          handleInit(curIndex.value);
+        });
+      },
+      { deep: true },
+    );
+
     const rendLabel = () => {
       return props.options.map((option, index) => {
         return (
