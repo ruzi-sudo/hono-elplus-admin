@@ -1,5 +1,6 @@
 export interface RedisConfig {
   url: string;
+  password?: string;
   keyspaceEvents: string;
   expiredChannel: string;
   connectionHint: string;
@@ -27,6 +28,26 @@ function parsePositiveInt(value: string | undefined, fallback: number): number {
   return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
 }
 
+function hasEmbeddedRedisPassword(url: string): boolean {
+  try {
+    return Boolean(new URL(url).password);
+  } catch {
+    return false;
+  }
+}
+
+export function sanitizeRedisUrlForLog(url: string): string {
+  try {
+    const parsed = new URL(url);
+    if (parsed.password) {
+      parsed.password = '***';
+    }
+    return parsed.toString();
+  } catch {
+    return url.replace(/:\/\/([^:@/]*):([^@/]+)@/, '://$1:***@');
+  }
+}
+
 export function resolveRedisDatabaseIndex(url: string): number {
   try {
     const parsed = new URL(url);
@@ -44,10 +65,21 @@ export function resolveRedisConfig(
   env: NodeJS.ProcessEnv = process.env,
 ): RedisConfig {
   const url = overrides.url ?? (env.REDIS_URL || DEFAULT_REDIS_URL);
+  const rawPassword = overrides.password ?? env.REDIS_PASSWORD;
+  const password = rawPassword?.trim() || undefined;
+  const isProduction = env.NODE_ENV === 'production';
+
+  if (isProduction && !password && !hasEmbeddedRedisPassword(url)) {
+    throw new Error(
+      'REDIS_PASSWORD or an authenticated REDIS_URL is required in production',
+    );
+  }
+
   const dbIndex = resolveRedisDatabaseIndex(url);
 
   return {
     url,
+    ...(password ? { password } : {}),
     keyspaceEvents: overrides.keyspaceEvents ?? DEFAULT_KEYSPACE_EVENTS,
     expiredChannel: overrides.expiredChannel ?? `__keyevent@${dbIndex}__:expired`,
     connectionHint: overrides.connectionHint ?? DEFAULT_CONNECTION_HINT,

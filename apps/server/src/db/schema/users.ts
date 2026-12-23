@@ -7,6 +7,7 @@ export const sysUsers = mysqlTable('sys_users', {
   password: varchar('password', { length: 255 }).notNull(),
   email: varchar('email', { length: 128 }),
   status: tinyint('status').default(1),
+  singleSession: tinyint('single_session').notNull().default(0),
   remark: text('remark'),
   createdAt: datetime('created_at', { mode: 'date' }).default(sql`(CURRENT_TIMESTAMP)`),
   updatedAt: datetime('updated_at', { mode: 'date' }).default(sql`(CURRENT_TIMESTAMP)`),

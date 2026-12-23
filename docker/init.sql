@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS sys_users (
     password    VARCHAR(255) NOT NULL COMMENT '密码',
     email       VARCHAR(128) COMMENT '邮箱',
     status      TINYINT DEFAULT 1 COMMENT '状态(1启用 0停用)',
+    single_session TINYINT NOT NULL DEFAULT 0 COMMENT '单点登录(1仅允许单端登录 0允许多端登录)',
     remark      TEXT COMMENT '备注',
     created_at  DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     updated_at  DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间'
@@ -247,6 +248,7 @@ CREATE TABLE IF NOT EXISTS sys_system_log_details (
 CREATE TABLE IF NOT EXISTS sys_online_users (
     id          INT PRIMARY KEY AUTO_INCREMENT COMMENT '记录ID',
     user_id     INT DEFAULT 0 COMMENT '用户ID',
+    session_id  VARCHAR(64) COMMENT '关联认证会话ID',
     username    VARCHAR(64) NOT NULL COMMENT '用户名',
     ip          VARCHAR(64) COMMENT '来源IP',
     address     VARCHAR(128) COMMENT '地点',
@@ -382,30 +384,30 @@ INSERT IGNORE INTO sys_pages (id, parent_id, menu_type, title, name, path, compo
 (13, 9, 0, 'menus.pureSystemLog', 'SystemLog', '/monitor/system-logs', 'views/monitor/logs/system/index.vue', 4, 'ri/file-search-line', NULL, 1);
 
 INSERT IGNORE INTO sys_pages (id, parent_id, menu_type, title, `rank`, auths, status) VALUES
-(100, 2, 1, '查看详情', 1, 'welcome:view', 1),
-(101, 6, 1, '新增用户', 1, 'system-user:add', 1),
-(102, 6, 1, '批量删除', 2, 'system-user:batch-delete', 1),
-(103, 6, 1, '修改', 3, 'system-user:edit', 1),
-(104, 6, 1, '删除', 4, 'system-user:delete', 1),
-(106, 6, 1, '重置密码', 5, 'system-user:reset-password', 1),
-(122, 6, 1, '分配角色', 6, 'system-user:assign-role', 1),
-(107, 7, 1, '新增角色', 1, 'system-role:add', 1),
-(108, 7, 1, '修改', 2, 'system-role:edit', 1),
-(109, 7, 1, '删除', 3, 'system-role:delete', 1),
-(110, 7, 1, '权限', 4, 'system-role:configure-permission', 1),
-(111, 7, 1, '保存权限配置', 5, 'system-role:save-permission', 1),
-(112, 8, 1, '新增菜单', 1, 'system-menu:add', 1),
-(113, 8, 1, '修改', 2, 'system-menu:edit', 1),
-(114, 8, 1, '新增子菜单', 3, 'system-menu:add-child', 1),
-(115, 8, 1, '删除', 4, 'system-menu:delete', 1),
-(116, 11, 1, '清空日志', 1, 'login-log:clear', 1),
-(117, 11, 1, '批量删除', 2, 'login-log:batch-delete', 1),
-(118, 13, 1, '清空日志', 1, 'system-log:clear', 1),
-(119, 13, 1, '批量删除', 2, 'system-log:batch-delete', 1),
-(120, 13, 1, '详情', 3, 'system-log:view', 1),
-(121, 10, 1, '强退', 1, 'online-user:force-logout', 1),
-(123, 14, 1, '新增接口', 1, 'system-api-permission:add', 1),
-(124, 14, 1, '保存授权', 2, 'system-api-permission:save', 1);
+(100, 2, 1, 'menus.btnViewDetail', 1, 'welcome:view', 1),
+(101, 6, 1, 'menus.btnAddUser', 1, 'system-user:add', 1),
+(102, 6, 1, 'menus.btnBatchDelete', 2, 'system-user:batch-delete', 1),
+(103, 6, 1, 'menus.btnEdit', 3, 'system-user:edit', 1),
+(104, 6, 1, 'menus.btnDelete', 4, 'system-user:delete', 1),
+(106, 6, 1, 'menus.btnResetPassword', 5, 'system-user:reset-password', 1),
+(122, 6, 1, 'menus.btnAssignRole', 6, 'system-user:assign-role', 1),
+(107, 7, 1, 'menus.btnAddRole', 1, 'system-role:add', 1),
+(108, 7, 1, 'menus.btnEdit', 2, 'system-role:edit', 1),
+(109, 7, 1, 'menus.btnDelete', 3, 'system-role:delete', 1),
+(110, 7, 1, 'menus.btnPermission', 4, 'system-role:configure-permission', 1),
+(111, 7, 1, 'menus.btnSavePermission', 5, 'system-role:save-permission', 1),
+(112, 8, 1, 'menus.btnAddMenu', 1, 'system-menu:add', 1),
+(113, 8, 1, 'menus.btnEdit', 2, 'system-menu:edit', 1),
+(114, 8, 1, 'menus.btnAddChildMenu', 3, 'system-menu:add-child', 1),
+(115, 8, 1, 'menus.btnDelete', 4, 'system-menu:delete', 1),
+(116, 11, 1, 'menus.btnClearLogs', 1, 'login-log:clear', 1),
+(117, 11, 1, 'menus.btnBatchDelete', 2, 'login-log:batch-delete', 1),
+(118, 13, 1, 'menus.btnClearLogs', 1, 'system-log:clear', 1),
+(119, 13, 1, 'menus.btnBatchDelete', 2, 'system-log:batch-delete', 1),
+(120, 13, 1, 'menus.btnDetail', 3, 'system-log:view', 1),
+(121, 10, 1, 'menus.btnForceLogout', 1, 'online-user:force-logout', 1),
+(123, 14, 1, 'menus.btnAddApi', 1, 'system-api-permission:add', 1),
+(124, 14, 1, 'menus.btnSaveGrants', 2, 'system-api-permission:save', 1);
 
 INSERT IGNORE INTO sys_role_pages (role_id, page_id)
 SELECT 1, id FROM sys_pages;
@@ -435,3 +437,5 @@ CREATE INDEX idx_system_logs_username ON sys_system_logs(username);
 CREATE INDEX idx_system_logs_module ON sys_system_logs(module);
 CREATE INDEX idx_system_log_details_log_id ON sys_system_log_details(log_id);
 CREATE INDEX idx_online_users_username ON sys_online_users(username);
+CREATE INDEX idx_online_users_user_id ON sys_online_users(user_id);
+CREATE INDEX idx_online_users_session_id ON sys_online_users(session_id);

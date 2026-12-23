@@ -2,10 +2,19 @@ import { createHash } from 'node:crypto';
 import { defaultRedisManager, type RedisClientManager } from './client.js';
 import { resolveTokenTtlConfig, type TokenTtlConfigInput } from './config.js';
 
+export type CredentialRevocationReason = 'replaced' | 'forced_offline';
+
+export interface RemoveCredentialOptions {
+  reason?: CredentialRevocationReason;
+  reasonTtlSeconds?: number;
+  userId?: number;
+}
+
 export interface UserCredential {
   userId: number;
   username: string;
   onlineUserId: number;
+  sessionId?: string;
   accessToken: string;
   refreshToken: string;
 }
@@ -25,9 +34,24 @@ export interface CredentialStore {
   getUserCredentialByRefreshToken: (refreshToken: string) => Promise<UserCredential | null>;
   getOnlineUserIdByAccessToken: (token: string) => Promise<number | null>;
   getUserCredentialByOnlineUserId: (onlineUserId: number) => Promise<UserCredential | null>;
-  removeUserCredentialByOnlineUserId: (onlineUserId: number) => Promise<boolean>;
+  getUserOnlineUserIds: (userId: number) => Promise<number[]>;
+  getActiveOnlineUserIds: (onlineUserIds: number[]) => Promise<Set<number> | null>;
+  getRevokedTokenReason: (token: string) => Promise<CredentialRevocationReason | null>;
+  removeUserCredentialByOnlineUserId: (
+    onlineUserId: number,
+    options?: RemoveCredentialOptions,
+  ) => Promise<boolean>;
   isAccessTokenOnline: (token: string) => Promise<boolean>;
   startCredentialExpirationListener: (onExpired: CredentialExpiredHandler) => Promise<void>;
+}
+
+const DEFAULT_REVOKED_REASON_TTL_SECONDS = 3600;
+
+interface OnlineUserIndexPayload {
+  userId?: number;
+  accessTokenKey?: string;
+  credentialKey?: string;
+  refreshTokenKey?: string;
 }
 
 function escapeRegExp(value: string): string {
@@ -54,12 +78,43 @@ export function buildOnlineUserKey(onlineUserId: number, prefix = 'auth'): strin
   return `${prefix}:online:${onlineUserId}`;
 }
 
+export function buildUserOnlineSetKey(userId: number, prefix = 'auth'): string {
+  return `${prefix}:user-online:${userId}`;
+}
+
+export function buildRevokedTokenKey(tokenHashValue: string, prefix = 'auth'): string {
+  return `${prefix}:revoked:${tokenHashValue}`;
+}
+
+export function parseOnlineUserIdFromOnlineKey(key: string, prefix = 'auth'): number | null {
+  const escaped = escapeRegExp(prefix);
+  const onlinePattern = new RegExp(`^${escaped}:online:(\\d+)$`);
+  const onlineMatch = onlinePattern.exec(key);
+  if (onlineMatch) {
+    const id = Number(onlineMatch[1]);
+    return Number.isSafeInteger(id) && id > 0 ? id : null;
+  }
+  return null;
+}
+
 export function parseOnlineUserIdFromCredentialKey(key: string, prefix = 'auth'): number | null {
-  const pattern = new RegExp(`^${escapeRegExp(prefix)}:credential:(\\d+):`);
-  const match = pattern.exec(key);
-  if (!match) return null;
-  const id = Number(match[1]);
-  return Number.isFinite(id) ? id : null;
+  const escaped = escapeRegExp(prefix);
+  const credentialPattern = new RegExp(`^${escaped}:credential:(\\d+):`);
+  const credentialMatch = credentialPattern.exec(key);
+  if (credentialMatch) {
+    const id = Number(credentialMatch[1]);
+    return Number.isSafeInteger(id) && id > 0 ? id : null;
+  }
+
+  return parseOnlineUserIdFromOnlineKey(key, prefix);
+}
+
+function extractHashFromKey(key: string | undefined, segment: 'token' | 'refresh', prefix: string): string | null {
+  if (!key) return null;
+  const expectedPrefix = `${prefix}:${segment}:`;
+  if (!key.startsWith(expectedPrefix)) return null;
+  const hash = key.slice(expectedPrefix.length);
+  return hash || null;
 }
 
 export function createCredentialStore(options: CredentialStoreOptions = {}): CredentialStore {
@@ -74,11 +129,13 @@ export function createCredentialStore(options: CredentialStoreOptions = {}): Cre
   }
 
   function onlineUserPayload(data: UserCredential): string {
-    return JSON.stringify({
+    const payload: OnlineUserIndexPayload = {
+      userId: data.userId,
       accessTokenKey: buildAccessTokenKey(data.accessToken, prefix),
       credentialKey: buildCredentialKey(data.onlineUserId, data.accessToken, prefix),
       refreshTokenKey: buildRefreshTokenKey(data.refreshToken, prefix),
-    });
+    };
+    return JSON.stringify(payload);
   }
 
   async function storeUserCredential(data: UserCredential): Promise<boolean> {
@@ -86,6 +143,7 @@ export function createCredentialStore(options: CredentialStoreOptions = {}): Cre
       const redis = await manager.getClient();
       const { accessTokenTtlSeconds, refreshTokenTtlSeconds } = getTtl();
       const payload = JSON.stringify(data);
+      const userOnlineSetKey = buildUserOnlineSetKey(data.userId, prefix);
       await redis
         .multi()
         .set(buildAccessTokenKey(data.accessToken, prefix), String(data.onlineUserId), {
@@ -100,6 +158,8 @@ export function createCredentialStore(options: CredentialStoreOptions = {}): Cre
         .set(buildOnlineUserKey(data.onlineUserId, prefix), onlineUserPayload(data), {
           EX: refreshTokenTtlSeconds,
         })
+        .sAdd(userOnlineSetKey, String(data.onlineUserId))
+        .expire(userOnlineSetKey, refreshTokenTtlSeconds)
         .exec();
       return true;
     } catch (err) {
@@ -116,24 +176,33 @@ export function createCredentialStore(options: CredentialStoreOptions = {}): Cre
       const redis = await manager.getClient();
       const { accessTokenTtlSeconds, refreshTokenTtlSeconds } = getTtl();
       const payload = JSON.stringify(newData);
-      await redis
-        .multi()
-        .del(buildAccessTokenKey(oldData.accessToken, prefix))
-        .del(buildCredentialKey(oldData.onlineUserId, oldData.accessToken, prefix))
-        .del(buildRefreshTokenKey(oldData.refreshToken, prefix))
-        .set(buildAccessTokenKey(newData.accessToken, prefix), String(newData.onlineUserId), {
-          EX: accessTokenTtlSeconds,
-        })
-        .set(buildCredentialKey(newData.onlineUserId, newData.accessToken, prefix), payload, {
-          EX: accessTokenTtlSeconds,
-        })
-        .set(buildRefreshTokenKey(newData.refreshToken, prefix), payload, {
-          EX: refreshTokenTtlSeconds,
-        })
-        .set(buildOnlineUserKey(newData.onlineUserId, prefix), onlineUserPayload(newData), {
-          EX: refreshTokenTtlSeconds,
-        })
-        .exec();
+      const userOnlineSetKey = buildUserOnlineSetKey(newData.userId, prefix);
+
+      const tx = redis.multi();
+      tx.del(buildAccessTokenKey(oldData.accessToken, prefix));
+      tx.del(buildCredentialKey(oldData.onlineUserId, oldData.accessToken, prefix));
+      tx.del(buildRefreshTokenKey(oldData.refreshToken, prefix));
+
+      if (oldData.onlineUserId !== newData.onlineUserId) {
+        tx.del(buildOnlineUserKey(oldData.onlineUserId, prefix));
+        tx.sRem(buildUserOnlineSetKey(oldData.userId, prefix), String(oldData.onlineUserId));
+      }
+
+      tx.set(buildAccessTokenKey(newData.accessToken, prefix), String(newData.onlineUserId), {
+        EX: accessTokenTtlSeconds,
+      });
+      tx.set(buildCredentialKey(newData.onlineUserId, newData.accessToken, prefix), payload, {
+        EX: accessTokenTtlSeconds,
+      });
+      tx.set(buildRefreshTokenKey(newData.refreshToken, prefix), payload, {
+        EX: refreshTokenTtlSeconds,
+      });
+      tx.set(buildOnlineUserKey(newData.onlineUserId, prefix), onlineUserPayload(newData), {
+        EX: refreshTokenTtlSeconds,
+      });
+      tx.sAdd(userOnlineSetKey, String(newData.onlineUserId));
+      tx.expire(userOnlineSetKey, refreshTokenTtlSeconds);
+      await tx.exec();
       return true;
     } catch (err) {
       console.error('[Redis] Failed to replace user credential:', err);
@@ -175,33 +244,133 @@ export function createCredentialStore(options: CredentialStoreOptions = {}): Cre
       const redis = await manager.getClient();
       const onlineRaw = await redis.get(buildOnlineUserKey(onlineUserId, prefix));
       if (!onlineRaw) return null;
-      const keys = JSON.parse(String(onlineRaw)) as { credentialKey?: string };
-      if (!keys.credentialKey) return null;
-      const payload = await redis.get(keys.credentialKey);
-      if (!payload) return null;
-      return JSON.parse(String(payload)) as UserCredential;
+      const keys = JSON.parse(String(onlineRaw)) as OnlineUserIndexPayload;
+      if (keys.credentialKey) {
+        const payload = await redis.get(keys.credentialKey);
+        if (payload) return JSON.parse(String(payload)) as UserCredential;
+      }
+      if (keys.refreshTokenKey) {
+        const refreshPayload = await redis.get(keys.refreshTokenKey);
+        if (refreshPayload) return JSON.parse(String(refreshPayload)) as UserCredential;
+      }
+      return null;
     } catch (err) {
       console.error(`[Redis] Failed to read credential for online user ${onlineUserId}:`, err);
       return null;
     }
   }
 
-  async function removeUserCredentialByOnlineUserId(onlineUserId: number): Promise<boolean> {
+  async function getUserOnlineUserIds(userId: number): Promise<number[]> {
+    try {
+      const redis = await manager.getClient();
+      const members = await redis.sMembers(buildUserOnlineSetKey(userId, prefix));
+      return members
+        .map((member) => Number(member))
+        .filter((id) => Number.isSafeInteger(id) && id > 0);
+    } catch (err) {
+      console.error(`[Redis] Failed to list online user ids for user ${userId}:`, err);
+      return [];
+    }
+  }
+
+  async function getActiveOnlineUserIds(
+    onlineUserIds: number[],
+  ): Promise<Set<number> | null> {
+    const uniqueIds = [...new Set(onlineUserIds.filter((id) => Number.isSafeInteger(id) && id > 0))];
+    if (uniqueIds.length === 0) return new Set();
+
+    try {
+      const redis = await manager.getClient();
+      const onlineKeys = uniqueIds.map((id) => buildOnlineUserKey(id, prefix));
+      const onlinePayloads = await redis.mGet(onlineKeys);
+
+      const candidates: Array<{
+        id: number;
+        credentialKey?: string;
+        refreshTokenKey?: string;
+      }> = [];
+      for (let idx = 0; idx < uniqueIds.length; idx += 1) {
+        const raw = onlinePayloads[idx];
+        if (!raw) continue;
+        try {
+          const parsed = JSON.parse(String(raw)) as OnlineUserIndexPayload;
+          if (parsed.credentialKey || parsed.refreshTokenKey) {
+            candidates.push({
+              id: uniqueIds[idx],
+              credentialKey: parsed.credentialKey,
+              refreshTokenKey: parsed.refreshTokenKey,
+            });
+          }
+        } catch {
+          // Malformed payload treated as inactive
+        }
+      }
+
+      if (candidates.length === 0) return new Set();
+
+      const lookupKeys: string[] = [];
+      const keyOwners: Array<{ id: number; index: number }> = [];
+      for (const candidate of candidates) {
+        if (candidate.credentialKey) {
+          keyOwners.push({ id: candidate.id, index: lookupKeys.length });
+          lookupKeys.push(candidate.credentialKey);
+        }
+        if (candidate.refreshTokenKey) {
+          keyOwners.push({ id: candidate.id, index: lookupKeys.length });
+          lookupKeys.push(candidate.refreshTokenKey);
+        }
+      }
+
+      const payloads = await redis.mGet(lookupKeys);
+      const activeIds = new Set<number>();
+      for (const owner of keyOwners) {
+        if (payloads[owner.index]) {
+          activeIds.add(owner.id);
+        }
+      }
+      return activeIds;
+    } catch (err) {
+      console.error('[Redis] Failed to verify active online user ids:', err);
+      return null;
+    }
+  }
+
+  async function getRevokedTokenReason(
+    token: string,
+  ): Promise<CredentialRevocationReason | null> {
+    if (!token) return null;
+    try {
+      const redis = await manager.getClient();
+      const reason = await redis.get(buildRevokedTokenKey(tokenHash(token), prefix));
+      if (reason === 'replaced' || reason === 'forced_offline') {
+        return reason;
+      }
+      return null;
+    } catch (err) {
+      console.error('[Redis] Failed to read revoked token reason:', err);
+      return null;
+    }
+  }
+
+  async function removeUserCredentialByOnlineUserId(
+    onlineUserId: number,
+    removeOptions: RemoveCredentialOptions = {},
+  ): Promise<boolean> {
     try {
       const redis = await manager.getClient();
       const userKey = buildOnlineUserKey(onlineUserId, prefix);
       const payload = await redis.get(userKey);
       if (!payload) {
-        await redis.del(userKey);
+        const tx = redis.multi();
+        tx.del(userKey);
+        if (removeOptions.userId) {
+          tx.sRem(buildUserOnlineSetKey(removeOptions.userId, prefix), String(onlineUserId));
+        }
+        await tx.exec();
         return true;
       }
 
-      const keys = JSON.parse(String(payload)) as {
-        accessTokenKey?: string;
-        credentialKey?: string;
-        refreshTokenKey?: string;
-      };
-
+      const keys = JSON.parse(String(payload)) as OnlineUserIndexPayload;
       const keysToDelete = [
         keys.accessTokenKey,
         keys.credentialKey,
@@ -209,9 +378,36 @@ export function createCredentialStore(options: CredentialStoreOptions = {}): Cre
         userKey,
       ].filter((key): key is string => Boolean(key));
 
+      const tx = redis.multi();
       if (keysToDelete.length > 0) {
-        await redis.del(keysToDelete);
+        tx.del(keysToDelete);
       }
+
+      const targetUserId = removeOptions.userId ?? keys.userId;
+      if (targetUserId && Number.isSafeInteger(targetUserId) && targetUserId > 0) {
+        tx.sRem(buildUserOnlineSetKey(targetUserId, prefix), String(onlineUserId));
+      }
+
+      if (removeOptions.reason) {
+        const reasonTtl =
+          removeOptions.reasonTtlSeconds && removeOptions.reasonTtlSeconds > 0
+            ? removeOptions.reasonTtlSeconds
+            : DEFAULT_REVOKED_REASON_TTL_SECONDS;
+        const accessHash = extractHashFromKey(keys.accessTokenKey, 'token', prefix);
+        const refreshHash = extractHashFromKey(keys.refreshTokenKey, 'refresh', prefix);
+        if (accessHash) {
+          tx.set(buildRevokedTokenKey(accessHash, prefix), removeOptions.reason, {
+            EX: reasonTtl,
+          });
+        }
+        if (refreshHash && refreshHash !== accessHash) {
+          tx.set(buildRevokedTokenKey(refreshHash, prefix), removeOptions.reason, {
+            EX: reasonTtl,
+          });
+        }
+      }
+
+      await tx.exec();
       return true;
     } catch (err) {
       console.error(`[Redis] Failed to remove credential for online user ${onlineUserId}:`, err);
@@ -233,7 +429,7 @@ export function createCredentialStore(options: CredentialStoreOptions = {}): Cre
     onExpired: CredentialExpiredHandler,
   ): Promise<void> {
     await manager.subscribeExpiredKeys(async (key) => {
-      const onlineUserId = parseOnlineUserIdFromCredentialKey(key, prefix);
+      const onlineUserId = parseOnlineUserIdFromOnlineKey(key, prefix);
       if (!onlineUserId) return;
 
       try {
@@ -252,6 +448,9 @@ export function createCredentialStore(options: CredentialStoreOptions = {}): Cre
     getUserCredentialByRefreshToken,
     getOnlineUserIdByAccessToken,
     getUserCredentialByOnlineUserId,
+    getUserOnlineUserIds,
+    getActiveOnlineUserIds,
+    getRevokedTokenReason,
     removeUserCredentialByOnlineUserId,
     isAccessTokenOnline,
     startCredentialExpirationListener,
@@ -272,6 +471,9 @@ export const getUserCredentialByRefreshToken =
 export const getOnlineUserIdByAccessToken = defaultCredentialStore.getOnlineUserIdByAccessToken;
 export const getUserCredentialByOnlineUserId =
   defaultCredentialStore.getUserCredentialByOnlineUserId;
+export const getUserOnlineUserIds = defaultCredentialStore.getUserOnlineUserIds;
+export const getActiveOnlineUserIds = defaultCredentialStore.getActiveOnlineUserIds;
+export const getRevokedTokenReason = defaultCredentialStore.getRevokedTokenReason;
 export const removeUserCredentialByOnlineUserId =
   defaultCredentialStore.removeUserCredentialByOnlineUserId;
 export const isAccessTokenOnline = defaultCredentialStore.isAccessTokenOnline;

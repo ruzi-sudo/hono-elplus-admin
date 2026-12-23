@@ -1,10 +1,14 @@
 import { createClient, type RedisClientType } from 'redis';
-import { resolveRedisConfig, type RedisConfigInput } from './config.js';
+import {
+  resolveRedisConfig,
+  sanitizeRedisUrlForLog,
+  type RedisConfigInput,
+} from './config.js';
 
 export type ExpiredKeyHandler = (key: string) => Promise<void> | void;
 
 export interface RedisClientManagerOptions extends RedisConfigInput {
-  clientFactory?: (options: { url: string }) => RedisClientType;
+  clientFactory?: (options: { url: string; password?: string }) => RedisClientType;
 }
 
 export interface RedisClientManager {
@@ -35,7 +39,12 @@ export function createRedisClientManager(
 ): RedisClientManager {
   const { clientFactory, ...overrides } = options;
   const createRedis =
-    clientFactory ?? ((cfg: { url: string }) => createClient({ url: cfg.url }) as RedisClientType);
+    clientFactory ??
+    ((cfg: { url: string; password?: string }) =>
+      createClient({
+        url: cfg.url,
+        ...(cfg.password ? { password: cfg.password } : {}),
+      }) as RedisClientType);
 
   let client: RedisClientType | null = null;
   let subscriber: RedisClientType | null = null;
@@ -48,7 +57,7 @@ export function createRedisClientManager(
     hasLoggedConnectionHint = true;
     const config = resolveRedisConfig(overrides);
     console.error(
-      `[Redis] Unable to connect to ${config.url}: ${formatRedisError(err)}. ${config.connectionHint}`,
+      `[Redis] Unable to connect to ${sanitizeRedisUrlForLog(config.url)}: ${formatRedisError(err)}. ${config.connectionHint}`,
     );
   }
 
@@ -56,7 +65,10 @@ export function createRedisClientManager(
     if (client?.isOpen) return client;
     if (!connectPromise) {
       const config = resolveRedisConfig(overrides);
-      const nextClient = createRedis({ url: config.url });
+      const nextClient = createRedis({
+        url: config.url,
+        ...(config.password ? { password: config.password } : {}),
+      });
       nextClient.on('error', (err) => {
         logConnectionHint(err);
       });
@@ -118,6 +130,15 @@ export function createRedisClientManager(
       nextSubscriber = (await getClient()).duplicate() as RedisClientType;
       nextSubscriber.on('error', (err) => {
         console.error(`[Redis] Subscriber error: ${formatRedisError(err)}`);
+      });
+      nextSubscriber.on('ready', () => {
+        void configureKeyspaceEvents();
+      });
+      nextSubscriber.on('end', () => {
+        if (subscriber === nextSubscriber) {
+          subscriber = null;
+          subscriberStarted = false;
+        }
       });
       await nextSubscriber.connect();
 

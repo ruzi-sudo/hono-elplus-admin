@@ -55,6 +55,7 @@ export const sysSystemLogDetails = mysqlTable('sys_system_log_details', {
 export const sysOnlineUsers = mysqlTable('sys_online_users', {
   id: int('id').primaryKey().autoincrement(),
   userId: int('user_id').default(0),
+  sessionId: varchar('session_id', { length: 64 }),
   username: varchar('username', { length: 64 }).notNull(),
   ip: varchar('ip', { length: 64 }),
   address: varchar('address', { length: 128 }),
@@ -63,4 +64,6 @@ export const sysOnlineUsers = mysqlTable('sys_online_users', {
   loginTime: datetime('login_time', { mode: 'date' }).default(sql`(CURRENT_TIMESTAMP)`),
 }, (table) => ({
   usernameIdx: index('idx_online_users_username').on(table.username),
+  userIdIdx: index('idx_online_users_user_id').on(table.userId),
+  sessionIdIdx: index('idx_online_users_session_id').on(table.sessionId),
 }));
