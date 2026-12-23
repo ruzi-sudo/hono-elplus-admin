@@ -191,7 +191,7 @@ mysql -h 127.0.0.1 -P 3308 -u root -p hono_elplus_admin \
 
 用户头像由用户名的第一个字符生成，系统不提供头像上传或修改接口，也不在用户信息接口中返回头像字段。已有数据库执行 `docker/migrations/20261126_remove_avatar.sql` 后，会删除用户表头像字段、头像内容和相关权限。
 
-升级到 RESTful `/api/v1` 接口规范时，已有数据库需执行 `docker/migrations/20261222_restful_api_permissions.sql`，将 `sys_api_permissions` 中的方法与路径更新为标准 REST 资源格式（如 `GET /users`、`PATCH /users/:id`、`PUT /roles/:id/menus`），并保留现有角色授权。
+升级到 RESTful `/api/v1` 接口规范时，已有数据库需按顺序执行 `docker/migrations/20261222_restful_api_permissions.sql` 与 `docker/migrations/20261223_add_detail_api_permissions.sql`，将 `sys_api_permissions` 中的方法与路径更新为标准 REST 资源格式（如 `GET /users`、`PATCH /users/:id`、`PUT /roles/:id/menus`、`GET /menus/:id`、`GET /api-permissions/:id`），并保留现有角色授权。
 
 接口权限页面支持按角色、接口名称/路径/编码、所属模块、HTTP 方法和授权状态筛选；「全选当前筛选结果」作用于全部匹配项，跨页保留勾选。修改后可撤销，切换角色或离开页面会提醒未保存内容。`admin`/`common` 内置角色的接口授权仅超级管理员可编辑；普通管理员只能在其自身权限范围内管理用户和角色（禁止越权管理更高权限账号或内置 `admin` 账号）；页面权限被撤销后，访问原页面路径将在后台框架内展示 `403` 无权限页，不会自动跳转到首页。超级管理员可维护接口定义，已分配的接口不允许改动请求方法或路径。
 
