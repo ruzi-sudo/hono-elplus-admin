@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from "vue-i18n";
 import { useRole } from "./utils/hook";
 import { ref, computed, nextTick, onMounted } from "vue";
 import { PureTableBar } from "@/components/RePureTableBar";
@@ -10,8 +11,6 @@ import {
   useResizeObserver,
 } from "@pureadmin/utils";
 
-// import Database from "~icons/ri/database-2-line";
-// import More from "~icons/ep/more-filled";
 import Delete from "~icons/ep/delete";
 import EditPen from "~icons/ep/edit-pen";
 import Refresh from "~icons/ep/refresh";
@@ -23,6 +22,8 @@ import Check from "~icons/ep/check";
 defineOptions({
   name: "SystemRole",
 });
+
+const { t } = useI18n();
 
 const iconClass = computed(() => {
   return [
@@ -66,7 +67,6 @@ const {
   isExpandAll,
   isSelectAll,
   treeSearchValue,
-  // buttonClass,
   onSearch,
   resetForm,
   openDialog,
@@ -74,10 +74,11 @@ const {
   handleTreeCheck,
   handleSave,
   handleDelete,
+  isRoleLockedForActor,
+  canInspectRoleMenu,
   filterMethod,
   transformI18n,
   onQueryChanged,
-  // handleDatabase,
   handleSizeChange,
   handleCurrentChange,
   handleSortChange,
@@ -107,18 +108,18 @@ onMounted(() => {
       :model="form"
       class="search-form bg-bg_color w-full pl-8 pt-3 overflow-auto"
     >
-      <el-form-item label="角色名称：" prop="name">
+      <el-form-item :label="t('systemRole.roleNameLabel')" prop="name">
         <el-input
           v-model="form.name"
-          placeholder="请输入角色名称"
+          :placeholder="t('systemRole.roleNamePlaceholder')"
           clearable
           class="w-45!"
         />
       </el-form-item>
-      <el-form-item label="角色标识：" prop="code">
+      <el-form-item :label="t('systemRole.roleCodeLabel')" prop="code">
         <el-select
           v-model="form.code"
-          placeholder="请选择或输入角色标识"
+          :placeholder="t('systemRole.roleCodeFilterPlaceholder')"
           clearable
           filterable
           allow-create
@@ -131,15 +132,15 @@ onMounted(() => {
           <el-option label="common" value="common" />
         </el-select>
       </el-form-item>
-      <el-form-item label="状态：" prop="status">
+      <el-form-item :label="t('systemRole.statusLabel')" prop="status">
         <el-select
           v-model="form.status"
-          placeholder="请选择状态"
+          :placeholder="t('systemRole.statusPlaceholder')"
           clearable
           class="w-45!"
         >
-          <el-option label="已启用" value="1" />
-          <el-option label="已停用" value="0" />
+          <el-option :label="t('common.statusEnabled')" value="1" />
+          <el-option :label="t('common.statusDisabled')" value="0" />
         </el-select>
       </el-form-item>
       <el-form-item>
@@ -149,10 +150,10 @@ onMounted(() => {
           :loading="loading"
           @click="onSearch"
         >
-          搜索
+          {{ t("common.search") }}
         </el-button>
         <el-button :icon="useRenderIcon(Refresh)" @click="resetForm(formRef)">
-          重置
+          {{ t("common.reset") }}
         </el-button>
       </el-form-item>
     </el-form>
@@ -164,7 +165,7 @@ onMounted(() => {
       <PureTableBar
         :class="[isShow && !deviceDetection() ? 'w-[60vw]!' : 'w-full']"
         style="transition: width 220ms cubic-bezier(0.4, 0, 0.2, 1)"
-        title="角色管理"
+        :title="t('systemRole.title')"
         :columns="columns"
         @refresh="onSearch"
       >
@@ -175,7 +176,7 @@ onMounted(() => {
               :icon="useRenderIcon(AddFill)"
               @click="openDialog()"
             >
-              新增角色
+              {{ t("systemRole.addRole") }}
             </el-button>
           </Auth>
         </template>
@@ -209,15 +210,15 @@ onMounted(() => {
                   type="primary"
                   :size="size"
                   :icon="useRenderIcon(EditPen)"
-                  :disabled="row.code === 'admin' || row.code === 'common'"
-                  @click="openDialog('修改', row)"
+                  :disabled="isRoleLockedForActor(row)"
+                  @click="openDialog('edit', row)"
                 >
-                  修改
+                  {{ t("common.edit") }}
                 </el-button>
               </Auth>
               <Auth value="system-role:delete">
                 <el-popconfirm
-                  :title="`是否确认删除角色名称为${row.name}的这条数据`"
+                  :title="t('systemRole.confirmDeleteRow', { name: row.name })"
                   @confirm="handleDelete(row)"
                 >
                   <template #reference>
@@ -226,10 +227,10 @@ onMounted(() => {
                       link
                       type="primary"
                       :size="size"
-                      :disabled="row.code === 'admin' || row.code === 'common'"
+                      :disabled="isRoleLockedForActor(row)"
                       :icon="useRenderIcon(Delete)"
                     >
-                      删除
+                      {{ t("common.delete") }}
                     </el-button>
                   </template>
                 </el-popconfirm>
@@ -240,49 +241,13 @@ onMounted(() => {
                   link
                   type="primary"
                   :size="size"
+                  :disabled="!canInspectRoleMenu(row)"
                   :icon="useRenderIcon(Menu)"
                   @click="handleMenu(row)"
                 >
-                  权限
+                  {{ t("systemRole.permission") }}
                 </el-button>
               </Auth>
-              <!-- <el-dropdown>
-              <el-button
-                class="ml-3 mt-[2px]"
-                link
-                type="primary"
-                :size="size"
-                :icon="useRenderIcon(More)"
-              />
-              <template #dropdown>
-                <el-dropdown-menu>
-                  <el-dropdown-item>
-                    <el-button
-                      :class="buttonClass"
-                      link
-                      type="primary"
-                      :size="size"
-                      :icon="useRenderIcon(Menu)"
-                      @click="handleMenu"
-                    >
-                      菜单权限
-                    </el-button>
-                  </el-dropdown-item>
-                  <el-dropdown-item>
-                    <el-button
-                      :class="buttonClass"
-                      link
-                      type="primary"
-                      :size="size"
-                      :icon="useRenderIcon(Database)"
-                      @click="handleDatabase"
-                    >
-                      数据权限
-                    </el-button>
-                  </el-dropdown-item>
-                </el-dropdown-menu>
-              </template>
-            </el-dropdown> -->
             </template>
           </pure-table>
         </template>
@@ -290,14 +255,14 @@ onMounted(() => {
 
       <div
         v-if="isShow"
-        class="min-w-[calc(100vw-60vw-268px)]! w-full mt-2 px-2 pb-2 bg-bg_color ml-2 overflow-auto"
+        class="min-w-[calc(100vw-60vw-var(--pure-sidebar-width,260px)-58px)]! w-full mt-2 px-2 pb-2 bg-bg_color ml-2 overflow-auto"
       >
         <div class="flex justify-between w-full px-3 pt-5 pb-4">
           <div class="flex">
             <span :class="iconClass">
               <IconifyIconOffline
                 v-tippy="{
-                  content: '关闭',
+                  content: t('buttons.pureClose'),
                 }"
                 class="dark:text-white"
                 width="18px"
@@ -311,36 +276,33 @@ onMounted(() => {
                 class="ml-2"
                 link
                 type="primary"
-                title="保存权限配置"
-                aria-label="保存权限配置"
+                :title="t('systemRole.savePermissionConfig')"
+                :aria-label="t('systemRole.savePermissionConfig')"
                 :icon="useRenderIcon(Check)"
                 :disabled="
-                  !menuReady ||
-                  menuSaving ||
-                  curRow?.code === 'admin' ||
-                  curRow?.code === 'common'
+                  !menuReady || menuSaving || isRoleLockedForActor(curRow)
                 "
                 @click="handleSave"
               />
             </Auth>
           </div>
           <p class="font-bold truncate">
-            权限配置（页面与按钮）
-            {{ `${curRow?.name ? `（${curRow.name}）` : ""}` }}
+            {{ t("systemRole.permissionConfigTitle") }}
+            {{ curRow?.name ? ` (${curRow.name})` : "" }}
           </p>
         </div>
         <el-alert
           v-if="curRow?.code === 'admin' || curRow?.code === 'common'"
-          title="内置系统角色的页面与按钮权限仅支持查看，不可修改。"
+          :title="t('systemRole.builtInReadOnlyNotice')"
           type="info"
           show-icon
           :closable="false"
           class="mb-2"
         />
         <el-alert v-if="menuError" :title="menuError" type="error" show-icon>
-          <el-button link type="primary" @click="handleMenu(curRow)"
-            >重试</el-button
-          >
+          <el-button link type="primary" @click="handleMenu(curRow)">
+            {{ t("common.retry") }}
+          </el-button>
         </el-alert>
         <el-skeleton v-if="menuLoading" :rows="4" animated />
         <el-tabs
@@ -349,18 +311,27 @@ onMounted(() => {
           v-loading="menuSaving"
           stretch
         >
-          <el-tab-pane label="页面与按钮权限" name="menu">
+          <el-tab-pane :label="t('systemRole.pageAndButtonTab')" name="menu">
             <el-input
               v-model="treeSearchValue"
-              placeholder="请输入菜单进行搜索"
+              :placeholder="t('systemRole.searchMenuPlaceholder')"
               class="mb-1"
               clearable
               @input="onQueryChanged"
             />
             <div class="flex flex-wrap">
-              <el-checkbox v-model="isExpandAll" label="展开/折叠" />
-              <el-checkbox v-model="isSelectAll" label="全选/全不选" />
-              <el-checkbox v-model="isLinkage" label="父子联动" />
+              <el-checkbox
+                v-model="isExpandAll"
+                :label="t('systemRole.expandCollapse')"
+              />
+              <el-checkbox
+                v-model="isSelectAll"
+                :label="t('systemRole.selectAllToggle')"
+              />
+              <el-checkbox
+                v-model="isLinkage"
+                :label="t('systemRole.parentChildLinkage')"
+              />
             </div>
             <el-tree-v2
               ref="treeRef"
@@ -377,16 +348,16 @@ onMounted(() => {
               </template>
             </el-tree-v2>
           </el-tab-pane>
-          <el-tab-pane label="角色首页" name="home">
+          <el-tab-pane :label="t('systemRole.roleHomeTab')" name="home">
             <el-form label-position="top" class="pt-2">
-              <el-form-item label="登录首页">
+              <el-form-item :label="t('systemRole.loginHomePage')">
                 <el-select
                   v-if="homePageOptions.length > 0"
                   v-model="homePageId"
                   class="w-full"
                   clearable
                   filterable
-                  placeholder="请选择角色首页"
+                  :placeholder="t('systemRole.selectHomePage')"
                 >
                   <el-option
                     v-for="item in homePageOptions"
@@ -405,7 +376,7 @@ onMounted(() => {
                 <el-empty
                   v-else
                   class="w-full py-6"
-                  description="暂无可用页面"
+                  :description="t('systemRole.noAvailablePages')"
                   :image-size="72"
                 />
               </el-form-item>

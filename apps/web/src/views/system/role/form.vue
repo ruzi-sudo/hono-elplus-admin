@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from "vue";
+import { useI18n } from "vue-i18n";
 import { formRules } from "./utils/rule";
 import { FormProps } from "./utils/types";
 
@@ -11,6 +12,7 @@ const props = withDefaults(defineProps<FormProps>(), {
   }),
 });
 
+const { t } = useI18n();
 const ruleFormRef = ref();
 const newFormInline = ref(props.formInline);
 
@@ -26,28 +28,28 @@ defineExpose({ getRef });
     ref="ruleFormRef"
     :model="newFormInline"
     :rules="formRules"
-    label-width="82px"
+    label-width="96px"
   >
-    <el-form-item label="角色名称" prop="name">
+    <el-form-item :label="t('systemRole.roleName')" prop="name">
       <el-input
         v-model="newFormInline.name"
         clearable
-        placeholder="请输入角色名称"
+        :placeholder="t('systemRole.roleNamePlaceholder')"
       />
     </el-form-item>
 
-    <el-form-item label="角色标识" prop="code">
+    <el-form-item :label="t('systemRole.roleCode')" prop="code">
       <el-input
         v-model="newFormInline.code"
         clearable
-        placeholder="请输入角色标识"
+        :placeholder="t('systemRole.roleCodePlaceholder')"
       />
     </el-form-item>
 
-    <el-form-item label="备注">
+    <el-form-item :label="t('common.remark')">
       <el-input
         v-model="newFormInline.remark"
-        placeholder="请输入备注信息"
+        :placeholder="t('common.remarkPlaceholder')"
         type="textarea"
       />
     </el-form-item>

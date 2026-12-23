@@ -1,80 +1,82 @@
+import { computed } from "vue";
+import { $t, transformI18n } from "@/plugins/i18n";
 import type { OptionsType } from "@/components/ReSegmented";
 
-const menuTypeOptions: Array<OptionsType> = [
+const menuTypeOptions = computed<Array<OptionsType>>(() => [
   {
-    label: "菜单",
+    label: transformI18n($t("systemMenu.typeMenu")),
     value: 0,
   },
   {
-    label: "按钮",
+    label: transformI18n($t("systemMenu.typeButton")),
     value: 1,
   },
-];
+]);
 
-const showLinkOptions: Array<OptionsType> = [
+const showLinkOptions = computed<Array<OptionsType>>(() => [
   {
-    label: "显示",
-    tip: "会在菜单中显示",
+    label: transformI18n($t("systemMenu.optShow")),
+    tip: transformI18n($t("systemMenu.optShowTip")),
     value: true,
   },
   {
-    label: "隐藏",
-    tip: "不会在菜单中显示",
+    label: transformI18n($t("systemMenu.optHide")),
+    tip: transformI18n($t("systemMenu.optHideTip")),
     value: false,
   },
-];
+]);
 
-const fixedTagOptions: Array<OptionsType> = [
+const fixedTagOptions = computed<Array<OptionsType>>(() => [
   {
-    label: "固定",
-    tip: "当前菜单名称固定显示在标签页且不可关闭",
+    label: transformI18n($t("systemMenu.optFixed")),
+    tip: transformI18n($t("systemMenu.optFixedTip")),
     value: true,
   },
   {
-    label: "不固定",
-    tip: "当前菜单名称不固定显示在标签页且可关闭",
+    label: transformI18n($t("systemMenu.optUnfixed")),
+    tip: transformI18n($t("systemMenu.optUnfixedTip")),
     value: false,
   },
-];
+]);
 
-const keepAliveOptions: Array<OptionsType> = [
+const keepAliveOptions = computed<Array<OptionsType>>(() => [
   {
-    label: "缓存",
-    tip: "会保存该页面的整体状态，刷新后会清空状态",
+    label: transformI18n($t("systemMenu.optCache")),
+    tip: transformI18n($t("systemMenu.optCacheTip")),
     value: true,
   },
   {
-    label: "不缓存",
-    tip: "不会保存该页面的整体状态",
+    label: transformI18n($t("systemMenu.optNoCache")),
+    tip: transformI18n($t("systemMenu.optNoCacheTip")),
     value: false,
   },
-];
+]);
 
-const hiddenTagOptions: Array<OptionsType> = [
+const hiddenTagOptions = computed<Array<OptionsType>>(() => [
   {
-    label: "允许",
-    tip: "当前菜单名称或自定义信息允许添加到标签页",
+    label: transformI18n($t("systemMenu.optAllow")),
+    tip: transformI18n($t("systemMenu.optAllowTip")),
     value: false,
   },
   {
-    label: "禁止",
-    tip: "当前菜单名称或自定义信息禁止添加到标签页",
+    label: transformI18n($t("systemMenu.optForbid")),
+    tip: transformI18n($t("systemMenu.optForbidTip")),
     value: true,
   },
-];
+]);
 
-const showParentOptions: Array<OptionsType> = [
+const showParentOptions = computed<Array<OptionsType>>(() => [
   {
-    label: "显示",
-    tip: "会显示父级菜单",
+    label: transformI18n($t("systemMenu.optShow")),
+    tip: transformI18n($t("systemMenu.optShowParentTip")),
     value: true,
   },
   {
-    label: "隐藏",
-    tip: "不会显示父级菜单",
+    label: transformI18n($t("systemMenu.optHide")),
+    tip: transformI18n($t("systemMenu.optHideParentTip")),
     value: false,
   },
-];
+]);
 
 export {
   menuTypeOptions,

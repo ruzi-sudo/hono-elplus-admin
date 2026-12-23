@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, reactive, shallowRef, watch } from "vue";
+import { useI18n } from "vue-i18n";
 import type { FormInstance, FormRules } from "element-plus";
 import {
   createApiPermission,
@@ -17,7 +18,15 @@ const emit = defineEmits<{
   saved: [];
 }>();
 
-const STANDARD_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"] as const;
+const STANDARD_METHODS = [
+  "GET",
+  "POST",
+  "PUT",
+  "PATCH",
+  "DELETE",
+  "HEAD",
+  "OPTIONS",
+] as const;
 
 type CatalogDraft = {
   id: number;
@@ -31,27 +40,65 @@ type CatalogDraft = {
   status: number;
 };
 
+const { t } = useI18n();
 const formRef = shallowRef<FormInstance>();
 const pending = shallowRef(false);
 const formError = shallowRef("");
 const form = reactive<CatalogDraft>(createEmptyDraft());
 
-const title = computed(() => (form.id ? "编辑接口定义" : "新增接口定义"));
+const title = computed(() =>
+  form.id
+    ? t("systemApiPermission.dialogEditTitle")
+    : t("systemApiPermission.dialogAddTitle"),
+);
 const methodOptions = computed(() => {
   const current = props.permission?.method?.trim().toUpperCase();
-  if (current && !STANDARD_METHODS.includes(current as (typeof STANDARD_METHODS)[number])) {
+  if (
+    current &&
+    !STANDARD_METHODS.includes(current as (typeof STANDARD_METHODS)[number])
+  ) {
     return [...STANDARD_METHODS, current];
   }
   return STANDARD_METHODS;
 });
 
-const rules: FormRules<CatalogDraft> = {
-  name: [{ required: true, message: "请输入接口名称", trigger: "blur" }],
-  code: [{ required: true, message: "请输入权限编码", trigger: "blur" }],
-  module: [{ required: true, message: "请输入所属模块", trigger: "blur" }],
-  method: [{ required: true, message: "请选择请求方法", trigger: "change" }],
-  path: [{ required: true, message: "请输入接口路径", trigger: "blur" }],
-};
+const rules = computed<FormRules<CatalogDraft>>(() => ({
+  name: [
+    {
+      required: true,
+      message: t("systemApiPermission.fieldNameRequired"),
+      trigger: "blur",
+    },
+  ],
+  code: [
+    {
+      required: true,
+      message: t("systemApiPermission.fieldCodeRequired"),
+      trigger: "blur",
+    },
+  ],
+  module: [
+    {
+      required: true,
+      message: t("systemApiPermission.fieldModuleRequired"),
+      trigger: "blur",
+    },
+  ],
+  method: [
+    {
+      required: true,
+      message: t("systemApiPermission.fieldMethodRequired"),
+      trigger: "change",
+    },
+  ],
+  path: [
+    {
+      required: true,
+      message: t("systemApiPermission.fieldPathRequired"),
+      trigger: "blur",
+    },
+  ],
+}));
 
 function createEmptyDraft(): CatalogDraft {
   return {
@@ -93,13 +140,22 @@ function normalizeForm() {
 
 function errorMessage(cause: unknown, fallback: string) {
   if (cause && typeof cause === "object") {
-    if ("message" in cause && typeof cause.message === "string" && cause.message) {
+    if (
+      "message" in cause &&
+      typeof cause.message === "string" &&
+      cause.message
+    ) {
       return cause.message;
     }
     if (
-      "response" in cause && cause.response && typeof cause.response === "object" &&
-      "data" in cause.response && cause.response.data && typeof cause.response.data === "object" &&
-      "message" in cause.response.data && typeof cause.response.data.message === "string"
+      "response" in cause &&
+      cause.response &&
+      typeof cause.response === "object" &&
+      "data" in cause.response &&
+      cause.response.data &&
+      typeof cause.response.data === "object" &&
+      "message" in cause.response.data &&
+      typeof cause.response.data.message === "string"
     ) {
       return cause.response.data.message;
     }
@@ -133,10 +189,13 @@ async function save() {
       await createApiPermission(payload);
     }
     visible.value = false;
-    message("接口目录保存成功", { type: "success" });
+    message(t("systemApiPermission.catalogSaved"), { type: "success" });
     emit("saved");
   } catch (cause) {
-    formError.value = errorMessage(cause, "接口目录保存失败，请检查填写内容后重试");
+    formError.value = errorMessage(
+      cause,
+      t("systemApiPermission.catalogSaveFailed"),
+    );
   } finally {
     pending.value = false;
   }
@@ -162,7 +221,7 @@ watch(
     class="catalog-dialog"
   >
     <el-alert
-      title="接口方法和路径用于匹配实际请求。已分配给角色的接口不能修改方法或路径；未分配的接口可以调整，具体限制由服务端校验。"
+      :title="t('systemApiPermission.dialogNotice')"
       type="info"
       show-icon
       :closable="false"
@@ -188,60 +247,114 @@ watch(
     >
       <el-row :gutter="16">
         <el-col :xs="24" :sm="12">
-          <el-form-item label="接口名称" prop="name">
-            <el-input v-model="form.name" maxlength="128" clearable placeholder="请输入接口名称" />
+          <el-form-item :label="t('systemApiPermission.fieldName')" prop="name">
+            <el-input
+              v-model="form.name"
+              maxlength="128"
+              clearable
+              :placeholder="t('systemApiPermission.fieldNamePlaceholder')"
+            />
           </el-form-item>
         </el-col>
         <el-col :xs="24" :sm="12">
-          <el-form-item label="权限编码" prop="code">
-            <el-input v-model="form.code" maxlength="128" clearable placeholder="请输入权限编码" />
+          <el-form-item :label="t('systemApiPermission.fieldCode')" prop="code">
+            <el-input
+              v-model="form.code"
+              maxlength="128"
+              clearable
+              :placeholder="t('systemApiPermission.fieldCodePlaceholder')"
+            />
           </el-form-item>
         </el-col>
         <el-col :xs="24" :sm="12">
-          <el-form-item label="所属模块" prop="module">
-            <el-input v-model="form.module" maxlength="64" clearable placeholder="请输入所属模块" />
+          <el-form-item
+            :label="t('systemApiPermission.fieldModule')"
+            prop="module"
+          >
+            <el-input
+              v-model="form.module"
+              maxlength="64"
+              clearable
+              :placeholder="t('systemApiPermission.fieldModulePlaceholder')"
+            />
           </el-form-item>
         </el-col>
         <el-col :xs="24" :sm="12">
-          <el-form-item label="请求方法" prop="method">
-            <el-select v-model="form.method" class="catalog-dialog__field" placeholder="请选择请求方法">
-              <el-option v-for="method in methodOptions" :key="method" :label="method" :value="method" />
+          <el-form-item
+            :label="t('systemApiPermission.fieldMethod')"
+            prop="method"
+          >
+            <el-select
+              v-model="form.method"
+              class="catalog-dialog__field"
+              :placeholder="t('systemApiPermission.fieldMethodPlaceholder')"
+            >
+              <el-option
+                v-for="method in methodOptions"
+                :key="method"
+                :label="method"
+                :value="method"
+              />
             </el-select>
           </el-form-item>
         </el-col>
         <el-col :span="24">
-          <el-form-item label="接口路径" prop="path">
-            <el-input v-model="form.path" maxlength="255" clearable placeholder="例如 /users/:id" />
+          <el-form-item :label="t('systemApiPermission.fieldPath')" prop="path">
+            <el-input
+              v-model="form.path"
+              maxlength="255"
+              clearable
+              :placeholder="t('systemApiPermission.fieldPathPlaceholder')"
+            />
           </el-form-item>
         </el-col>
         <el-col :span="24">
-          <el-form-item label="描述" prop="description">
+          <el-form-item
+            :label="t('systemApiPermission.fieldDescription')"
+            prop="description"
+          >
             <el-input
               v-model="form.description"
               type="textarea"
               :rows="3"
               maxlength="255"
               show-word-limit
-              placeholder="补充接口用途或授权说明"
+              :placeholder="
+                t('systemApiPermission.fieldDescriptionPlaceholder')
+              "
             />
           </el-form-item>
         </el-col>
         <el-col :xs="24" :sm="12">
-          <el-form-item label="排序" prop="sort">
-            <el-input-number v-model="form.sort" :precision="0" class="catalog-dialog__field" />
+          <el-form-item :label="t('common.sort')" prop="sort">
+            <el-input-number
+              v-model="form.sort"
+              :precision="0"
+              class="catalog-dialog__field"
+            />
           </el-form-item>
         </el-col>
         <el-col :xs="24" :sm="12">
-          <el-form-item label="状态" prop="status">
-            <el-switch v-model="form.status" :active-value="1" :inactive-value="0" active-text="启用" inactive-text="停用" />
+          <el-form-item :label="t('common.status')" prop="status">
+            <el-switch
+              v-model="form.status"
+              :active-value="1"
+              :inactive-value="0"
+              :active-text="t('common.enabled')"
+              :inactive-text="t('common.disabled')"
+            />
           </el-form-item>
         </el-col>
       </el-row>
     </el-form>
 
     <template #footer>
-      <el-button :disabled="pending" @click="visible = false">取消</el-button>
-      <el-button type="primary" :loading="pending" @click="save">保存接口定义</el-button>
+      <el-button :disabled="pending" @click="visible = false">
+        {{ t("common.cancel") }}
+      </el-button>
+      <el-button type="primary" :loading="pending" @click="save">
+        {{ t("systemApiPermission.saveCatalogButton") }}
+      </el-button>
     </template>
   </el-dialog>
 </template>

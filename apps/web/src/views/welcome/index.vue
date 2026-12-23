@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref, markRaw } from "vue";
+import { computed, ref, markRaw } from "vue";
+import { useI18n } from "vue-i18n";
 import ReCol from "@/components/ReCol";
 import { useDark, randomGradient } from "./utils";
 import WelcomeTable from "./components/table/index.vue";
@@ -13,17 +14,18 @@ defineOptions({
   name: "Welcome",
 });
 
+const { t } = useI18n();
 const { isDark } = useDark();
 
-let curWeek = ref(1); // 0上周、1本周
-const optionsBasis: Array<OptionsType> = [
+const curWeek = ref(1); // 0上周、1本周
+const optionsBasis = computed<Array<OptionsType>>(() => [
   {
-    label: "上周",
+    label: t("welcome.lastWeek"),
   },
   {
-    label: "本周",
+    label: t("welcome.thisWeek"),
   },
-];
+]);
 </script>
 
 <template>
@@ -53,7 +55,7 @@ const optionsBasis: Array<OptionsType> = [
         <el-card class="line-card" shadow="never">
           <div class="flex justify-between">
             <span class="text-md font-medium">
-              {{ item.name }}
+              {{ t(item.nameKey) }}
             </span>
             <div
               class="size-8 flex-c rounded-md"
@@ -109,7 +111,9 @@ const optionsBasis: Array<OptionsType> = [
       >
         <el-card class="bar-card" shadow="never">
           <div class="flex justify-between">
-            <span class="text-md font-medium">分析概览</span>
+            <span class="text-md font-medium">
+              {{ t("welcome.analysisOverview") }}
+            </span>
             <Segmented v-model="curWeek" :options="optionsBasis" />
           </div>
           <div class="flex justify-between items-start mt-3">
@@ -140,7 +144,9 @@ const optionsBasis: Array<OptionsType> = [
       >
         <el-card shadow="never">
           <div class="flex justify-between">
-            <span class="text-md font-medium">解决概率</span>
+            <span class="text-md font-medium">
+              {{ t("welcome.resolveProbability") }}
+            </span>
           </div>
           <div
             v-for="(item, index) in progressData"
@@ -162,7 +168,7 @@ const optionsBasis: Array<OptionsType> = [
               :duration="item.duration"
             />
             <span class="text-nowrap ml-2 text-text_color_regular text-sm">
-              {{ item.week }}
+              {{ t(item.weekKey) }}
             </span>
           </div>
         </el-card>
@@ -187,7 +193,9 @@ const optionsBasis: Array<OptionsType> = [
       >
         <el-card shadow="never">
           <div class="flex justify-between">
-            <span class="text-md font-medium">数据统计</span>
+            <span class="text-md font-medium">
+              {{ t("welcome.dataStatistics") }}
+            </span>
           </div>
           <el-scrollbar max-height="504" class="mt-3">
             <WelcomeTable />
@@ -214,7 +222,9 @@ const optionsBasis: Array<OptionsType> = [
       >
         <el-card shadow="never">
           <div class="flex justify-between">
-            <span class="text-md font-medium">最新动态</span>
+            <span class="text-md font-medium">
+              {{ t("welcome.latestNews") }}
+            </span>
           </div>
           <el-scrollbar max-height="504" class="mt-3">
             <el-timeline>
@@ -232,11 +242,14 @@ const optionsBasis: Array<OptionsType> = [
                     }),
                   )
                 "
-                :timestamp="item.date"
+                :timestamp="`${item.dateStr} ${t(item.dayKey)}`"
               >
                 <p class="text-text_color_regular text-sm">
                   {{
-                    `新增 ${item.requiredNumber} 条问题，${item.resolveNumber} 条已解决`
+                    t("welcome.newsSummary", {
+                      required: item.requiredNumber,
+                      resolved: item.resolveNumber,
+                    })
                   }}
                 </p>
               </el-timeline-item>

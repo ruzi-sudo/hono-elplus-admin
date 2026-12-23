@@ -49,11 +49,12 @@ initStorage();
 const { dataTheme, themeMode, dataThemeChange } = useDataThemeChange();
 dataThemeChange(themeMode.value);
 const { title, getDropdownItemStyle, getDropdownItemClass } = useNav();
-const { locale, translationCh, translationEn } = useTranslationLang();
+const { locale, translationCh, translationTw, translationEn } =
+  useTranslationLang();
 
 const ruleForm = reactive({
-  username: "admin",
-  password: "admin123",
+  username: "",
+  password: "",
 });
 
 const onLogin = async (formEl: FormInstance | undefined) => {
@@ -145,6 +146,21 @@ useEventListener(document, "keydown", ({ code }) => {
               简体中文
             </el-dropdown-item>
             <el-dropdown-item
+              :style="getDropdownItemStyle(locale, 'zh-TW')"
+              :class="[
+                'dark:text-white!',
+                getDropdownItemClass(locale, 'zh-TW'),
+              ]"
+              @click="translationTw"
+            >
+              <IconifyIconOffline
+                v-show="locale === 'zh-TW'"
+                class="check-zh"
+                :icon="Check"
+              />
+              繁體中文
+            </el-dropdown-item>
+            <el-dropdown-item
               :style="getDropdownItemStyle(locale, 'en')"
               :class="['dark:text-white!', getDropdownItemClass(locale, 'en')]"
               @click="translationEn"
@@ -194,6 +210,10 @@ useEventListener(document, "keydown", ({ code }) => {
                 <el-input
                   v-model="ruleForm.username"
                   clearable
+                  autocomplete="username"
+                  spellcheck="false"
+                  autocapitalize="off"
+                  autocorrect="off"
                   :placeholder="t('login.pureUsername')"
                   :prefix-icon="useRenderIcon(User)"
                 />
@@ -206,6 +226,7 @@ useEventListener(document, "keydown", ({ code }) => {
                   v-model="ruleForm.password"
                   clearable
                   show-password
+                  autocomplete="current-password"
                   :placeholder="t('login.purePassword')"
                   :prefix-icon="useRenderIcon(Lock)"
                 />

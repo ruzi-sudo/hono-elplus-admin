@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from "vue";
+import { useI18n } from "vue-i18n";
 import { useUser } from "./utils/hook";
 import { PureTableBar } from "@/components/RePureTableBar";
 import { useRenderIcon } from "@/components/ReIcon/src/hooks";
@@ -16,7 +17,7 @@ defineOptions({
   name: "SystemUser",
 });
 
-const treeRef = ref();
+const { t } = useI18n();
 const formRef = ref();
 const tableRef = ref();
 
@@ -35,6 +36,9 @@ const {
   openDialog,
   handleDelete,
   handleReset,
+  isProtectedUserRow,
+  canDeleteRow,
+  canResetRowPassword,
   handleSizeChange,
   onSelectionCancel,
   handleCurrentChange,
@@ -52,31 +56,31 @@ const {
         :model="form"
         class="search-form bg-bg_color w-full pl-8 pt-3 overflow-auto"
       >
-        <el-form-item label="用户名称：" prop="username">
+        <el-form-item :label="t('systemUser.usernameLabel')" prop="username">
           <el-input
             v-model="form.username"
-            placeholder="请输入用户名称"
+            :placeholder="t('systemUser.usernamePlaceholder')"
             clearable
             class="w-45!"
           />
         </el-form-item>
-        <el-form-item label="邮箱：" prop="email">
+        <el-form-item :label="t('systemUser.emailLabel')" prop="email">
           <el-input
             v-model="form.email"
-            placeholder="请输入邮箱"
+            :placeholder="t('common.emailPlaceholder')"
             clearable
             class="w-45!"
           />
         </el-form-item>
-        <el-form-item label="状态：" prop="status">
+        <el-form-item :label="t('systemUser.statusLabel')" prop="status">
           <el-select
             v-model="form.status"
-            placeholder="请选择"
+            :placeholder="t('common.selectPlaceholder')"
             clearable
             class="w-45!"
           >
-            <el-option label="已开启" value="1" />
-            <el-option label="已关闭" value="0" />
+            <el-option :label="t('systemUser.statusOpen')" value="1" />
+            <el-option :label="t('systemUser.statusClosed')" value="0" />
           </el-select>
         </el-form-item>
         <el-form-item>
@@ -86,15 +90,19 @@ const {
             :loading="loading"
             @click="onSearch"
           >
-            搜索
+            {{ t("common.search") }}
           </el-button>
           <el-button :icon="useRenderIcon(Refresh)" @click="resetForm(formRef)">
-            重置
+            {{ t("common.reset") }}
           </el-button>
         </el-form-item>
       </el-form>
 
-      <PureTableBar title="用户管理" :columns="columns" @refresh="onSearch">
+      <PureTableBar
+        :title="t('systemUser.title')"
+        :columns="columns"
+        @refresh="onSearch"
+      >
         <template #buttons>
           <Auth value="system-user:add">
             <el-button
@@ -102,7 +110,7 @@ const {
               :icon="useRenderIcon(AddFill)"
               @click="openDialog()"
             >
-              新增用户
+              {{ t("systemUser.addUser") }}
             </el-button>
           </Auth>
         </template>
@@ -117,17 +125,20 @@ const {
                 style="font-size: var(--el-font-size-base)"
                 class="text-[rgba(42,46,54,0.5)] dark:text-[rgba(220,220,242,0.5)]"
               >
-                已选 {{ selectedNum }} 项
+                {{ t("common.selectedCount", { count: selectedNum }) }}
               </span>
               <el-button type="primary" text @click="onSelectionCancel">
-                取消选择
+                {{ t("common.cancelSelection") }}
               </el-button>
             </div>
             <Auth value="system-user:batch-delete">
-              <el-popconfirm title="是否确认删除?" @confirm="onbatchDel">
+              <el-popconfirm
+                :title="t('common.confirmDelete')"
+                @confirm="onbatchDel"
+              >
                 <template #reference>
                   <el-button type="danger" text class="mr-1!">
-                    批量删除
+                    {{ t("common.batchDelete") }}
                   </el-button>
                 </template>
               </el-popconfirm>
@@ -161,15 +172,16 @@ const {
                   link
                   type="primary"
                   :size="size"
+                  :disabled="isProtectedUserRow(row)"
                   :icon="useRenderIcon(EditPen)"
-                  @click="openDialog('修改', row)"
+                  @click="openDialog('edit', row)"
                 >
-                  修改
+                  {{ t("common.edit") }}
                 </el-button>
               </Auth>
               <Auth value="system-user:delete">
                 <el-popconfirm
-                  :title="`是否确认删除用户编号为${row.id}的这条数据`"
+                  :title="t('systemUser.confirmDeleteRow', { id: row.id })"
                   @confirm="handleDelete(row)"
                 >
                   <template #reference>
@@ -178,14 +190,20 @@ const {
                       link
                       type="primary"
                       :size="size"
+                      :disabled="!canDeleteRow(row)"
                       :icon="useRenderIcon(Delete)"
                     >
-                      删除
+                      {{ t("common.delete") }}
                     </el-button>
                   </template>
                 </el-popconfirm>
               </Auth>
-              <el-dropdown v-if="hasAnyPerms(['system-user:reset-password'])">
+              <el-dropdown
+                v-if="
+                  hasAnyPerms(['system-user:reset-password']) &&
+                  canResetRowPassword(row)
+                "
+              >
                 <el-button
                   class="ml-3! mt-0.5!"
                   link
@@ -205,7 +223,7 @@ const {
                           :icon="useRenderIcon(Password)"
                           @click="handleReset(row)"
                         >
-                          重置密码
+                          {{ t("systemUser.resetPassword") }}
                         </el-button>
                       </el-dropdown-item>
                     </Auth>

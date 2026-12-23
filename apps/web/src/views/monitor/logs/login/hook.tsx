@@ -1,5 +1,7 @@
 import dayjs from "dayjs";
+import { useI18n } from "vue-i18n";
 import { message } from "@/utils/message";
+import { $t } from "@/plugins/i18n";
 import { getKeyList } from "@pureadmin/utils";
 import {
   getLoginLogsList,
@@ -11,6 +13,7 @@ import type { PaginationProps } from "@pureadmin/table";
 import { type Ref, reactive, ref, onMounted } from "vue";
 
 export function useRole(tableRef: Ref) {
+  const { t } = useI18n();
   const form = reactive({
     username: "",
     status: "",
@@ -33,63 +36,71 @@ export function useRole(tableRef: Ref) {
   }>({});
   const columns: TableColumnList = [
     {
-      label: "勾选列", // 如果需要表格多选，此处label必须设置
+      label: $t("systemUser.selectionCol"), // 如果需要表格多选，此处label必须设置
       type: "selection",
       fixed: "left",
       reserveSelection: true, // 数据刷新后保留选项
     },
     {
-      label: "序号",
+      label: $t("common.index"),
       prop: "id",
       minWidth: 70,
     },
     {
-      label: "用户ID",
+      label: $t("common.userId"),
       prop: "userId",
       minWidth: 70,
     },
     {
-      label: "用户名",
+      label: $t("common.username"),
       prop: "username",
       minWidth: 100,
     },
     {
-      label: "登录 IP",
+      label: $t("monitor.online.loginIp"),
       prop: "ip",
       minWidth: 140,
     },
     {
-      label: "登录地点",
+      label: $t("monitor.online.loginLocation"),
       prop: "address",
       minWidth: 140,
     },
     {
-      label: "操作系统",
+      label: $t("monitor.online.os"),
       prop: "system",
       minWidth: 100,
     },
     {
-      label: "浏览器类型",
+      label: $t("monitor.online.browser"),
       prop: "browser",
       minWidth: 100,
     },
     {
-      label: "登录状态",
+      label: $t("monitor.loginLog.loginStatus"),
       prop: "status",
       minWidth: 100,
       cellRenderer: ({ row, props }) => (
         <el-tag size={props.size} style={tagStyle.value(row.status)}>
-          {row.status === 1 ? "成功" : "失败"}
+          {row.status === 1
+            ? t("monitor.loginLog.statusSuccess")
+            : t("monitor.loginLog.statusFail")}
         </el-tag>
       ),
     },
     {
-      label: "登录行为",
+      label: $t("monitor.loginLog.loginBehavior"),
       prop: "behavior",
       minWidth: 100,
+      formatter: ({ status, behavior }) =>
+        status === 1
+          ? t("monitor.loginLog.behaviorSuccess")
+          : status === 0
+            ? t("monitor.loginLog.behaviorFail")
+            : behavior,
     },
     {
-      label: "登录时间",
+      label: $t("monitor.loginLog.loginTime"),
       prop: "loginTime",
       minWidth: 180,
       sortable: "custom",
@@ -141,14 +152,18 @@ export function useRole(tableRef: Ref) {
     const curSelected = tableRef.value.getTableRef().getSelectionRows();
     const ids = getKeyList(curSelected, "id");
     if (!ids.length)
-      return message("请先选择要删除的日志", { type: "warning" });
+      return message(t("monitor.loginLog.selectLogsToDelete"), {
+        type: "warning",
+      });
     try {
       await deleteLoginLogs({ ids });
-      message(`已删除 ${ids.length} 条日志`, { type: "success" });
+      message(t("monitor.loginLog.deletedLogs", { count: ids.length }), {
+        type: "success",
+      });
       tableRef.value.getTableRef().clearSelection();
       onSearch();
     } catch (error: any) {
-      message(error?.message || "删除失败", { type: "error" });
+      message(error?.message || t("common.deleteFailed"), { type: "error" });
     }
   }
 
@@ -156,10 +171,12 @@ export function useRole(tableRef: Ref) {
   async function clearAll() {
     try {
       await clearLoginLogs();
-      message("已清空所有登录日志", { type: "success" });
+      message(t("monitor.loginLog.clearedAll"), { type: "success" });
       onSearch();
     } catch (error: any) {
-      message(error?.message || "清空失败", { type: "error" });
+      message(error?.message || t("monitor.loginLog.clearFailed"), {
+        type: "error",
+      });
     }
   }
 
@@ -189,7 +206,9 @@ export function useRole(tableRef: Ref) {
       pagination.pageSize = pageInfo.limit;
       pagination.currentPage = pageInfo.page;
     } catch (error: any) {
-      message(error?.message || "查询登录日志失败", { type: "error" });
+      message(error?.message || t("monitor.loginLog.queryFailed"), {
+        type: "error",
+      });
     } finally {
       setTimeout(() => {
         loading.value = false;

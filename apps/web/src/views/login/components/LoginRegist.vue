@@ -56,7 +56,7 @@ const onUpdate = async (formEl: FormInstance | undefined) => {
         });
         useUserStoreHook().SET_CURRENTPAGE(0);
       } catch (err: any) {
-        message(err?.message || "注册失败", { type: "error" });
+        message(err?.message || t("login.pureRegisterFail"), { type: "error" });
       } finally {
         loading.value = false;
       }
@@ -103,7 +103,7 @@ function onBack() {
         <el-input
           v-model="ruleForm.email"
           clearable
-          placeholder="邮箱"
+          :placeholder="t('login.pureEmail')"
           :prefix-icon="useRenderIcon(Message)"
         />
       </el-form-item>

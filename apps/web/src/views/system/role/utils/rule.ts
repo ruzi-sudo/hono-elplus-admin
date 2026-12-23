@@ -1,8 +1,21 @@
-import { reactive } from "vue";
+import { computed } from "vue";
 import type { FormRules } from "element-plus";
+import { $t, transformI18n } from "@/plugins/i18n";
 
 /** 自定义表单规则校验 */
-export const formRules = reactive(<FormRules>{
-  name: [{ required: true, message: "角色名称为必填项", trigger: "blur" }],
-  code: [{ required: true, message: "角色标识为必填项", trigger: "blur" }],
-});
+export const formRules = computed<FormRules>(() => ({
+  name: [
+    {
+      required: true,
+      message: transformI18n($t("systemRole.roleNameRequired")),
+      trigger: "blur",
+    },
+  ],
+  code: [
+    {
+      required: true,
+      message: transformI18n($t("systemRole.roleCodeRequired")),
+      trigger: "blur",
+    },
+  ],
+}));

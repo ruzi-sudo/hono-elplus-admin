@@ -1,23 +1,25 @@
 import { tableData } from "../../data";
 import { delay } from "@pureadmin/utils";
-import { ref, onMounted, reactive } from "vue";
+import { computed, ref, onMounted, reactive } from "vue";
+import { useI18n } from "vue-i18n";
 import type { PaginationProps } from "@pureadmin/table";
 import ThumbUp from "~icons/ri/thumb-up-line";
 import Hearts from "~icons/ri/hearts-line";
 import Empty from "./empty.svg?component";
 
 export function useColumns() {
+  const { t } = useI18n();
   const dataList = ref([]);
   const loading = ref(true);
-  const columns: TableColumnList = [
+  const columns = computed<TableColumnList>(() => [
     {
       sortable: true,
-      label: "序号",
+      label: t("common.index"),
       prop: "id",
     },
     {
       sortable: true,
-      label: "需求人数",
+      label: t("welcome.requiredPeople"),
       prop: "requiredNumber",
       filterMultiple: false,
       filterClassName: "pure-table-filter",
@@ -33,17 +35,17 @@ export function useColumns() {
     },
     {
       sortable: true,
-      label: "提问数量",
+      label: t("welcome.questionCount"),
       prop: "questionNumber",
     },
     {
       sortable: true,
-      label: "解决数量",
+      label: t("welcome.resolveCount"),
       prop: "resolveNumber",
     },
     {
       sortable: true,
-      label: "用户满意度",
+      label: t("welcome.satisfaction"),
       minWidth: 100,
       prop: "satisfaction",
       cellRenderer: ({ row }) => (
@@ -60,15 +62,15 @@ export function useColumns() {
     },
     {
       sortable: true,
-      label: "统计日期",
+      label: t("welcome.statDate"),
       prop: "date",
     },
     {
-      label: "操作",
+      label: t("common.operation"),
       fixed: "right",
       slot: "operation",
     },
-  ];
+  ]);
 
   /** 分页配置 */
   const pagination = reactive<PaginationProps>({

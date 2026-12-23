@@ -1,17 +1,28 @@
-import { reactive } from "vue";
+import { computed } from "vue";
 import type { FormRules } from "element-plus";
 import { isEmail } from "@pureadmin/utils";
+import { $t, transformI18n } from "@/plugins/i18n";
+import { REGEXP_PWD } from "@/views/login/utils/rule";
 
 /** 自定义表单规则校验 */
-export const formRules = reactive(<FormRules>{
-  username: [{ required: true, message: "用户名称为必填项", trigger: "blur" }],
-  password: [{ required: true, message: "用户密码为必填项", trigger: "blur" }],
-  email: [
-    { required: true, message: "邮箱为必填项", trigger: "blur" },
+export const formRules = computed<FormRules>(() => ({
+  username: [
     {
-      validator: (rule, value, callback) => {
-        if (!isEmail(value)) {
-          callback(new Error("请输入正确的邮箱格式"));
+      required: true,
+      message: transformI18n($t("systemUser.usernameRequired")),
+      trigger: "blur",
+    },
+  ],
+  password: [
+    {
+      required: true,
+      message: transformI18n($t("systemUser.passwordRequired")),
+      trigger: "blur",
+    },
+    {
+      validator: (_rule, value, callback) => {
+        if (!REGEXP_PWD.test(value)) {
+          callback(new Error(transformI18n($t("login.purePassWordRuleReg"))));
         } else {
           callback();
         }
@@ -19,4 +30,21 @@ export const formRules = reactive(<FormRules>{
       trigger: "blur",
     },
   ],
-});
+  email: [
+    {
+      required: true,
+      message: transformI18n($t("systemUser.emailRequired")),
+      trigger: "blur",
+    },
+    {
+      validator: (_rule, value, callback) => {
+        if (!isEmail(value)) {
+          callback(new Error(transformI18n($t("systemUser.emailInvalid"))));
+        } else {
+          callback();
+        }
+      },
+      trigger: "blur",
+    },
+  ],
+}));

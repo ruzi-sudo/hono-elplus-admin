@@ -1,5 +1,6 @@
 <script setup lang="tsx">
-import { ref } from "vue";
+import { computed } from "vue";
+import { useI18n } from "vue-i18n";
 import "vue-json-pretty/lib/styles.css";
 import VueJsonPretty from "vue-json-pretty";
 
@@ -10,81 +11,86 @@ const props = defineProps({
   },
 });
 
-const columns = [
+const { t } = useI18n();
+
+const columns = computed(() => [
   {
-    label: "IP 地址",
+    label: t("monitor.systemLog.ipAddress"),
     prop: "ip",
   },
   {
-    label: "地点",
+    label: t("monitor.systemLog.location"),
     prop: "address",
   },
   {
-    label: "操作系统",
+    label: t("monitor.online.os"),
     prop: "system",
   },
   {
-    label: "浏览器类型",
+    label: t("monitor.online.browser"),
     prop: "browser",
   },
   {
-    label: "用户ID",
+    label: t("common.userId"),
     prop: "userId",
   },
   {
-    label: "用户名",
+    label: t("common.username"),
     prop: "username",
   },
   {
-    label: "所属模块",
+    label: t("monitor.systemLog.module"),
     prop: "module",
   },
   {
-    label: "请求时间",
+    label: t("monitor.systemLog.requestTime"),
     prop: "requestTime",
   },
   {
-    label: "请求方法",
+    label: t("monitor.systemLog.requestMethod"),
     prop: "method",
   },
   {
-    label: "请求耗时",
+    label: t("monitor.systemLog.takesTime"),
     prop: "takesTime",
   },
   {
-    label: "请求接口",
+    label: t("monitor.systemLog.requestUrl"),
     prop: "url",
     copy: true,
   },
   {
-    label: "TraceId",
+    label: t("monitor.systemLog.traceId"),
     prop: "traceId",
     copy: true,
   },
-];
-
-const dataList = ref([
-  {
-    title: "响应头",
-    name: "responseHeaders",
-    data: (props.data[0] as any).responseHeaders,
-  },
-  {
-    title: "响应体",
-    name: "responseBody",
-    data: (props.data[0] as any).responseBody,
-  },
-  {
-    title: "请求头",
-    name: "requestHeaders",
-    data: (props.data[0] as any).requestHeaders,
-  },
-  {
-    title: "请求体",
-    name: "requestBody",
-    data: (props.data[0] as any).requestBody,
-  },
 ]);
+
+const dataList = computed(() => {
+  const row = (props.data[0] as any) ?? {};
+  return [
+    {
+      title: t("monitor.systemLog.responseHeaders"),
+      name: "responseHeaders",
+      data: row.responseHeaders,
+    },
+    {
+      title: t("monitor.systemLog.responseBody"),
+      name: "responseBody",
+      data: row.responseBody,
+    },
+    {
+      title: t("monitor.systemLog.requestHeaders"),
+      name: "requestHeaders",
+      data: row.requestHeaders,
+    },
+    {
+      title: t("monitor.systemLog.requestBody"),
+      name: "requestBody",
+      data: row.requestBody,
+    },
+  ];
+});
 </script>
 
 <template>
@@ -100,7 +106,7 @@ const dataList = ref([
         :label="item.title"
       >
         <el-scrollbar max-height="calc(100vh - 240px)">
-          <vue-json-pretty v-model:data="item.data" />
+          <vue-json-pretty :data="item.data" />
         </el-scrollbar>
       </el-tab-pane>
     </el-tabs>

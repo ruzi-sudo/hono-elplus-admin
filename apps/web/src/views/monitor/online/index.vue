@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from "vue";
+import { useI18n } from "vue-i18n";
 import { useRole } from "./hook";
 import { PureTableBar } from "@/components/RePureTableBar";
 import { useRenderIcon } from "@/components/ReIcon/src/hooks";
@@ -11,6 +12,7 @@ defineOptions({
   name: "OnlineUser",
 });
 
+const { t } = useI18n();
 const formRef = ref();
 const {
   form,
@@ -35,10 +37,10 @@ const {
       :model="form"
       class="search-form bg-bg_color w-full pl-8 pt-3 overflow-auto"
     >
-      <el-form-item label="用户名" prop="username">
+      <el-form-item :label="t('common.username')" prop="username">
         <el-input
           v-model="form.username"
-          placeholder="请输入用户名"
+          :placeholder="t('common.usernamePlaceholder')"
           clearable
           class="w-45!"
         />
@@ -50,15 +52,19 @@ const {
           :loading="loading"
           @click="onSearch"
         >
-          搜索
+          {{ t("common.search") }}
         </el-button>
         <el-button :icon="useRenderIcon(Refresh)" @click="resetForm(formRef)">
-          重置
+          {{ t("common.reset") }}
         </el-button>
       </el-form-item>
     </el-form>
 
-    <PureTableBar title="在线用户" :columns="columns" @refresh="onSearch">
+    <PureTableBar
+      :title="t('monitor.online.title')"
+      :columns="columns"
+      @refresh="onSearch"
+    >
       <template v-slot="{ size, dynamicColumns }">
         <pure-table
           align-whole="center"
@@ -82,7 +88,11 @@ const {
           <template #operation="{ row }">
             <Auth value="online-user:force-logout">
               <el-popconfirm
-                :title="`是否强制下线${row.username}`"
+                :title="
+                  t('monitor.online.confirmForceLogout', {
+                    username: row.username,
+                  })
+                "
                 @confirm="handleOffline(row)"
               >
                 <template #reference>
@@ -93,7 +103,7 @@ const {
                     :size="size"
                     :icon="useRenderIcon(Plane)"
                   >
-                    强退
+                    {{ t("monitor.online.forceLogout") }}
                   </el-button>
                 </template>
               </el-popconfirm>

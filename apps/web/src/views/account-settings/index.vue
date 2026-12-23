@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from "vue-i18n";
 import { getMine } from "@/api/user";
 import { useRouter } from "vue-router";
 import { ReText } from "@/components/ReText";
@@ -16,6 +17,7 @@ defineOptions({
   name: "AccountSettings",
 });
 
+const { t } = useI18n();
 const router = useRouter();
 const isOpen = ref(deviceDetection() ? false : true);
 const { $storage } = useGlobal<GlobalPropertiesApi>();
@@ -29,14 +31,14 @@ const userInfo = ref({
 const displayUsername = computed(
   () => useUserStoreHook().username || userInfo.value.username,
 );
-const panes = [
+const panes = computed(() => [
   {
     key: "profile",
-    label: "个人信息",
+    label: t("accountSettings.profile"),
     icon: ProfileIcon,
     component: Profile,
   },
-];
+]);
 const witchPane = ref("profile");
 
 onMounted(async () => {
@@ -67,7 +69,7 @@ onMounted(async () => {
             class="h-full flex items-center px-(--el-menu-base-level-padding)"
           >
             <IconifyIconOffline :icon="leftLine" />
-            <span class="ml-2">返回</span>
+            <span class="ml-2">{{ t("common.back") }}</span>
           </div>
         </div>
         <div class="flex items-center ml-8 my-4">

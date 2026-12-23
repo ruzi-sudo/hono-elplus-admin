@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import noServer from "@/assets/status/500.svg?component";
 
@@ -6,6 +7,7 @@ defineOptions({
   name: "500",
 });
 
+const { t } = useI18n();
 const router = useRouter();
 </script>
 
@@ -45,7 +47,7 @@ const router = useRouter();
           },
         }"
       >
-        抱歉，服务器出错了
+        {{ t("errorPage.serverError") }}
       </p>
       <el-button
         v-motion
@@ -64,7 +66,7 @@ const router = useRouter();
         }"
         @click="router.push('/')"
       >
-        返回首页
+        {{ t("errorPage.backHome") }}
       </el-button>
     </div>
   </div>

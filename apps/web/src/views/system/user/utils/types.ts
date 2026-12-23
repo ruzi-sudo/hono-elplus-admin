@@ -7,6 +7,7 @@ interface FormItemProps {
   email: string;
   roleIds?: number[];
   status: number;
+  singleSession: number;
   remark: string;
 }
 interface FormProps {

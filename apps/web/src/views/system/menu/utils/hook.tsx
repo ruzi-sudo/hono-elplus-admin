@@ -8,13 +8,15 @@ import {
   updateMenu,
   deleteMenu,
 } from "@/api/system";
-import { transformI18n } from "@/plugins/i18n";
+import { $t, transformI18n } from "@/plugins/i18n";
 import { addDialog } from "@/components/ReDialog";
 import { ElMessageBox } from "element-plus";
-import { reactive, ref, onMounted, h } from "vue";
+import { computed, reactive, ref, onMounted, h } from "vue";
+import { useI18n } from "vue-i18n";
 import type { FormItemProps } from "../utils/types";
 import { useRenderIcon } from "@/components/ReIcon/src/hooks";
 import { cloneDeep, isAllEmpty, deviceDetection } from "@pureadmin/utils";
+import { useUserStoreHook } from "@/store/modules/user";
 import { hasPerms } from "@/utils/auth";
 import { usePublicHooks } from "../../hooks";
 
@@ -41,7 +43,7 @@ async function handleMenuOperationError(
   try {
     await ElMessageBox.alert(errorMessage, title, {
       type: "warning",
-      confirmButtonText: "知道了",
+      confirmButtonText: transformI18n($t("common.gotIt")),
       showClose: false,
       closeOnClickModal: false,
       closeOnPressEscape: false,
@@ -94,7 +96,12 @@ function buildMenuPayload(curData: FormItemProps): CreateMenuRequest {
 }
 
 export function useMenu() {
-  const canEditMenus = hasPerms("system-menu:edit");
+  const { t } = useI18n();
+  const canEditMenus = computed(
+    () =>
+      useUserStoreHook().roles.includes("admin") &&
+      hasPerms("system-menu:edit"),
+  );
   const form = reactive({
     title: "",
   });
@@ -109,15 +116,15 @@ export function useMenu() {
   const getMenuType = (type, text = false) => {
     switch (type) {
       case 0:
-        return text ? "菜单" : "primary";
+        return text ? t("systemMenu.typeMenu") : "primary";
       case 1:
-        return text ? "按钮" : "info";
+        return text ? t("systemMenu.typeButton") : "info";
     }
   };
 
   const columns: TableColumnList = [
     {
-      label: "菜单名称",
+      label: $t("systemMenu.menuName"),
       prop: "title",
       align: "left",
       cellRenderer: ({ row }) => (
@@ -132,7 +139,7 @@ export function useMenu() {
       ),
     },
     {
-      label: "菜单类型",
+      label: $t("systemMenu.menuType"),
       prop: "menuType",
       width: 100,
       cellRenderer: ({ row, props }) => (
@@ -146,44 +153,45 @@ export function useMenu() {
       ),
     },
     {
-      label: "路由路径",
+      label: $t("systemMenu.routePath"),
       prop: "path",
     },
     {
-      label: "组件路径",
+      label: $t("systemMenu.componentPath"),
       prop: "component",
       formatter: ({ path, component }) =>
         isAllEmpty(component) ? path : component,
     },
     {
-      label: "权限标识",
+      label: $t("systemMenu.auths"),
       prop: "auths",
     },
     {
-      label: "排序",
+      label: $t("common.sort"),
       prop: "rank",
       width: 100,
     },
     {
-      label: "隐藏",
+      label: $t("systemMenu.hidden"),
       prop: "showLink",
-      formatter: ({ showLink }) => (showLink ? "否" : "是"),
+      formatter: ({ showLink }) =>
+        showLink ? t("common.no") : t("common.yes"),
       width: 100,
     },
     {
-      label: "状态",
+      label: $t("common.status"),
       prop: "status",
       width: 100,
       cellRenderer: (scope) =>
-        canEditMenus ? (
+        canEditMenus.value ? (
           <el-switch
             size={scope.props.size === "small" ? "small" : "default"}
             loading={switchLoadMap.value[scope.row.id]?.loading}
             modelValue={scope.row.status}
             activeValue={1}
             inactiveValue={0}
-            active-text="启用"
-            inactive-text="停用"
+            active-text={t("common.enabled")}
+            inactive-text={t("common.disabled")}
             style={switchStyle}
             onChange={(value: number) =>
               handleStatusChange(scope.row, scope.index, value)
@@ -194,12 +202,14 @@ export function useMenu() {
             type={scope.row.status === 1 ? "success" : "info"}
             size="small"
           >
-            {scope.row.status === 1 ? "启用" : "停用"}
+            {scope.row.status === 1
+              ? t("common.enabled")
+              : t("common.disabled")}
           </el-tag>
         ),
     },
     {
-      label: "操作",
+      label: $t("common.operation"),
       fixed: "right",
       width: 210,
       slot: "operation",
@@ -224,7 +234,7 @@ export function useMenu() {
       }
       dataList.value = handleTree(newData);
     } catch (error: any) {
-      message(error?.message || "查询菜单列表失败", { type: "error" });
+      message(error?.message || t("systemMenu.queryFailed"), { type: "error" });
     } finally {
       setTimeout(() => {
         loading.value = false;
@@ -233,10 +243,15 @@ export function useMenu() {
   }
 
   function filterMenusWithAncestors(list, keyword: string) {
+    const normalizedKeyword = keyword.trim().toLowerCase();
     const menuMap = new Map(list.map((item) => [item.id, item]));
     const includeIds = new Set<number>();
     for (const item of list) {
-      if (!transformI18n(item.title).includes(keyword)) continue;
+      if (
+        !transformI18n(item.title).toLowerCase().includes(normalizedKeyword)
+      ) {
+        continue;
+      }
       let current = item;
       while (current) {
         includeIds.add(current.id);
@@ -251,7 +266,6 @@ export function useMenu() {
     const newTreeList = [];
     for (let i = 0; i < treeList.length; i++) {
       if (treeList[i].menuType === 1 || treeList[i].id === currentId) continue;
-      treeList[i].title = transformI18n(treeList[i].title);
       treeList[i].children = formatHigherMenuOptions(
         treeList[i].children,
         currentId,
@@ -261,10 +275,13 @@ export function useMenu() {
     return newTreeList;
   }
 
-  function openDialog(title = "新增", row?: FormItemProps) {
+  function openDialog(mode: "add" | "edit" = "add", row?: FormItemProps) {
     let submitting = false;
     addDialog({
-      title: `${title}菜单`,
+      title:
+        mode === "add"
+          ? t("systemMenu.dialogAddTitle")
+          : t("systemMenu.dialogEditTitle"),
       props: {
         formInline: {
           id: row?.id ?? null,
@@ -310,28 +327,40 @@ export function useMenu() {
         submitting = true;
         try {
           const payload = buildMenuPayload(curData);
-          if (title === "新增") {
+          if (mode === "add") {
             await createMenu(payload);
-            message(`已新增菜单 ${transformI18n(payload.title)}`, {
-              type: "success",
-            });
+            message(
+              t("systemMenu.createdMenu", {
+                title: transformI18n(payload.title),
+              }),
+              {
+                type: "success",
+              },
+            );
           } else {
             await updateMenu({ id: row?.id, ...payload });
-            message(`已修改菜单 ${transformI18n(payload.title)}`, {
-              type: "success",
-            });
+            message(
+              t("systemMenu.updatedMenu", {
+                title: transformI18n(payload.title),
+              }),
+              {
+                type: "success",
+              },
+            );
           }
           done();
           onSearch();
         } catch (error) {
           await handleMenuOperationError(
             error,
-            title === "新增"
-              ? "创建失败"
+            mode === "add"
+              ? t("common.createFailed")
               : curData.status === 0
-                ? "无法停用菜单"
-                : "修改失败",
-            title === "新增" ? "创建失败" : "修改失败",
+                ? t("systemMenu.cannotDisableTitle")
+                : t("common.updateFailed"),
+            mode === "add"
+              ? t("common.createFailed")
+              : t("common.updateFailed"),
           );
         } finally {
           submitting = false;
@@ -343,10 +372,17 @@ export function useMenu() {
   async function handleDelete(row) {
     try {
       await deleteMenu({ id: row.id });
-      message(`已删除菜单 ${transformI18n(row.title)}`, { type: "success" });
+      message(
+        t("systemMenu.deletedMenu", { title: transformI18n(row.title) }),
+        { type: "success" },
+      );
       onSearch();
     } catch (error) {
-      await handleMenuOperationError(error, "无法删除菜单", "删除失败");
+      await handleMenuOperationError(
+        error,
+        t("systemMenu.cannotDeleteTitle"),
+        t("common.deleteFailed"),
+      );
     }
   }
 
@@ -357,13 +393,20 @@ export function useMenu() {
     try {
       await updateMenu({ id: row.id, status: newStatus });
       row.status = newStatus;
-      message(newStatus === 1 ? "已启用" : "已停用", { type: "success" });
+      message(
+        newStatus === 1
+          ? t("common.statusEnabled")
+          : t("common.statusDisabled"),
+        { type: "success" },
+      );
     } catch (error) {
       row.status = oldStatus;
       await handleMenuOperationError(
         error,
-        newStatus === 0 ? "无法停用菜单" : "操作失败",
-        "操作失败",
+        newStatus === 0
+          ? t("systemMenu.cannotDisableTitle")
+          : t("common.operationFailed"),
+        t("common.operationFailed"),
       );
     } finally {
       switchLoadMap.value[row.id] = { loading: false };

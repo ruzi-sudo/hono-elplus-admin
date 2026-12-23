@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from "vue-i18n";
 import { useDark, useECharts } from "@pureadmin/utils";
 import { type PropType, ref, computed, watch, nextTick } from "vue";
 
@@ -13,6 +14,7 @@ const props = defineProps({
   },
 });
 
+const { t, locale } = useI18n();
 const { isDark } = useDark();
 
 const theme = computed(() => (isDark.value ? "dark" : "light"));
@@ -23,9 +25,11 @@ const { setOptions } = useECharts(chartRef, {
 });
 
 watch(
-  () => props,
+  [() => props.requireData, () => props.questionData, locale],
   async () => {
     await nextTick(); // 确保DOM更新完成后再执行
+    const requiredLabel = t("welcome.requiredPeople");
+    const questionLabel = t("welcome.questionCount");
     setOptions({
       container: ".bar-card",
       color: ["#41b6ff", "#e85f33"],
@@ -41,7 +45,7 @@ watch(
         right: 0,
       },
       legend: {
-        data: ["需求人数", "提问数量"],
+        data: [requiredLabel, questionLabel],
         textStyle: {
           color: "#606266",
           fontSize: "0.875rem",
@@ -51,7 +55,15 @@ watch(
       xAxis: [
         {
           type: "category",
-          data: ["周一", "周二", "周三", "周四", "周五", "周六", "周日"],
+          data: [
+            t("welcome.weekDays.mon"),
+            t("welcome.weekDays.tue"),
+            t("welcome.weekDays.wed"),
+            t("welcome.weekDays.thu"),
+            t("welcome.weekDays.fri"),
+            t("welcome.weekDays.sat"),
+            t("welcome.weekDays.sun"),
+          ],
           axisLabel: {
             fontSize: "0.875rem",
           },
@@ -69,12 +81,11 @@ watch(
           splitLine: {
             show: false, // 去网格线
           },
-          // name: "单位: 个"
         },
       ],
       series: [
         {
-          name: "需求人数",
+          name: requiredLabel,
           type: "bar",
           barWidth: 10,
           itemStyle: {
@@ -84,7 +95,7 @@ watch(
           data: props.requireData,
         },
         {
-          name: "提问数量",
+          name: questionLabel,
           type: "bar",
           barWidth: 10,
           itemStyle: {

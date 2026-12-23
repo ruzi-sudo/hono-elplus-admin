@@ -1,10 +1,13 @@
 import dayjs from "dayjs";
+import { useI18n } from "vue-i18n";
 import { message } from "@/utils/message";
+import { $t } from "@/plugins/i18n";
 import { getOnlineLogsList, forceOffline } from "@/api/system";
 import { reactive, ref, onMounted, toRaw } from "vue";
 import type { PaginationProps } from "@pureadmin/table";
 
 export function useRole() {
+  const { t } = useI18n();
   const form = reactive({
     username: "",
   });
@@ -16,45 +19,48 @@ export function useRole() {
     currentPage: 1,
     background: true,
   });
-  const sortState = reactive<{ sortBy?: "loginTime"; sortOrder?: "asc" | "desc" }>({});
+  const sortState = reactive<{
+    sortBy?: "loginTime";
+    sortOrder?: "asc" | "desc";
+  }>({});
   const columns: TableColumnList = [
     {
-      label: "序号",
+      label: $t("common.index"),
       prop: "id",
       minWidth: 60,
     },
     {
-      label: "用户ID",
+      label: $t("common.userId"),
       prop: "userId",
       minWidth: 70,
     },
     {
-      label: "用户名",
+      label: $t("common.username"),
       prop: "username",
       minWidth: 100,
     },
     {
-      label: "登录 IP",
+      label: $t("monitor.online.loginIp"),
       prop: "ip",
       minWidth: 140,
     },
     {
-      label: "登录地点",
+      label: $t("monitor.online.loginLocation"),
       prop: "address",
       minWidth: 140,
     },
     {
-      label: "操作系统",
+      label: $t("monitor.online.os"),
       prop: "system",
       minWidth: 100,
     },
     {
-      label: "浏览器类型",
+      label: $t("monitor.online.browser"),
       prop: "browser",
       minWidth: 100,
     },
     {
-      label: "登录时间",
+      label: $t("monitor.online.loginTime"),
       prop: "loginTime",
       minWidth: 180,
       sortable: "custom",
@@ -63,7 +69,7 @@ export function useRole() {
         dayjs(loginTime).format("YYYY-MM-DD HH:mm:ss"),
     },
     {
-      label: "操作",
+      label: $t("common.operation"),
       fixed: "right",
       width: 100,
       slot: "operation",
@@ -83,7 +89,12 @@ export function useRole() {
 
   function handleSortChange({ prop, order }) {
     sortState.sortBy = order ? prop : undefined;
-    sortState.sortOrder = order === "ascending" ? "asc" : order === "descending" ? "desc" : undefined;
+    sortState.sortOrder =
+      order === "ascending"
+        ? "asc"
+        : order === "descending"
+          ? "desc"
+          : undefined;
     pagination.currentPage = 1;
     onSearch();
   }
@@ -91,10 +102,15 @@ export function useRole() {
   async function handleOffline(row) {
     try {
       await forceOffline({ id: row.id });
-      message(`${row.username}已被强制下线`, { type: "success" });
+      message(
+        t("monitor.online.forceLogoutSuccess", { username: row.username }),
+        { type: "success" },
+      );
       onSearch();
     } catch (error: any) {
-      message(error?.message || "强退失败", { type: "error" });
+      message(error?.message || t("monitor.online.forceLogoutFailed"), {
+        type: "error",
+      });
     }
   }
 
@@ -116,7 +132,9 @@ export function useRole() {
       pagination.pageSize = pageInfo.limit;
       pagination.currentPage = pageInfo.page;
     } catch (error: any) {
-      message(error?.message || "查询在线用户失败", { type: "error" });
+      message(error?.message || t("monitor.online.queryFailed"), {
+        type: "error",
+      });
     } finally {
       setTimeout(() => {
         loading.value = false;

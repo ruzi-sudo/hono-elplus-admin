@@ -1,32 +1,44 @@
 <script setup lang="ts">
-import { ref, onMounted } from "vue";
+import { computed, ref, onMounted } from "vue";
+import { useI18n } from "vue-i18n";
 import ReCol from "@/components/ReCol";
 import { formRules } from "../utils/rule";
 import { FormProps } from "../utils/types";
 import { usePublicHooks } from "../../hooks";
 import { getAllRoleList } from "@/api/system";
 import { hasPerms } from "@/utils/auth";
+import { useUserStoreHook } from "@/store/modules/user";
 
 const props = withDefaults(defineProps<FormProps>(), {
   formInline: () => ({
-    title: "新增",
+    title: "add",
     username: "",
     password: "",
     email: "",
     roleIds: [2],
     status: 1,
+    singleSession: 0,
     remark: "",
   }),
 });
 
+const { t } = useI18n();
+const userStore = useUserStoreHook();
 const ruleFormRef = ref();
 const { switchStyle } = usePublicHooks();
 const newFormInline = ref(props.formInline);
 const roleOptions = ref<{ id: number; name: string }[]>([]);
-const canAssignRoles = hasPerms("system-user:assign-role");
+const canAssignRoles = computed(() => hasPerms("system-user:assign-role"));
+const isEditingSelfAsNonAdmin = computed(
+  () =>
+    newFormInline.value.title === "edit" &&
+    !userStore.roles.includes("admin") &&
+    Boolean(userStore.username) &&
+    newFormInline.value.username === userStore.username,
+);
 
 onMounted(async () => {
-  if (!canAssignRoles) return;
+  if (!canAssignRoles.value) return;
   try {
     const { data } = await getAllRoleList();
     roleOptions.value = Array.isArray(data) ? data : [];
@@ -47,49 +59,50 @@ defineExpose({ getRef });
     ref="ruleFormRef"
     :model="newFormInline"
     :rules="formRules"
-    label-width="82px"
+    label-width="96px"
   >
     <el-row :gutter="30">
       <re-col :value="12" :xs="24" :sm="24">
-        <el-form-item label="用户名称" prop="username">
+        <el-form-item :label="t('systemUser.username')" prop="username">
           <el-input
             v-model="newFormInline.username"
             clearable
-            placeholder="请输入用户名称"
+            :placeholder="t('systemUser.usernamePlaceholder')"
           />
         </el-form-item>
       </re-col>
 
       <re-col
-        v-if="newFormInline.title === '新增'"
+        v-if="newFormInline.title === 'add'"
         :value="12"
         :xs="24"
         :sm="24"
       >
-        <el-form-item label="用户密码" prop="password">
+        <el-form-item :label="t('systemUser.password')" prop="password">
           <el-input
             v-model="newFormInline.password"
             type="password"
             show-password
             clearable
-            placeholder="请输入用户密码"
+            :placeholder="t('systemUser.passwordPlaceholder')"
           />
         </el-form-item>
       </re-col>
       <re-col :value="12" :xs="24" :sm="24">
-        <el-form-item label="邮箱" prop="email">
+        <el-form-item :label="t('common.email')" prop="email">
           <el-input
             v-model="newFormInline.email"
             clearable
-            placeholder="请输入邮箱"
+            :placeholder="t('common.emailPlaceholder')"
           />
         </el-form-item>
       </re-col>
       <re-col v-if="canAssignRoles" :value="12" :xs="24" :sm="24">
-        <el-form-item label="选择角色" prop="roleIds">
+        <el-form-item :label="t('systemUser.selectRoles')" prop="roleIds">
           <el-select
             v-model="newFormInline.roleIds"
-            placeholder="请选择角色"
+            :placeholder="t('systemUser.selectRolesPlaceholder')"
+            :disabled="isEditingSelfAsNonAdmin"
             class="w-full"
             multiple
             collapse-tags
@@ -105,29 +118,49 @@ defineExpose({ getRef });
       </re-col>
 
       <re-col
-        v-if="newFormInline.title === '新增'"
+        v-if="newFormInline.title === 'add'"
         :value="12"
         :xs="24"
         :sm="24"
       >
-        <el-form-item label="用户状态">
+        <el-form-item :label="t('systemUser.userStatus')">
           <el-switch
             v-model="newFormInline.status"
             inline-prompt
             :active-value="1"
             :inactive-value="0"
-            active-text="启用"
-            inactive-text="停用"
+            :active-text="t('common.enabled')"
+            :inactive-text="t('common.disabled')"
             :style="switchStyle"
           />
         </el-form-item>
       </re-col>
 
+      <re-col :value="12" :xs="24" :sm="24">
+        <el-form-item :label="t('systemUser.singleSession')">
+          <div class="flex items-center gap-2">
+            <el-switch
+              v-model="newFormInline.singleSession"
+              inline-prompt
+              :disabled="isEditingSelfAsNonAdmin"
+              :active-value="1"
+              :inactive-value="0"
+              :active-text="t('systemUser.singleSessionEnabled')"
+              :inactive-text="t('systemUser.singleSessionDisabled')"
+              :style="switchStyle"
+            />
+            <span class="text-xs text-(--el-text-color-secondary)">
+              {{ t("systemUser.singleSessionTip") }}
+            </span>
+          </div>
+        </el-form-item>
+      </re-col>
+
       <re-col>
-        <el-form-item label="备注">
+        <el-form-item :label="t('common.remark')">
           <el-input
             v-model="newFormInline.remark"
-            placeholder="请输入备注信息"
+            :placeholder="t('common.remarkPlaceholder')"
             type="textarea"
           />
         </el-form-item>

@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref } from "vue";
+import { useI18n } from "vue-i18n";
 import { useRole } from "./hook";
+import { useUserStoreHook } from "@/store/modules/user";
 import { getPickerShortcuts } from "../../utils";
 import { PureTableBar } from "@/components/RePureTableBar";
 import { useRenderIcon } from "@/components/ReIcon/src/hooks";
@@ -13,8 +15,11 @@ defineOptions({
   name: "SystemLog",
 });
 
+const { t } = useI18n();
+const isAdmin = computed(() => useUserStoreHook().roles.includes("admin"));
 const formRef = ref();
 const tableRef = ref();
+const pickerShortcuts = computed(() => getPickerShortcuts());
 
 const {
   form,
@@ -45,22 +50,25 @@ const {
       :model="form"
       class="search-form bg-bg_color w-full pl-8 pt-3 overflow-auto"
     >
-      <el-form-item label="所属模块" prop="module">
+      <el-form-item :label="t('monitor.systemLog.module')" prop="module">
         <el-input
           v-model="form.module"
-          placeholder="请输入所属模块"
+          :placeholder="t('monitor.systemLog.modulePlaceholder')"
           clearable
           class="w-42.5!"
         />
       </el-form-item>
-      <el-form-item label="请求时间" prop="requestTime">
+      <el-form-item
+        :label="t('monitor.systemLog.requestTime')"
+        prop="requestTime"
+      >
         <el-date-picker
           v-model="form.requestTime"
-          :shortcuts="getPickerShortcuts()"
+          :shortcuts="pickerShortcuts"
           type="datetimerange"
-          range-separator="至"
-          start-placeholder="开始日期时间"
-          end-placeholder="结束日期时间"
+          :range-separator="t('common.rangeSeparator')"
+          :start-placeholder="t('common.startDateTime')"
+          :end-placeholder="t('common.endDateTime')"
         />
       </el-form-item>
       <el-form-item>
@@ -70,21 +78,28 @@ const {
           :loading="loading"
           @click="onSearch"
         >
-          搜索
+          {{ t("common.search") }}
         </el-button>
         <el-button :icon="useRenderIcon(Refresh)" @click="resetForm(formRef)">
-          重置
+          {{ t("common.reset") }}
         </el-button>
       </el-form-item>
     </el-form>
 
-    <PureTableBar title="系统日志" :columns="columns" @refresh="onSearch">
+    <PureTableBar
+      :title="t('monitor.systemLog.title')"
+      :columns="columns"
+      @refresh="onSearch"
+    >
       <template #buttons>
-        <Auth value="system-log:clear">
-          <el-popconfirm title="确定要删除所有日志数据吗？" @confirm="clearAll">
+        <Auth v-if="isAdmin" value="system-log:clear">
+          <el-popconfirm
+            :title="t('monitor.loginLog.confirmClearAll')"
+            @confirm="clearAll"
+          >
             <template #reference>
               <el-button type="danger" :icon="useRenderIcon(Delete)">
-                清空日志
+                {{ t("monitor.loginLog.clearLogs") }}
               </el-button>
             </template>
           </el-popconfirm>
@@ -101,17 +116,20 @@ const {
               style="font-size: var(--el-font-size-base)"
               class="text-[rgba(42,46,54,0.5)] dark:text-[rgba(220,220,242,0.5)]"
             >
-              已选 {{ selectedNum }} 项
+              {{ t("common.selectedCount", { count: selectedNum }) }}
             </span>
             <el-button type="primary" text @click="onSelectionCancel">
-              取消选择
+              {{ t("common.cancelSelection") }}
             </el-button>
           </div>
-          <Auth value="system-log:batch-delete">
-            <el-popconfirm title="是否确认删除?" @confirm="onbatchDel">
+          <Auth v-if="isAdmin" value="system-log:batch-delete">
+            <el-popconfirm
+              :title="t('common.confirmDelete')"
+              @confirm="onbatchDel"
+            >
               <template #reference>
                 <el-button type="danger" text class="mr-1!">
-                  批量删除
+                  {{ t("common.batchDelete") }}
                 </el-button>
               </template>
             </el-popconfirm>
@@ -149,7 +167,7 @@ const {
                 :icon="useRenderIcon(View)"
                 @click="onDetail(row)"
               >
-                详情
+                {{ t("common.details") }}
               </el-button>
             </Auth>
           </template>

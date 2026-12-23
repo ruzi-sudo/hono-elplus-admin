@@ -1,4 +1,5 @@
 import { computed, shallowRef } from "vue";
+import { useI18n } from "vue-i18n";
 import {
   getRoleApiPermissionIds,
   saveRoleApiPermissions,
@@ -6,6 +7,7 @@ import {
 } from "@/api/system";
 
 export function useRoleApiGrants() {
+  const { t } = useI18n();
   const role = shallowRef<ApiPermissionRole>();
   const selectedIds = shallowRef<ReadonlySet<number>>(new Set());
   const savedIds = shallowRef<ReadonlySet<number>>(new Set());
@@ -16,16 +18,24 @@ export function useRoleApiGrants() {
   const saveError = shallowRef("");
   let requestVersion = 0;
 
-  const ready = computed(() => role.value !== undefined && loadedRoleId.value === role.value.id);
+  const ready = computed(
+    () => role.value !== undefined && loadedRoleId.value === role.value.id,
+  );
   const changes = computed(() => ({
-    added: [...selectedIds.value].filter(id => !savedIds.value.has(id)).length,
-    removed: [...savedIds.value].filter(id => !selectedIds.value.has(id)).length,
+    added: [...selectedIds.value].filter((id) => !savedIds.value.has(id))
+      .length,
+    removed: [...savedIds.value].filter((id) => !selectedIds.value.has(id))
+      .length,
   }));
   const dirty = computed(() => changes.value.added + changes.value.removed > 0);
 
   function errorMessage(cause: unknown, fallback: string) {
-    return cause && typeof cause === "object" && "message" in cause && typeof cause.message === "string"
-      ? cause.message : fallback;
+    return cause &&
+      typeof cause === "object" &&
+      "message" in cause &&
+      typeof cause.message === "string"
+      ? cause.message
+      : fallback;
   }
 
   async function load(nextRole: ApiPermissionRole) {
@@ -42,14 +52,19 @@ export function useRoleApiGrants() {
       const result = await getRoleApiPermissionIds({ id: nextRole.id });
       if (version !== requestVersion) return;
       if (!Array.isArray(result.data?.apiPermissionIds)) {
-        throw new Error("接口授权加载失败");
+        throw new Error(t("systemApiPermission.grantsLoadFailed"));
       }
       const ids = new Set(result.data.apiPermissionIds);
       selectedIds.value = ids;
       savedIds.value = ids;
       loadedRoleId.value = nextRole.id;
     } catch (cause) {
-      if (version === requestVersion) loadError.value = errorMessage(cause, "接口授权加载失败");
+      if (version === requestVersion) {
+        loadError.value = errorMessage(
+          cause,
+          t("systemApiPermission.grantsLoadFailed"),
+        );
+      }
     } finally {
       if (version === requestVersion) loading.value = false;
     }
@@ -73,16 +88,23 @@ export function useRoleApiGrants() {
   }
 
   async function save(): Promise<boolean> {
-    if (!role.value || !ready.value || saving.value || !dirty.value) return false;
+    if (!role.value || !ready.value || saving.value || !dirty.value)
+      return false;
     const ids = selectedIds.value;
     saving.value = true;
     saveError.value = "";
     try {
-      await saveRoleApiPermissions({ id: role.value.id, apiPermissionIds: [...ids] });
+      await saveRoleApiPermissions({
+        id: role.value.id,
+        apiPermissionIds: [...ids],
+      });
       savedIds.value = ids;
       return true;
     } catch (cause) {
-      saveError.value = errorMessage(cause, "接口授权保存失败");
+      saveError.value = errorMessage(
+        cause,
+        t("systemApiPermission.grantsSaveFailed"),
+      );
       return false;
     } finally {
       saving.value = false;
@@ -90,7 +112,18 @@ export function useRoleApiGrants() {
   }
 
   return {
-    role, selectedIds, loading, saving, loadError, saveError,
-    ready, changes, dirty, load, update, discard, save,
+    role,
+    selectedIds,
+    loading,
+    saving,
+    loadError,
+    saveError,
+    ready,
+    changes,
+    dirty,
+    load,
+    update,
+    discard,
+    save,
   };
 }

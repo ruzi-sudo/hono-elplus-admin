@@ -1,11 +1,13 @@
 import dayjs from "dayjs";
 import editForm from "../form.vue";
+import { useI18n } from "vue-i18n";
 import { handleTree } from "@/utils/tree";
 import { message } from "@/utils/message";
 import { ElMessageBox } from "element-plus";
 import { usePublicHooks } from "../../hooks";
 import { hasPerms } from "@/utils/auth";
-import { transformI18n } from "@/plugins/i18n";
+import { useUserStoreHook } from "@/store/modules/user";
+import { $t, transformI18n } from "@/plugins/i18n";
 import { addDialog, closeAllDialog } from "@/components/ReDialog";
 import type { FormItemProps } from "../utils/types";
 import type { PaginationProps } from "@pureadmin/table";
@@ -33,7 +35,25 @@ import {
 } from "vue";
 
 export function useRole(treeRef: Ref) {
-  const canEditRoles = hasPerms("system-role:edit");
+  const { t } = useI18n();
+  const userStore = useUserStoreHook();
+  const canEditRoles = computed(() => hasPerms("system-role:edit"));
+  const isAdmin = computed(() => userStore.roles.includes("admin"));
+
+  function isRoleLockedForActor(row?: { code?: string } | null) {
+    if (!row?.code) return true;
+    if (row.code === "admin" || row.code === "common") return true;
+    if (!isAdmin.value && userStore.roles.includes(row.code)) return true;
+    return false;
+  }
+
+  function canInspectRoleMenu(row?: { code?: string } | null) {
+    if (!row?.code) return false;
+    if (isAdmin.value) return true;
+    if (row.code === "admin" || row.code === "common") return false;
+    if (userStore.roles.includes(row.code)) return false;
+    return true;
+  }
   const form = reactive({
     name: "",
     code: "",
@@ -42,7 +62,8 @@ export function useRole(treeRef: Ref) {
   const curRow = ref();
   const formRef = ref();
   const dataList = ref([]);
-  const treeIds = ref([]);
+  const treeIds = ref<number[]>([]);
+  const assignableTreeIds = ref<number[]>([]);
   const treeData = ref([]);
   const menuPages = ref<RoleMenuItem[]>([]);
   const checkedMenuIds = ref<number[]>([]);
@@ -66,6 +87,7 @@ export function useRole(treeRef: Ref) {
     value: "id",
     label: "title",
     children: "children",
+    disabled: "disabled",
   };
   const pagination = reactive<PaginationProps>({
     total: 0,
@@ -79,31 +101,31 @@ export function useRole(treeRef: Ref) {
   }>({});
   const columns: TableColumnList = [
     {
-      label: "角色编号",
+      label: $t("systemRole.roleId"),
       prop: "id",
     },
     {
-      label: "角色名称",
+      label: $t("systemRole.roleName"),
       prop: "name",
     },
     {
-      label: "角色标识",
+      label: $t("systemRole.roleCode"),
       prop: "code",
     },
     {
-      label: "状态",
+      label: $t("common.status"),
       cellRenderer: (scope) =>
-        canEditRoles ? (
+        canEditRoles.value ? (
           <el-switch
             size={scope.props.size === "small" ? "small" : "default"}
             loading={switchLoadMap.value[scope.index]?.loading}
             v-model={scope.row.status}
             active-value={1}
             inactive-value={0}
-            active-text="已启用"
-            inactive-text="已停用"
+            active-text={t("common.statusEnabled")}
+            inactive-text={t("common.statusDisabled")}
             inline-prompt
-            disabled={scope.row.code === "admin" || scope.row.code === "common"}
+            disabled={isRoleLockedForActor(scope.row)}
             style={switchStyle.value}
             onChange={() => onChange(scope as any)}
           />
@@ -112,18 +134,20 @@ export function useRole(treeRef: Ref) {
             type={scope.row.status === 1 ? "success" : "info"}
             size="small"
           >
-            {scope.row.status === 1 ? "已启用" : "已停用"}
+            {scope.row.status === 1
+              ? t("common.statusEnabled")
+              : t("common.statusDisabled")}
           </el-tag>
         ),
       minWidth: 90,
     },
     {
-      label: "备注",
+      label: $t("common.remark"),
       prop: "remark",
       minWidth: 160,
     },
     {
-      label: "创建时间",
+      label: $t("common.createdAt"),
       prop: "createdAt",
       minWidth: 160,
       sortable: "custom",
@@ -132,32 +156,25 @@ export function useRole(treeRef: Ref) {
         dayjs(createdAt).format("YYYY-MM-DD HH:mm:ss"),
     },
     {
-      label: "操作",
+      label: $t("common.operation"),
       fixed: "right",
       width: 210,
       slot: "operation",
     },
   ];
-  // const buttonClass = computed(() => {
-  //   return [
-  //     "h-5!",
-  //     "reset-margin",
-  //     "text-gray-500!",
-  //     "dark:text-white!",
-  //     "dark:hover:text-primary!"
-  //   ];
-  // });
 
   async function onChange({ row, index }) {
     try {
       await ElMessageBox.confirm(
-        `确认要<strong>${row.status === 0 ? "停用" : "启用"}</strong><strong style='color:var(--el-color-primary)'>${row.name}</strong>吗?`,
-        "系统提示",
+        t("systemRole.confirmToggleStatus", {
+          action: row.status === 0 ? t("common.disabled") : t("common.enabled"),
+          name: row.name,
+        }),
+        t("common.systemTip"),
         {
-          confirmButtonText: "确定",
-          cancelButtonText: "取消",
+          confirmButtonText: t("common.confirm"),
+          cancelButtonText: t("common.cancel"),
           type: "warning",
-          dangerouslyUseHTMLString: true,
           draggable: true,
         },
       );
@@ -174,12 +191,20 @@ export function useRole(treeRef: Ref) {
         id: row.id,
         status: row.status,
       });
-      message(`已${row.status === 0 ? "停用" : "启用"}${row.name}`, {
-        type: "success",
-      });
+      message(
+        t("systemRole.statusUpdated", {
+          action: row.status === 0 ? t("common.disabled") : t("common.enabled"),
+          name: row.name,
+        }),
+        {
+          type: "success",
+        },
+      );
     } catch (error: any) {
       row.status === 0 ? (row.status = 1) : (row.status = 0);
-      message(error?.message || "修改角色状态失败", { type: "error" });
+      message(error?.message || t("systemRole.statusUpdateFailed"), {
+        type: "error",
+      });
     } finally {
       switchLoadMap.value[index] = {
         ...switchLoadMap.value[index],
@@ -191,10 +216,12 @@ export function useRole(treeRef: Ref) {
   async function handleDelete(row) {
     try {
       await deleteRole({ id: row.id });
-      message(`已删除角色 ${row.name}`, { type: "success" });
+      message(t("systemRole.deletedRole", { name: row.name }), {
+        type: "success",
+      });
       onSearch();
     } catch (error: any) {
-      message(error?.message || "删除失败", { type: "error" });
+      message(error?.message || t("common.deleteFailed"), { type: "error" });
     }
   }
 
@@ -239,7 +266,7 @@ export function useRole(treeRef: Ref) {
       pagination.pageSize = pageInfo.limit;
       pagination.currentPage = pageInfo.page;
     } catch (error: any) {
-      message(error?.message || "查询角色列表失败", { type: "error" });
+      message(error?.message || t("systemRole.queryFailed"), { type: "error" });
     } finally {
       setTimeout(() => {
         loading.value = false;
@@ -253,10 +280,13 @@ export function useRole(treeRef: Ref) {
     onSearch();
   };
 
-  function openDialog(title = "新增", row?: FormItemProps) {
+  function openDialog(mode: "add" | "edit" = "add", row?: FormItemProps) {
+    const isAdd = mode === "add";
     closeAllDialog();
     addDialog({
-      title: `${title}角色`,
+      title: isAdd
+        ? t("systemRole.dialogAddTitle")
+        : t("systemRole.dialogEditTitle"),
       props: {
         formInline: {
           id: row?.id ?? null,
@@ -277,13 +307,15 @@ export function useRole(treeRef: Ref) {
         FormRef.validate(async (valid) => {
           if (valid) {
             try {
-              if (title === "新增") {
+              if (isAdd) {
                 await createRole({
                   name: curData.name,
                   code: curData.code,
                   remark: curData.remark,
                 });
-                message(`已新增角色 ${curData.name}`, { type: "success" });
+                message(t("systemRole.createdRole", { name: curData.name }), {
+                  type: "success",
+                });
               } else {
                 await updateRole({
                   id: curData.id,
@@ -291,13 +323,16 @@ export function useRole(treeRef: Ref) {
                   code: curData.code,
                   remark: curData.remark,
                 });
-                message(`已修改角色 ${curData.name}`, { type: "success" });
+                message(t("systemRole.updatedRole", { name: curData.name }), {
+                  type: "success",
+                });
               }
               done();
               onSearch();
             } catch (error: any) {
               message(
-                error?.message || (title === "新增" ? "创建失败" : "修改失败"),
+                error?.message ||
+                  (isAdd ? t("common.createFailed") : t("common.updateFailed")),
                 { type: "error" },
               );
             }
@@ -354,13 +389,21 @@ export function useRole(treeRef: Ref) {
   async function loadMenuCatalog() {
     const { data } = await getRoleMenu();
     if (!Array.isArray(data)) {
-      throw new Error("菜单目录加载失败");
+      throw new Error(t("systemRole.menuCatalogLoadFailed"));
     }
-    treeIds.value = getKeyList(data, "id");
-    treeData.value = handleTree(data);
+    const decorated = data.map((item: RoleMenuItem) => ({
+      ...item,
+      disabled: item.assignable === false,
+    }));
+    treeIds.value = getKeyList(decorated, "id");
+    assignableTreeIds.value = decorated
+      .filter((item) => !item.disabled)
+      .map((item) => item.id);
+    treeData.value = handleTree(decorated);
     const byId = new Map(data.map((item: RoleMenuItem) => [item.id, item]));
-    menuPages.value = data.filter((item: RoleMenuItem) =>
-      isReachableHomeOption(item, byId),
+    menuPages.value = data.filter(
+      (item: RoleMenuItem) =>
+        item.assignable !== false && isReachableHomeOption(item, byId),
     );
   }
 
@@ -390,12 +433,12 @@ export function useRole(treeRef: Ref) {
       ]);
       if (requestId !== permissionRequest) return;
       if (!Array.isArray(data?.menuIds)) {
-        throw new Error("菜单权限加载失败");
+        throw new Error(t("systemRole.menuPermLoadFailed"));
       }
       await nextTick();
       if (requestId !== permissionRequest) return;
       const tree = treeRef.value;
-      if (!tree) throw new Error("菜单树加载失败");
+      if (!tree) throw new Error(t("systemRole.menuTreeLoadFailed"));
       tree.filter("");
       tree.setCheckedKeys(data.menuIds);
       checkedMenuIds.value = data.menuIds;
@@ -403,7 +446,10 @@ export function useRole(treeRef: Ref) {
       menuReady.value = true;
     } catch (error) {
       if (requestId === permissionRequest) {
-        menuError.value = permissionError(error, "菜单权限加载失败");
+        menuError.value = permissionError(
+          error,
+          t("systemRole.menuPermLoadFailed"),
+        );
       }
     } finally {
       if (requestId === permissionRequest) menuLoading.value = false;
@@ -442,10 +488,14 @@ export function useRole(treeRef: Ref) {
       pendingSave = request;
       await request;
       if (requestId !== permissionRequest) return;
-      message(`角色 ${row.name} 的菜单权限修改成功`, { type: "success" });
+      message(t("systemRole.menuPermSaveSuccess", { name: row.name }), {
+        type: "success",
+      });
     } catch (error) {
       if (requestId === permissionRequest) {
-        message(permissionError(error, "菜单权限保存失败"), { type: "error" });
+        message(permissionError(error, t("systemRole.menuPermSaveFailed")), {
+          type: "error",
+        });
       }
     } finally {
       pendingSave = undefined;
@@ -453,15 +503,14 @@ export function useRole(treeRef: Ref) {
     }
   }
 
-  /** 数据权限 可自行开发 */
-  // function handleDatabase() {}
-
   const onQueryChanged = (query: string) => {
     treeRef.value?.filter(query);
   };
 
   const filterMethod = (query: string, node) => {
-    return transformI18n(node.title)!.includes(query);
+    return transformI18n(node.title)!
+      .toLowerCase()
+      .includes(query.trim().toLowerCase());
   };
 
   onMounted(onSearch);
@@ -472,14 +521,26 @@ export function useRole(treeRef: Ref) {
 
   const isSelectAll = computed({
     get: () =>
-      treeIds.value.length > 0 &&
-      treeIds.value.every((id) => checkedMenuIds.value.includes(id)),
+      assignableTreeIds.value.length > 0 &&
+      assignableTreeIds.value.every((id) => checkedMenuIds.value.includes(id)),
     set: (val: boolean) => {
       if (!menuReady.value || menuSaving.value) return;
-      const checkedKeys = val ? treeIds.value : [];
+      const assignableSet = new Set(assignableTreeIds.value);
+      const lockedChecked = checkedMenuIds.value.filter(
+        (id) => !assignableSet.has(id),
+      );
+      const checkedKeys = val
+        ? [...new Set([...lockedChecked, ...assignableTreeIds.value])]
+        : lockedChecked;
       treeRef.value?.setCheckedKeys(checkedKeys);
       checkedMenuIds.value = checkedKeys;
-      if (!val) homePageId.value = null;
+      if (
+        !val &&
+        homePageId.value !== null &&
+        assignableSet.has(homePageId.value)
+      ) {
+        homePageId.value = null;
+      }
     },
   });
 
@@ -505,7 +566,6 @@ export function useRole(treeRef: Ref) {
     isExpandAll,
     isSelectAll,
     treeSearchValue,
-    // buttonClass,
     onSearch,
     resetForm,
     openDialog,
@@ -513,10 +573,11 @@ export function useRole(treeRef: Ref) {
     handleTreeCheck,
     handleSave,
     handleDelete,
+    isRoleLockedForActor,
+    canInspectRoleMenu,
     filterMethod,
     transformI18n,
     onQueryChanged,
-    // handleDatabase,
     handleSizeChange,
     handleCurrentChange,
     handleSortChange,

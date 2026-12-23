@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref } from "vue";
+import { useI18n } from "vue-i18n";
 import { useRole } from "./hook";
+import { useUserStoreHook } from "@/store/modules/user";
 import { getPickerShortcuts } from "../../utils";
 import { PureTableBar } from "@/components/RePureTableBar";
 import { useRenderIcon } from "@/components/ReIcon/src/hooks";
@@ -12,8 +14,11 @@ defineOptions({
   name: "LoginLog",
 });
 
+const { t } = useI18n();
+const isAdmin = computed(() => useUserStoreHook().roles.includes("admin"));
 const formRef = ref();
 const tableRef = ref();
+const pickerShortcuts = computed(() => getPickerShortcuts());
 
 const {
   form,
@@ -42,33 +47,33 @@ const {
       :model="form"
       class="search-form bg-bg_color w-full pl-8 pt-3 overflow-auto"
     >
-      <el-form-item label="用户名" prop="username">
+      <el-form-item :label="t('common.username')" prop="username">
         <el-input
           v-model="form.username"
-          placeholder="请输入用户名"
+          :placeholder="t('common.usernamePlaceholder')"
           clearable
           class="w-37.5!"
         />
       </el-form-item>
-      <el-form-item label="登录状态" prop="status">
+      <el-form-item :label="t('monitor.loginLog.loginStatus')" prop="status">
         <el-select
           v-model="form.status"
-          placeholder="请选择"
+          :placeholder="t('common.selectPlaceholder')"
           clearable
           class="w-37.5!"
         >
-          <el-option label="成功" value="1" />
-          <el-option label="失败" value="0" />
+          <el-option :label="t('monitor.loginLog.statusSuccess')" value="1" />
+          <el-option :label="t('monitor.loginLog.statusFail')" value="0" />
         </el-select>
       </el-form-item>
-      <el-form-item label="登录时间" prop="loginTime">
+      <el-form-item :label="t('monitor.loginLog.loginTime')" prop="loginTime">
         <el-date-picker
           v-model="form.loginTime"
-          :shortcuts="getPickerShortcuts()"
+          :shortcuts="pickerShortcuts"
           type="datetimerange"
-          range-separator="至"
-          start-placeholder="开始日期时间"
-          end-placeholder="结束日期时间"
+          :range-separator="t('common.rangeSeparator')"
+          :start-placeholder="t('common.startDateTime')"
+          :end-placeholder="t('common.endDateTime')"
         />
       </el-form-item>
       <el-form-item>
@@ -78,21 +83,28 @@ const {
           :loading="loading"
           @click="onSearch"
         >
-          搜索
+          {{ t("common.search") }}
         </el-button>
         <el-button :icon="useRenderIcon(Refresh)" @click="resetForm(formRef)">
-          重置
+          {{ t("common.reset") }}
         </el-button>
       </el-form-item>
     </el-form>
 
-    <PureTableBar title="登录日志" :columns="columns" @refresh="onSearch">
+    <PureTableBar
+      :title="t('monitor.loginLog.title')"
+      :columns="columns"
+      @refresh="onSearch"
+    >
       <template #buttons>
-        <Auth value="login-log:clear">
-          <el-popconfirm title="确定要删除所有日志数据吗？" @confirm="clearAll">
+        <Auth v-if="isAdmin" value="login-log:clear">
+          <el-popconfirm
+            :title="t('monitor.loginLog.confirmClearAll')"
+            @confirm="clearAll"
+          >
             <template #reference>
               <el-button type="danger" :icon="useRenderIcon(Delete)">
-                清空日志
+                {{ t("monitor.loginLog.clearLogs") }}
               </el-button>
             </template>
           </el-popconfirm>
@@ -109,17 +121,20 @@ const {
               style="font-size: var(--el-font-size-base)"
               class="text-[rgba(42,46,54,0.5)] dark:text-[rgba(220,220,242,0.5)]"
             >
-              已选 {{ selectedNum }} 项
+              {{ t("common.selectedCount", { count: selectedNum }) }}
             </span>
             <el-button type="primary" text @click="onSelectionCancel">
-              取消选择
+              {{ t("common.cancelSelection") }}
             </el-button>
           </div>
-          <Auth value="login-log:batch-delete">
-            <el-popconfirm title="是否确认删除?" @confirm="onbatchDel">
+          <Auth v-if="isAdmin" value="login-log:batch-delete">
+            <el-popconfirm
+              :title="t('common.confirmDelete')"
+              @confirm="onbatchDel"
+            >
               <template #reference>
                 <el-button type="danger" text class="mr-1!">
-                  批量删除
+                  {{ t("common.batchDelete") }}
                 </el-button>
               </template>
             </el-popconfirm>

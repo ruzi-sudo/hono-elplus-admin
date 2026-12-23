@@ -1,6 +1,8 @@
 import dayjs from "dayjs";
+import { useI18n } from "vue-i18n";
 import Detail from "./detail.vue";
 import { message } from "@/utils/message";
+import { $t } from "@/plugins/i18n";
 import { addDialog } from "@/components/ReDialog";
 import type { PaginationProps } from "@pureadmin/table";
 import { type Ref, reactive, ref, onMounted } from "vue";
@@ -14,6 +16,7 @@ import {
 import Info from "~icons/ri/question-line";
 
 export function useRole(tableRef: Ref) {
+  const { t } = useI18n();
   const form = reactive({
     module: "",
     requestTime: "",
@@ -51,35 +54,36 @@ export function useRole(tableRef: Ref) {
 
   const columns: TableColumnList = [
     {
-      label: "勾选列", // 如果需要表格多选，此处label必须设置
+      label: $t("systemUser.selectionCol"), // 如果需要表格多选，此处label必须设置
       type: "selection",
       fixed: "left",
       reserveSelection: true, // 数据刷新后保留选项
     },
     {
-      label: "ID",
+      label: $t("common.id"),
       prop: "id",
       minWidth: 70,
     },
     {
-      label: "用户ID",
+      label: $t("common.userId"),
       prop: "userId",
       minWidth: 70,
     },
     {
-      label: "所属模块",
+      label: $t("monitor.systemLog.module"),
       prop: "module",
       minWidth: 100,
     },
     {
+      label: $t("monitor.systemLog.requestUrl"),
       headerRenderer: () => (
         <span class="flex-c">
-          请求接口
+          {t("monitor.systemLog.requestUrl")}
           <iconify-icon-offline
             icon={Info}
             class="ml-1 cursor-help"
             v-tippy={{
-              content: "双击下面请求接口进行拷贝",
+              content: t("monitor.systemLog.doubleClickCopyTip"),
             }}
           />
         </span>
@@ -88,27 +92,27 @@ export function useRole(tableRef: Ref) {
       minWidth: 140,
     },
     {
-      label: "请求方法",
+      label: $t("monitor.systemLog.requestMethod"),
       prop: "method",
       minWidth: 140,
     },
     {
-      label: "IP 地址",
+      label: $t("monitor.systemLog.ipAddress"),
       prop: "ip",
       minWidth: 100,
     },
     {
-      label: "地点",
+      label: $t("monitor.systemLog.location"),
       prop: "address",
       minWidth: 140,
     },
     {
-      label: "操作系统",
+      label: $t("monitor.online.os"),
       prop: "system",
       minWidth: 100,
     },
     {
-      label: "浏览器类型",
+      label: $t("monitor.online.browser"),
       prop: "browser",
       minWidth: 100,
     },
@@ -123,7 +127,7 @@ export function useRole(tableRef: Ref) {
     //   )
     // },
     {
-      label: "请求耗时",
+      label: $t("monitor.systemLog.takesTime"),
       prop: "takesTime",
       minWidth: 100,
       cellRenderer: ({ row, props }) => (
@@ -137,7 +141,7 @@ export function useRole(tableRef: Ref) {
       ),
     },
     {
-      label: "请求时间",
+      label: $t("monitor.systemLog.requestTime"),
       prop: "requestTime",
       minWidth: 180,
       sortable: "custom",
@@ -146,7 +150,7 @@ export function useRole(tableRef: Ref) {
         dayjs(requestTime).format("YYYY-MM-DD HH:mm:ss"),
     },
     {
-      label: "操作",
+      label: $t("common.operation"),
       fixed: "right",
       slot: "operation",
     },
@@ -194,8 +198,8 @@ export function useRole(tableRef: Ref) {
     if (property !== "url") return;
     update(url);
     copied.value
-      ? message(`${url} 已拷贝`, { type: "success" })
-      : message("拷贝失败", { type: "warning" });
+      ? message(t("common.copySuccess", { text: url }), { type: "success" })
+      : message(t("common.copyFailed"), { type: "warning" });
   }
 
   /** 批量删除 */
@@ -203,14 +207,18 @@ export function useRole(tableRef: Ref) {
     const curSelected = tableRef.value.getTableRef().getSelectionRows();
     const ids = getKeyList(curSelected, "id");
     if (!ids.length)
-      return message("请先选择要删除的日志", { type: "warning" });
+      return message(t("monitor.loginLog.selectLogsToDelete"), {
+        type: "warning",
+      });
     try {
       await deleteSystemLogs({ ids });
-      message(`已删除 ${ids.length} 条日志`, { type: "success" });
+      message(t("monitor.loginLog.deletedLogs", { count: ids.length }), {
+        type: "success",
+      });
       tableRef.value.getTableRef().clearSelection();
       onSearch();
     } catch (error: any) {
-      message(error?.message || "删除失败", { type: "error" });
+      message(error?.message || t("common.deleteFailed"), { type: "error" });
     }
   }
 
@@ -218,10 +226,12 @@ export function useRole(tableRef: Ref) {
   async function clearAll() {
     try {
       await clearSystemLogs();
-      message("已清空所有系统日志", { type: "success" });
+      message(t("monitor.systemLog.clearedAll"), { type: "success" });
       onSearch();
     } catch (error: any) {
-      message(error?.message || "清空失败", { type: "error" });
+      message(error?.message || t("monitor.loginLog.clearFailed"), {
+        type: "error",
+      });
     }
   }
 
@@ -229,7 +239,7 @@ export function useRole(tableRef: Ref) {
     getSystemLogsDetail({ id: row.id })
       .then(({ data }) => {
         addDialog({
-          title: "系统日志详情",
+          title: t("monitor.systemLog.detailTitle"),
           fullscreen: true,
           hideFooter: true,
           contentRenderer: () => Detail,
@@ -239,7 +249,9 @@ export function useRole(tableRef: Ref) {
         });
       })
       .catch((error: any) => {
-        message(error?.message || "加载日志详情失败", { type: "error" });
+        message(error?.message || t("monitor.systemLog.loadDetailFailed"), {
+          type: "error",
+        });
       });
   }
 
@@ -268,7 +280,9 @@ export function useRole(tableRef: Ref) {
       pagination.pageSize = pageInfo.limit;
       pagination.currentPage = pageInfo.page;
     } catch (error: any) {
-      message(error?.message || "查询系统日志失败", { type: "error" });
+      message(error?.message || t("monitor.systemLog.queryFailed"), {
+        type: "error",
+      });
     } finally {
       setTimeout(() => {
         loading.value = false;

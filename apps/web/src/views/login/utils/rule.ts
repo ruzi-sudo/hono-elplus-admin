@@ -1,4 +1,4 @@
-import { reactive } from "vue";
+import { computed, reactive } from "vue";
 import type { FormRules } from "element-plus";
 import { $t, transformI18n } from "@/plugins/i18n";
 
@@ -25,12 +25,20 @@ const loginRules = reactive<FormRules>({
 });
 
 /** 注册校验 */
-const registerRules = reactive<FormRules>({
+const registerRules = computed<FormRules>(() => ({
   email: [
-    { required: true, message: "请输入邮箱", trigger: "blur" },
-    { type: "email", message: "邮箱格式不正确", trigger: ["blur", "change"] },
+    {
+      required: true,
+      message: transformI18n($t("login.pureEmailReg")),
+      trigger: "blur",
+    },
+    {
+      type: "email",
+      message: transformI18n($t("login.pureEmailCorrectReg")),
+      trigger: ["blur", "change"],
+    },
   ],
   password: [passwordRule],
-});
+}));
 
 export { loginRules, registerRules };

@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { useI18n } from "vue-i18n";
 import { useColumns } from "./columns";
 import { useRenderIcon } from "@/components/ReIcon/src/hooks";
 
+const { t } = useI18n();
 const { loading, columns, dataList, pagination, Empty, onCurrentChange } =
   useColumns();
 </script>
@@ -24,7 +26,7 @@ const { loading, columns, dataList, pagination, Empty, onCurrentChange } =
     @page-current-change="onCurrentChange"
   >
     <template #empty>
-      <el-empty description="暂无数据" :image-size="60">
+      <el-empty :description="t('common.noData')" :image-size="60">
         <template #image>
           <Empty />
         </template>
@@ -36,7 +38,7 @@ const { loading, columns, dataList, pagination, Empty, onCurrentChange } =
           plain
           circle
           size="small"
-          :title="`查看序号为${row.id}的详情`"
+          :title="t('welcome.viewDetailTitle', { id: row.id })"
           :icon="useRenderIcon('ri:search-line')"
         />
       </Auth>
