@@ -27,8 +27,12 @@ const canAssignRoles = hasPerms("system-user:assign-role");
 
 onMounted(async () => {
   if (!canAssignRoles) return;
-  const { data } = await getAllRoleList();
-  roleOptions.value = Array.isArray(data) ? data : [];
+  try {
+    const { data } = await getAllRoleList();
+    roleOptions.value = Array.isArray(data) ? data : [];
+  } catch {
+    roleOptions.value = [];
+  }
 });
 
 function getRef() {
@@ -46,7 +50,7 @@ defineExpose({ getRef });
     label-width="82px"
   >
     <el-row :gutter="30">
-      <re-col v-if="canAssignRoles" :value="12" :xs="24" :sm="24">
+      <re-col :value="12" :xs="24" :sm="24">
         <el-form-item label="用户名称" prop="username">
           <el-input
             v-model="newFormInline.username"
@@ -65,6 +69,8 @@ defineExpose({ getRef });
         <el-form-item label="用户密码" prop="password">
           <el-input
             v-model="newFormInline.password"
+            type="password"
+            show-password
             clearable
             placeholder="请输入用户密码"
           />
@@ -79,7 +85,7 @@ defineExpose({ getRef });
           />
         </el-form-item>
       </re-col>
-      <re-col :value="12" :xs="24" :sm="24">
+      <re-col v-if="canAssignRoles" :value="12" :xs="24" :sm="24">
         <el-form-item label="选择角色" prop="roleIds">
           <el-select
             v-model="newFormInline.roleIds"

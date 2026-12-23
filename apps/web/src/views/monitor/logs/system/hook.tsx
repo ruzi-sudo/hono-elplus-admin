@@ -5,7 +5,12 @@ import { addDialog } from "@/components/ReDialog";
 import type { PaginationProps } from "@pureadmin/table";
 import { type Ref, reactive, ref, onMounted } from "vue";
 import { getKeyList, useCopyToClipboard } from "@pureadmin/utils";
-import { getSystemLogsList, getSystemLogsDetail, deleteSystemLogs, clearSystemLogs } from "@/api/system";
+import {
+  getSystemLogsList,
+  getSystemLogsDetail,
+  deleteSystemLogs,
+  clearSystemLogs,
+} from "@/api/system";
 import Info from "~icons/ri/question-line";
 
 export function useRole(tableRef: Ref) {
@@ -24,7 +29,10 @@ export function useRole(tableRef: Ref) {
     currentPage: 1,
     background: true,
   });
-  const sortState = reactive<{ sortBy?: "requestTime"; sortOrder?: "asc" | "desc" }>({});
+  const sortState = reactive<{
+    sortBy?: "requestTime";
+    sortOrder?: "asc" | "desc";
+  }>({});
 
   // const getLevelType = (type, text = false) => {
   //   switch (type) {
@@ -157,7 +165,12 @@ export function useRole(tableRef: Ref) {
 
   function handleSortChange({ prop, order }) {
     sortState.sortBy = order ? prop : undefined;
-    sortState.sortOrder = order === "ascending" ? "asc" : order === "descending" ? "desc" : undefined;
+    sortState.sortOrder =
+      order === "ascending"
+        ? "asc"
+        : order === "descending"
+          ? "desc"
+          : undefined;
     pagination.currentPage = 1;
     onSearch();
   }
@@ -189,7 +202,8 @@ export function useRole(tableRef: Ref) {
   async function onbatchDel() {
     const curSelected = tableRef.value.getTableRef().getSelectionRows();
     const ids = getKeyList(curSelected, "id");
-    if (!ids.length) return message("请先选择要删除的日志", { type: "warning" });
+    if (!ids.length)
+      return message("请先选择要删除的日志", { type: "warning" });
     try {
       await deleteSystemLogs({ ids });
       message(`已删除 ${ids.length} 条日志`, { type: "success" });
@@ -236,8 +250,15 @@ export function useRole(tableRef: Ref) {
         sortState.sortBy && sortState.sortOrder
           ? `${sortState.sortBy},${sortState.sortOrder}`
           : undefined;
+      const [rawStart, rawEnd] = Array.isArray(form.requestTime)
+        ? form.requestTime
+        : [];
+      const startTime = rawStart ? new Date(rawStart).toISOString() : undefined;
+      const endTime = rawEnd ? new Date(rawEnd).toISOString() : undefined;
       const { data, pagination: pageInfo } = await getSystemLogsList({
         module: form.module,
+        startTime,
+        endTime,
         sort,
         page: pagination.currentPage,
         limit: pagination.pageSize,

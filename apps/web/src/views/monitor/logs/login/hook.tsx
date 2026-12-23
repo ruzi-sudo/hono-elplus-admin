@@ -1,7 +1,11 @@
 import dayjs from "dayjs";
 import { message } from "@/utils/message";
 import { getKeyList } from "@pureadmin/utils";
-import { getLoginLogsList, deleteLoginLogs, clearLoginLogs } from "@/api/system";
+import {
+  getLoginLogsList,
+  deleteLoginLogs,
+  clearLoginLogs,
+} from "@/api/system";
 import { usePublicHooks } from "@/views/system/hooks";
 import type { PaginationProps } from "@pureadmin/table";
 import { type Ref, reactive, ref, onMounted } from "vue";
@@ -23,7 +27,10 @@ export function useRole(tableRef: Ref) {
     currentPage: 1,
     background: true,
   });
-  const sortState = reactive<{ sortBy?: "loginTime"; sortOrder?: "asc" | "desc" }>({});
+  const sortState = reactive<{
+    sortBy?: "loginTime";
+    sortOrder?: "asc" | "desc";
+  }>({});
   const columns: TableColumnList = [
     {
       label: "勾选列", // 如果需要表格多选，此处label必须设置
@@ -105,7 +112,12 @@ export function useRole(tableRef: Ref) {
 
   function handleSortChange({ prop, order }) {
     sortState.sortBy = order ? prop : undefined;
-    sortState.sortOrder = order === "ascending" ? "asc" : order === "descending" ? "desc" : undefined;
+    sortState.sortOrder =
+      order === "ascending"
+        ? "asc"
+        : order === "descending"
+          ? "desc"
+          : undefined;
     pagination.currentPage = 1;
     onSearch();
   }
@@ -128,7 +140,8 @@ export function useRole(tableRef: Ref) {
   async function onbatchDel() {
     const curSelected = tableRef.value.getTableRef().getSelectionRows();
     const ids = getKeyList(curSelected, "id");
-    if (!ids.length) return message("请先选择要删除的日志", { type: "warning" });
+    if (!ids.length)
+      return message("请先选择要删除的日志", { type: "warning" });
     try {
       await deleteLoginLogs({ ids });
       message(`已删除 ${ids.length} 条日志`, { type: "success" });
@@ -157,9 +170,16 @@ export function useRole(tableRef: Ref) {
         sortState.sortBy && sortState.sortOrder
           ? `${sortState.sortBy},${sortState.sortOrder}`
           : undefined;
+      const [rawStart, rawEnd] = Array.isArray(form.loginTime)
+        ? form.loginTime
+        : [];
+      const startTime = rawStart ? new Date(rawStart).toISOString() : undefined;
+      const endTime = rawEnd ? new Date(rawEnd).toISOString() : undefined;
       const { data, pagination: pageInfo } = await getLoginLogsList({
         username: form.username,
         status: form.status,
+        startTime,
+        endTime,
         sort,
         page: pagination.currentPage,
         limit: pagination.pageSize,

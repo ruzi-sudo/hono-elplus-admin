@@ -118,8 +118,11 @@ onMounted(() => {
       <el-form-item label="角色标识：" prop="code">
         <el-select
           v-model="form.code"
-          placeholder="请选择角色标识"
+          placeholder="请选择或输入角色标识"
           clearable
+          filterable
+          allow-create
+          default-first-option
           multiple
           collapse-tags
           class="w-45!"
@@ -311,7 +314,12 @@ onMounted(() => {
                 title="保存权限配置"
                 aria-label="保存权限配置"
                 :icon="useRenderIcon(Check)"
-                :disabled="!menuReady || menuSaving"
+                :disabled="
+                  !menuReady ||
+                  menuSaving ||
+                  curRow?.code === 'admin' ||
+                  curRow?.code === 'common'
+                "
                 @click="handleSave"
               />
             </Auth>
@@ -321,11 +329,26 @@ onMounted(() => {
             {{ `${curRow?.name ? `（${curRow.name}）` : ""}` }}
           </p>
         </div>
+        <el-alert
+          v-if="curRow?.code === 'admin' || curRow?.code === 'common'"
+          title="内置系统角色的页面与按钮权限仅支持查看，不可修改。"
+          type="info"
+          show-icon
+          :closable="false"
+          class="mb-2"
+        />
         <el-alert v-if="menuError" :title="menuError" type="error" show-icon>
-          <el-button link type="primary" @click="handleMenu(curRow)">重试</el-button>
+          <el-button link type="primary" @click="handleMenu(curRow)"
+            >重试</el-button
+          >
         </el-alert>
         <el-skeleton v-if="menuLoading" :rows="4" animated />
-        <el-tabs v-show="menuReady" v-model="menuTab" v-loading="menuSaving" stretch>
+        <el-tabs
+          v-show="menuReady"
+          v-model="menuTab"
+          v-loading="menuSaving"
+          stretch
+        >
           <el-tab-pane label="页面与按钮权限" name="menu">
             <el-input
               v-model="treeSearchValue"

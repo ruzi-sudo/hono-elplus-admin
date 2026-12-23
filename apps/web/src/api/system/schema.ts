@@ -217,6 +217,8 @@ export type MonitorListQuery = {
   username?: string;
   status?: number | string;
   module?: string;
+  startTime?: string;
+  endTime?: string;
   sort?: string;
   page?: number;
   limit?: number;

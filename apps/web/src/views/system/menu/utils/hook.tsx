@@ -15,6 +15,7 @@ import { reactive, ref, onMounted, h } from "vue";
 import type { FormItemProps } from "../utils/types";
 import { useRenderIcon } from "@/components/ReIcon/src/hooks";
 import { cloneDeep, isAllEmpty, deviceDetection } from "@pureadmin/utils";
+import { hasPerms } from "@/utils/auth";
 import { usePublicHooks } from "../../hooks";
 
 async function handleMenuOperationError(
@@ -93,6 +94,7 @@ function buildMenuPayload(curData: FormItemProps): CreateMenuRequest {
 }
 
 export function useMenu() {
+  const canEditMenus = hasPerms("system-menu:edit");
   const form = reactive({
     title: "",
   });
@@ -172,21 +174,29 @@ export function useMenu() {
       label: "状态",
       prop: "status",
       width: 100,
-      cellRenderer: (scope) => (
-        <el-switch
-          size={scope.props.size === "small" ? "small" : "default"}
-          loading={switchLoadMap.value[scope.row.id]?.loading}
-          modelValue={scope.row.status}
-          activeValue={1}
-          inactiveValue={0}
-          active-text="启用"
-          inactive-text="停用"
-          style={switchStyle}
-          onChange={(value: number) =>
-            handleStatusChange(scope.row, scope.index, value)
-          }
-        />
-      ),
+      cellRenderer: (scope) =>
+        canEditMenus ? (
+          <el-switch
+            size={scope.props.size === "small" ? "small" : "default"}
+            loading={switchLoadMap.value[scope.row.id]?.loading}
+            modelValue={scope.row.status}
+            activeValue={1}
+            inactiveValue={0}
+            active-text="启用"
+            inactive-text="停用"
+            style={switchStyle}
+            onChange={(value: number) =>
+              handleStatusChange(scope.row, scope.index, value)
+            }
+          />
+        ) : (
+          <el-tag
+            type={scope.row.status === 1 ? "success" : "info"}
+            size="small"
+          >
+            {scope.row.status === 1 ? "启用" : "停用"}
+          </el-tag>
+        ),
     },
     {
       label: "操作",

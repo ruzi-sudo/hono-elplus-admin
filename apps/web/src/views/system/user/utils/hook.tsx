@@ -6,14 +6,10 @@ import { message } from "@/utils/message";
 import { usePublicHooks } from "../../hooks";
 import { addDialog } from "@/components/ReDialog";
 import { hasPerms } from "@/utils/auth";
+import { useUserStoreHook } from "@/store/modules/user";
 import type { PaginationProps } from "@pureadmin/table";
 import type { FormItemProps } from "../utils/types";
-import {
-  getKeyList,
-  isAllEmpty,
-  hideTextAtIndex,
-  deviceDetection,
-} from "@pureadmin/utils";
+import { getKeyList, isAllEmpty, deviceDetection } from "@pureadmin/utils";
 import {
   getUserList,
   createUser,
@@ -43,6 +39,7 @@ import {
 export function useUser(tableRef: Ref) {
   const canAssignRoles = hasPerms("system-user:assign-role");
   const canEditUsers = hasPerms("system-user:edit");
+  const isAdmin = useUserStoreHook().roles.includes("admin");
   const form = reactive({
     username: "",
     email: "",
@@ -61,7 +58,10 @@ export function useUser(tableRef: Ref) {
     currentPage: 1,
     background: true,
   });
-  const sortState = reactive<{ sortBy?: "createdAt"; sortOrder?: "asc" | "desc" }>({});
+  const sortState = reactive<{
+    sortBy?: "createdAt";
+    sortOrder?: "asc" | "desc";
+  }>({});
   const columns: TableColumnList = [
     {
       label: "勾选列", // 如果需要表格多选，此处label必须设置
@@ -134,7 +134,10 @@ export function useUser(tableRef: Ref) {
             onChange={() => onChange(scope as any)}
           />
         ) : (
-          <el-tag type={scope.row.status === 1 ? "success" : "info"} size="small">
+          <el-tag
+            type={scope.row.status === 1 ? "success" : "info"}
+            size="small"
+          >
             {scope.row.status === 1 ? "已启用" : "已停用"}
           </el-tag>
         ),
@@ -243,7 +246,12 @@ export function useUser(tableRef: Ref) {
 
   function handleSortChange({ prop, order }) {
     sortState.sortBy = order ? prop : undefined;
-    sortState.sortOrder = order === "ascending" ? "asc" : order === "descending" ? "desc" : undefined;
+    sortState.sortOrder =
+      order === "ascending"
+        ? "asc"
+        : order === "descending"
+          ? "desc"
+          : undefined;
     pagination.currentPage = 1;
     onSearch();
   }
@@ -310,7 +318,14 @@ export function useUser(tableRef: Ref) {
     onSearch();
   };
 
+  function sameRoleSet(left?: number[], right?: number[]) {
+    const a = [...new Set(left ?? [])].sort((x, y) => x - y);
+    const b = [...new Set(right ?? [])].sort((x, y) => x - y);
+    return a.length === b.length && a.every((val, idx) => val === b[idx]);
+  }
+
   function openDialog(title = "新增", row?: FormItemProps) {
+    const initialRoleIds = row?.roleIds ? [...row.roleIds] : undefined;
     addDialog({
       title: `${title}用户`,
       props: {
@@ -321,7 +336,7 @@ export function useUser(tableRef: Ref) {
           password: row?.password ?? "",
           email: row?.email ?? "",
           roleIds: canAssignRoles
-            ? row?.roleIds ?? (title === "新增" ? [2] : undefined)
+            ? (initialRoleIds ?? (title === "新增" ? (isAdmin ? [2] : []) : []))
             : undefined,
           status: row?.status ?? 1,
           remark: row?.remark ?? "",
@@ -338,16 +353,30 @@ export function useUser(tableRef: Ref) {
         const curData = options.props.formInline as FormItemProps;
         FormRef.validate(async (valid) => {
           if (valid) {
-            const payload = { ...curData };
-            if (!canAssignRoles) delete payload.roleIds;
             try {
               if (title === "新增") {
-                await createUser(payload);
+                await createUser({
+                  username: curData.username,
+                  password: curData.password,
+                  email: curData.email,
+                  status: curData.status,
+                  remark: curData.remark,
+                  ...(canAssignRoles && Array.isArray(curData.roleIds)
+                    ? { roleIds: curData.roleIds }
+                    : {}),
+                });
                 message(`已新增用户 ${curData.username}`, { type: "success" });
               } else {
+                const rolesChanged =
+                  canAssignRoles &&
+                  Array.isArray(curData.roleIds) &&
+                  !sameRoleSet(curData.roleIds, initialRoleIds);
                 await updateUser({
                   id: curData.id,
-                  ...payload,
+                  username: curData.username,
+                  email: curData.email,
+                  remark: curData.remark,
+                  ...(rolesChanged ? { roleIds: curData.roleIds } : {}),
                 });
                 message(`已修改用户 ${curData.username}`, { type: "success" });
               }

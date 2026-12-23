@@ -3,8 +3,9 @@ import { getMine } from "@/api/user";
 import { useRouter } from "vue-router";
 import { ReText } from "@/components/ReText";
 import Profile from "./components/Profile.vue";
-import { ref, onMounted, onBeforeMount } from "vue";
+import { computed, ref, onMounted, onBeforeMount } from "vue";
 import { useGlobal, deviceDetection } from "@pureadmin/utils";
+import { useUserStoreHook } from "@/store/modules/user";
 import { useDataThemeChange } from "@/layout/hooks/useDataThemeChange";
 import LaySidebarTopCollapse from "@/layout/components/lay-sidebar/components/SidebarTopCollapse.vue";
 
@@ -25,6 +26,9 @@ onBeforeMount(() => {
 const userInfo = ref({
   username: "",
 });
+const displayUsername = computed(
+  () => useUserStoreHook().username || userInfo.value.username,
+);
 const panes = [
   {
     key: "profile",
@@ -68,11 +72,11 @@ onMounted(async () => {
         </div>
         <div class="flex items-center ml-8 my-4">
           <el-avatar :size="48">
-            {{ Array.from(userInfo.username.trim() || "?")[0].toUpperCase() }}
+            {{ Array.from(displayUsername.trim() || "?")[0].toUpperCase() }}
           </el-avatar>
           <div class="ml-4 flex flex-col max-w-32.5">
             <ReText class="font-bold self-baseline!">
-              {{ userInfo.username }}
+              {{ displayUsername }}
             </ReText>
           </div>
         </div>

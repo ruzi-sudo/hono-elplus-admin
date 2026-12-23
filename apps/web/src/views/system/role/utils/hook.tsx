@@ -4,6 +4,7 @@ import { handleTree } from "@/utils/tree";
 import { message } from "@/utils/message";
 import { ElMessageBox } from "element-plus";
 import { usePublicHooks } from "../../hooks";
+import { hasPerms } from "@/utils/auth";
 import { transformI18n } from "@/plugins/i18n";
 import { addDialog, closeAllDialog } from "@/components/ReDialog";
 import type { FormItemProps } from "../utils/types";
@@ -32,6 +33,7 @@ import {
 } from "vue";
 
 export function useRole(treeRef: Ref) {
+  const canEditRoles = hasPerms("system-role:edit");
   const form = reactive({
     name: "",
     code: "",
@@ -71,7 +73,10 @@ export function useRole(treeRef: Ref) {
     currentPage: 1,
     background: true,
   });
-  const sortState = reactive<{ sortBy?: "createdAt"; sortOrder?: "asc" | "desc" }>({});
+  const sortState = reactive<{
+    sortBy?: "createdAt";
+    sortOrder?: "asc" | "desc";
+  }>({});
   const columns: TableColumnList = [
     {
       label: "角色编号",
@@ -87,20 +92,29 @@ export function useRole(treeRef: Ref) {
     },
     {
       label: "状态",
-      cellRenderer: (scope) => (
-        <el-switch
-          size={scope.props.size === "small" ? "small" : "default"}
-          loading={switchLoadMap.value[scope.index]?.loading}
-          v-model={scope.row.status}
-          active-value={1}
-          inactive-value={0}
-          active-text="已启用"
-          inactive-text="已停用"
-          inline-prompt
-          style={switchStyle.value}
-          onChange={() => onChange(scope as any)}
-        />
-      ),
+      cellRenderer: (scope) =>
+        canEditRoles ? (
+          <el-switch
+            size={scope.props.size === "small" ? "small" : "default"}
+            loading={switchLoadMap.value[scope.index]?.loading}
+            v-model={scope.row.status}
+            active-value={1}
+            inactive-value={0}
+            active-text="已启用"
+            inactive-text="已停用"
+            inline-prompt
+            disabled={scope.row.code === "admin" || scope.row.code === "common"}
+            style={switchStyle.value}
+            onChange={() => onChange(scope as any)}
+          />
+        ) : (
+          <el-tag
+            type={scope.row.status === 1 ? "success" : "info"}
+            size="small"
+          >
+            {scope.row.status === 1 ? "已启用" : "已停用"}
+          </el-tag>
+        ),
       minWidth: 90,
     },
     {
@@ -197,7 +211,12 @@ export function useRole(treeRef: Ref) {
 
   function handleSortChange({ prop, order }) {
     sortState.sortBy = order ? prop : undefined;
-    sortState.sortOrder = order === "ascending" ? "asc" : order === "descending" ? "desc" : undefined;
+    sortState.sortOrder =
+      order === "ascending"
+        ? "asc"
+        : order === "descending"
+          ? "desc"
+          : undefined;
     pagination.currentPage = 1;
     onSearch();
   }
@@ -259,12 +278,18 @@ export function useRole(treeRef: Ref) {
           if (valid) {
             try {
               if (title === "新增") {
-                await createRole(curData);
+                await createRole({
+                  name: curData.name,
+                  code: curData.code,
+                  remark: curData.remark,
+                });
                 message(`已新增角色 ${curData.name}`, { type: "success" });
               } else {
                 await updateRole({
                   id: curData.id,
-                  ...curData,
+                  name: curData.name,
+                  code: curData.code,
+                  remark: curData.remark,
                 });
                 message(`已修改角色 ${curData.name}`, { type: "success" });
               }
@@ -317,8 +342,11 @@ export function useRole(treeRef: Ref) {
   }
 
   function permissionError(error: unknown, fallback: string) {
-    return error && typeof error === "object" && "message" in error &&
-      typeof error.message === "string" && error.message
+    return error &&
+      typeof error === "object" &&
+      "message" in error &&
+      typeof error.message === "string" &&
+      error.message
       ? error.message
       : fallback;
   }
@@ -425,7 +453,6 @@ export function useRole(treeRef: Ref) {
     }
   }
 
-
   /** 数据权限 可自行开发 */
   // function handleDatabase() {}
 
@@ -444,7 +471,8 @@ export function useRole(treeRef: Ref) {
   });
 
   const isSelectAll = computed({
-    get: () => treeIds.value.length > 0 &&
+    get: () =>
+      treeIds.value.length > 0 &&
       treeIds.value.every((id) => checkedMenuIds.value.includes(id)),
     set: (val: boolean) => {
       if (!menuReady.value || menuSaving.value) return;
