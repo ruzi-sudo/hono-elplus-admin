@@ -1,4 +1,16 @@
-import { eq, like, and, or, count, asc, desc, inArray, type SQL } from "drizzle-orm";
+import {
+  eq,
+  like,
+  and,
+  or,
+  count,
+  asc,
+  desc,
+  inArray,
+  ne,
+  notInArray,
+  type SQL,
+} from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import { PASSWORD_HASH_ROUNDS } from "../auth";
 import {
@@ -22,9 +34,14 @@ import {
   sysUsers,
 } from "../db/schema";
 import type { AuthenticatedUser } from "../middlewares/auth";
-import { isSystemAdmin } from "../middlewares/rbac";
-import { removeUserCredentialByOnlineUserId } from "@hono-elplus-admin/redis";
+import { assertButtonPermission, isSystemAdmin } from "../middlewares/rbac";
+import {
+  getUserOnlineUserIds,
+  removeUserCredentialByOnlineUserId,
+} from "@hono-elplus-admin/redis";
 import { parseSort } from "./list-sort";
+import { selectSessionsToEvictOnSingleSessionEnable } from "./online-session";
+import { assertRolesAssignableTx } from "./role.service";
 import {
   evaluateUserManagementGuard,
   type UserManagementAction,
@@ -35,6 +52,7 @@ export interface UserDto {
   username: string;
   email: string;
   status: number;
+  singleSession: number;
   roleIds: number[];
   roles: string[];
   remark: string;
@@ -50,14 +68,14 @@ async function loadUserEffectivePermissionIds(
     ? eq(sysUserRoles.userId, userId)
     : and(eq(sysUserRoles.userId, userId), eq(sysRoles.status, 1));
   const pageCondition = options.includeDisabledRoles
-    ? and(eq(sysUserRoles.userId, userId), eq(sysPages.status, 1))
+    ? eq(sysUserRoles.userId, userId)
     : and(
         eq(sysUserRoles.userId, userId),
         eq(sysRoles.status, 1),
         eq(sysPages.status, 1),
       );
   const apiCondition = options.includeDisabledRoles
-    ? and(eq(sysUserRoles.userId, userId), eq(sysApiPermissions.status, 1))
+    ? eq(sysUserRoles.userId, userId)
     : and(
         eq(sysUserRoles.userId, userId),
         eq(sysRoles.status, 1),
@@ -178,6 +196,7 @@ async function attachRolesToUsers(
     username: string;
     email: string | null;
     status: number | null;
+    singleSession: number | null;
     remark: string | null;
     createdAt: Date | null;
   }>,
@@ -210,6 +229,7 @@ async function attachRolesToUsers(
     username: u.username,
     email: u.email || "",
     status: u.status ?? 1,
+    singleSession: u.singleSession ?? 0,
     roleIds: rolesByUser[u.id]?.ids || [],
     roles: rolesByUser[u.id]?.codes || [],
     remark: u.remark || "",
@@ -217,7 +237,10 @@ async function attachRolesToUsers(
   }));
 }
 
-export async function getUserById(id: number): Promise<UserDto> {
+export async function getUserById(
+  id: number,
+  actor?: AuthenticatedUser,
+): Promise<UserDto> {
   const db = await getDb();
   const rows = await db
     .select({
@@ -225,6 +248,7 @@ export async function getUserById(id: number): Promise<UserDto> {
       username: sysUsers.username,
       email: sysUsers.email,
       status: sysUsers.status,
+      singleSession: sysUsers.singleSession,
       remark: sysUsers.remark,
       createdAt: sysUsers.createdAt,
     })
@@ -236,23 +260,41 @@ export async function getUserById(id: number): Promise<UserDto> {
     throw new NotFoundException("User not found");
   }
 
+  if (actor && !isSystemAdmin(actor) && actor.userId !== id) {
+    await assertCanManageUser(actor, id, "update", db);
+  }
+
   const [user] = await attachRolesToUsers(db, rows);
   return user;
 }
 
-export async function listUsers(params: {
-  q?: string;
-  username?: string;
-  status?: number;
-  email?: string;
-  page: number;
-  limit: number;
-  sort?: string;
-}) {
+export async function listUsers(
+  params: {
+    q?: string;
+    username?: string;
+    status?: number;
+    email?: string;
+    page: number;
+    limit: number;
+    sort?: string;
+  },
+  actor?: AuthenticatedUser,
+) {
   const db = await getDb();
   const { page, limit } = params;
 
   const conditions: Array<SQL | undefined> = [];
+  if (actor && !isSystemAdmin(actor)) {
+    const adminUserRows = await db
+      .selectDistinct({ userId: sysUserRoles.userId })
+      .from(sysUserRoles)
+      .innerJoin(sysRoles, eq(sysUserRoles.roleId, sysRoles.id))
+      .where(eq(sysRoles.code, "admin"));
+    const adminUserIds = adminUserRows.map((row) => row.userId);
+    if (adminUserIds.length > 0) {
+      conditions.push(notInArray(sysUsers.id, adminUserIds));
+    }
+  }
   if (params.q) {
     conditions.push(
       or(
@@ -286,6 +328,7 @@ export async function listUsers(params: {
       username: sysUsers.username,
       email: sysUsers.email,
       status: sysUsers.status,
+      singleSession: sysUsers.singleSession,
       remark: sysUsers.remark,
       createdAt: sysUsers.createdAt,
     })
@@ -311,14 +354,18 @@ export async function listUsers(params: {
   };
 }
 
-export async function createUser(params: {
-  username: string;
-  password: string;
-  email?: string;
-  status?: number;
-  roleIds?: number[];
-  remark?: string;
-}) {
+export async function createUser(
+  params: {
+    username: string;
+    password: string;
+    email?: string;
+    status?: number;
+    singleSession?: number;
+    roleIds?: number[];
+    remark?: string;
+  },
+  actor?: AuthenticatedUser,
+) {
   const db = await getDb();
   const hashedPassword = await bcrypt.hash(params.password, PASSWORD_HASH_ROUNDS);
 
@@ -332,16 +379,21 @@ export async function createUser(params: {
       throw new ConflictException("Username already exists");
     }
 
+    const uniqueRoleIds = [...new Set(params.roleIds ?? [])];
+    if (actor && params.roleIds !== undefined) {
+      await assertRolesAssignableTx(tx, actor, uniqueRoleIds);
+    }
+
     const [result] = await tx.insert(sysUsers).values({
       username: params.username,
       password: hashedPassword,
       email: params.email || null,
       status: params.status ?? 1,
+      singleSession: params.singleSession ?? 0,
       remark: params.remark || null,
     } as typeof sysUsers.$inferInsert);
 
     const userId = Number(result.insertId);
-    const uniqueRoleIds = [...new Set(params.roleIds ?? [])];
     if (uniqueRoleIds.length > 0) {
       await tx
         .insert(sysUserRoles)
@@ -358,138 +410,271 @@ export async function updateUser(
     username?: string;
     email?: string;
     status?: number;
+    singleSession?: number;
     roleIds?: number[];
     remark?: string;
   },
   actor?: AuthenticatedUser,
 ): Promise<UserDto> {
   const db = await getDb();
-  const revokedOnlineIds = await db.transaction(async (tx) => {
-    if (actor) {
-      await assertCanManageUser(
-        actor,
-        params.id,
-        params.status === 0 ? "disable" : "update",
-        tx,
-      );
-    }
-
-    const [existing] = await tx
-      .select({ id: sysUsers.id, status: sysUsers.status })
-      .from(sysUsers)
-      .where(eq(sysUsers.id, params.id))
-      .limit(1);
-    if (!existing) {
-      throw new NotFoundException("User not found");
-    }
-
-    if (params.username !== undefined) {
-      const [sameUsername] = await tx
-        .select({ id: sysUsers.id })
+  const {
+    revokedOnlineIds,
+    replacedOnlineIds,
+    keepOnlineId,
+    enforceSingleSessionEvict,
+  } = await db.transaction(
+    async (tx) => {
+      const [existing] = await tx
+        .select({
+          id: sysUsers.id,
+          status: sysUsers.status,
+          singleSession: sysUsers.singleSession,
+        })
         .from(sysUsers)
-        .where(eq(sysUsers.username, params.username))
-        .limit(1);
-      if (sameUsername && sameUsername.id !== params.id) {
-        throw new ConflictException("Username already exists");
+        .where(eq(sysUsers.id, params.id))
+        .for("update");
+      if (!existing) {
+        throw new NotFoundException("User not found");
       }
-    }
 
-    const now = new Date();
-    const updateData: Record<string, any> = {};
-    if (params.username !== undefined) updateData.username = params.username;
-    if (params.email !== undefined) updateData.email = params.email || null;
-    if (params.status !== undefined) updateData.status = params.status;
-    if (params.remark !== undefined) updateData.remark = params.remark;
+      if (actor) {
+        await assertCanManageUser(
+          actor,
+          params.id,
+          params.status === 0 ? "disable" : "update",
+          tx,
+        );
+        if (
+          !isSystemAdmin(actor) &&
+          actor.userId === params.id &&
+          params.singleSession !== undefined &&
+          params.singleSession !== (existing.singleSession ?? 0)
+        ) {
+          throw new ForbiddenException(
+            "Cannot modify single-session policy on your own account",
+          );
+        }
+      }
 
-    if (Object.keys(updateData).length > 0) {
-      updateData.updatedAt = now;
-      await tx
-        .update(sysUsers)
-        .set(updateData as Partial<typeof sysUsers.$inferInsert>)
-        .where(eq(sysUsers.id, params.id));
-    }
-
-    if (params.username !== undefined) {
-      await tx
-        .update(authUsers)
-        .set({ name: params.username, updatedAt: now } as Partial<
-          typeof authUsers.$inferInsert
-        >)
-        .where(eq(authUsers.legacyUserId, params.id));
-      await tx
-        .update(sysOnlineUsers)
-        .set({ username: params.username } as Partial<
-          typeof sysOnlineUsers.$inferInsert
-        >)
-        .where(eq(sysOnlineUsers.userId, params.id));
-    }
-
-    if (params.roleIds !== undefined) {
-      const uniqueRoleIds = [...new Set(params.roleIds)];
-      const [adminRole] = await tx
-        .select({ id: sysRoles.id })
-        .from(sysRoles)
-        .where(eq(sysRoles.code, "admin"))
-        .limit(1);
-      if (adminRole) {
-        const [currentlyHasAdmin] = await tx
-          .select({ id: sysUserRoles.id })
-          .from(sysUserRoles)
-          .where(
-            and(
-              eq(sysUserRoles.userId, params.id),
-              eq(sysUserRoles.roleId, adminRole.id),
-            ),
-          )
+      if (params.username !== undefined) {
+        const [sameUsername] = await tx
+          .select({ id: sysUsers.id })
+          .from(sysUsers)
+          .where(eq(sysUsers.username, params.username))
           .limit(1);
-        const removingAdmin =
-          Boolean(currentlyHasAdmin) && !uniqueRoleIds.includes(adminRole.id);
-        if (removingAdmin) {
-          if (actor && actor.userId === params.id) {
-            throw new ForbiddenException(
-              "Cannot remove the administrator role from your own account",
+        if (sameUsername && sameUsername.id !== params.id) {
+          throw new ConflictException("Username already exists");
+        }
+      }
+
+      const now = new Date();
+      const updateData: Record<string, any> = {};
+      if (params.username !== undefined) updateData.username = params.username;
+      if (params.email !== undefined) updateData.email = params.email || null;
+      if (params.status !== undefined) updateData.status = params.status;
+      if (params.singleSession !== undefined) {
+        updateData.singleSession = params.singleSession;
+      }
+      if (params.remark !== undefined) updateData.remark = params.remark;
+
+      if (Object.keys(updateData).length > 0) {
+        updateData.updatedAt = now;
+        await tx
+          .update(sysUsers)
+          .set(updateData as Partial<typeof sysUsers.$inferInsert>)
+          .where(eq(sysUsers.id, params.id));
+      }
+
+      if (params.username !== undefined) {
+        await tx
+          .update(authUsers)
+          .set({ name: params.username, updatedAt: now } as Partial<
+            typeof authUsers.$inferInsert
+          >)
+          .where(eq(authUsers.legacyUserId, params.id));
+        await tx
+          .update(sysOnlineUsers)
+          .set({ username: params.username } as Partial<
+            typeof sysOnlineUsers.$inferInsert
+          >)
+          .where(eq(sysOnlineUsers.userId, params.id));
+      }
+
+      if (params.roleIds !== undefined) {
+        const existingRoleRows = await tx
+          .select({ roleId: sysUserRoles.roleId })
+          .from(sysUserRoles)
+          .where(eq(sysUserRoles.userId, params.id));
+        const existingRoleIds = existingRoleRows.map((row) => row.roleId);
+        const existingSet = new Set(existingRoleIds);
+        const uniqueRoleIds = [...new Set(params.roleIds)];
+        const rolesChanged =
+          uniqueRoleIds.length !== existingSet.size ||
+          uniqueRoleIds.some((roleId) => !existingSet.has(roleId));
+
+        if (rolesChanged) {
+          if (actor) {
+            if (!isSystemAdmin(actor) && actor.userId === params.id) {
+              throw new ForbiddenException(
+                "Cannot modify role assignments on your own account",
+              );
+            }
+            await assertButtonPermission(actor, "system-user:assign-role");
+            await assertRolesAssignableTx(
+              tx,
+              actor,
+              uniqueRoleIds,
+              existingRoleIds,
             );
           }
-          const otherAdmins = await tx
-            .select({ userId: sysUserRoles.userId })
-            .from(sysUserRoles)
-            .innerJoin(sysUsers, eq(sysUserRoles.userId, sysUsers.id))
-            .where(
-              and(
-                eq(sysUserRoles.roleId, adminRole.id),
-                eq(sysUsers.status, 1),
-              ),
-            );
-          if (
-            otherAdmins.filter((row) => row.userId !== params.id).length === 0
-          ) {
-            throw new ForbiddenException(
-              "At least one active administrator account must remain",
-            );
+
+          const [adminRole] = await tx
+            .select({ id: sysRoles.id })
+            .from(sysRoles)
+            .where(eq(sysRoles.code, "admin"))
+            .limit(1);
+          if (adminRole) {
+            const currentlyHasAdmin = existingSet.has(adminRole.id);
+            const removingAdmin =
+              currentlyHasAdmin && !uniqueRoleIds.includes(adminRole.id);
+            if (removingAdmin) {
+              if (actor && actor.userId === params.id) {
+                throw new ForbiddenException(
+                  "Cannot remove the administrator role from your own account",
+                );
+              }
+              const otherAdmins = await tx
+                .select({ userId: sysUserRoles.userId })
+                .from(sysUserRoles)
+                .innerJoin(sysUsers, eq(sysUserRoles.userId, sysUsers.id))
+                .where(
+                  and(
+                    eq(sysUserRoles.roleId, adminRole.id),
+                    eq(sysUsers.status, 1),
+                  ),
+                );
+              if (
+                otherAdmins.filter((row) => row.userId !== params.id).length ===
+                0
+              ) {
+                throw new ForbiddenException(
+                  "At least one active administrator account must remain",
+                );
+              }
+            }
+          }
+
+          await tx
+            .delete(sysUserRoles)
+            .where(eq(sysUserRoles.userId, params.id));
+          if (uniqueRoleIds.length > 0) {
+            await tx
+              .insert(sysUserRoles)
+              .values(
+                uniqueRoleIds.map((roleId) => ({ userId: params.id, roleId })),
+              );
           }
         }
       }
 
-      await tx.delete(sysUserRoles).where(eq(sysUserRoles.userId, params.id));
-      if (uniqueRoleIds.length > 0) {
-        await tx
-          .insert(sysUserRoles)
-          .values(uniqueRoleIds.map((roleId) => ({ userId: params.id, roleId })));
+      if (params.status === 0) {
+        return {
+          revokedOnlineIds: await revokeUserSessionsTx(tx, [params.id]),
+          replacedOnlineIds: [] as number[],
+          keepOnlineId: null as number | null,
+          enforceSingleSessionEvict: false,
+        };
       }
-    }
 
-    if (params.status === 0) {
-      return revokeUserSessionsTx(tx, [params.id]);
-    }
-    return [];
-  });
+      if ((existing.singleSession ?? 0) !== 1 && params.singleSession === 1) {
+        const onlineRows = await tx
+          .select({
+            id: sysOnlineUsers.id,
+            sessionId: sysOnlineUsers.sessionId,
+            loginTime: sysOnlineUsers.loginTime,
+          })
+          .from(sysOnlineUsers)
+          .where(eq(sysOnlineUsers.userId, params.id));
+        const toEvict = selectSessionsToEvictOnSingleSessionEnable(onlineRows);
+        const evictIdSet = new Set(toEvict.map((item) => item.id));
+        const keptOnlineRow = onlineRows.find((row) => !evictIdSet.has(row.id));
+
+        const [linkedAuthUser] = await tx
+          .select({ id: authUsers.id })
+          .from(authUsers)
+          .where(eq(authUsers.legacyUserId, params.id))
+          .limit(1);
+
+        let keepSessionId = keptOnlineRow?.sessionId ?? null;
+        if (linkedAuthUser) {
+          if (!keepSessionId) {
+            const [latestSession] = await tx
+              .select({ id: authSessions.id })
+              .from(authSessions)
+              .where(eq(authSessions.userId, linkedAuthUser.id))
+              .orderBy(desc(authSessions.createdAt), desc(authSessions.id))
+              .limit(1);
+            keepSessionId = latestSession?.id ?? null;
+          }
+
+          if (keepSessionId) {
+            await tx
+              .delete(authSessions)
+              .where(
+                and(
+                  eq(authSessions.userId, linkedAuthUser.id),
+                  ne(authSessions.id, keepSessionId),
+                ),
+              );
+          }
+        }
+
+        const evictIds = toEvict.map((item) => item.id);
+        if (evictIds.length > 0) {
+          await tx
+            .delete(sysOnlineUsers)
+            .where(inArray(sysOnlineUsers.id, evictIds));
+        }
+
+        return {
+          revokedOnlineIds: [] as number[],
+          replacedOnlineIds: evictIds,
+          keepOnlineId: keptOnlineRow?.id ?? null,
+          enforceSingleSessionEvict: true,
+        };
+      }
+
+      return {
+        revokedOnlineIds: [] as number[],
+        replacedOnlineIds: [] as number[],
+        keepOnlineId: null as number | null,
+        enforceSingleSessionEvict: false,
+      };
+    },
+  );
 
   if (revokedOnlineIds.length > 0) {
     await Promise.all(
       revokedOnlineIds.map((onlineUserId) =>
-        removeUserCredentialByOnlineUserId(onlineUserId),
+        removeUserCredentialByOnlineUserId(onlineUserId, { userId: params.id }),
       ),
     );
+  }
+  if (enforceSingleSessionEvict) {
+    const redisOnlineIds = await getUserOnlineUserIds(params.id);
+    const idsToEvict = [
+      ...new Set([...replacedOnlineIds, ...redisOnlineIds]),
+    ].filter((onlineUserId) => onlineUserId !== keepOnlineId);
+    if (idsToEvict.length > 0) {
+      await Promise.all(
+        idsToEvict.map((onlineUserId) =>
+          removeUserCredentialByOnlineUserId(onlineUserId, {
+            reason: "replaced",
+            userId: params.id,
+          }),
+        ),
+      );
+    }
   }
 
   return getUserById(params.id);

@@ -1,6 +1,11 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
 import { validatorParamsHook } from "../../common/validator";
 import { getAuthenticatedUser } from "../../middlewares/auth";
+import {
+  assertButtonPermission,
+  assertSystemAdmin,
+} from "../../middlewares/rbac";
+import * as authService from "../../service/auth.service";
 import * as menuService from "../../service/menu.service";
 import * as routes from "./menu.routes";
 
@@ -15,7 +20,9 @@ route.openapi(routes.listMenus, async (c) => {
 
 // Register static sub-path before /menus/{id}
 route.openapi(routes.listMenuOptions, async (c) => {
-  const data = await menuService.getRoleMenuTree();
+  const user = getAuthenticatedUser(c);
+  await assertButtonPermission(user, "system-role:configure-permission");
+  const data = await menuService.getRoleMenuTree(user);
   return c.json({ data }, 200);
 });
 
@@ -27,7 +34,15 @@ route.openapi(routes.getMenu, async (c) => {
 
 route.openapi(routes.createMenu, async (c) => {
   const body = c.req.valid("json");
-  const data = await menuService.createMenu(body, getAuthenticatedUser(c));
+  const user = getAuthenticatedUser(c);
+  assertSystemAdmin(user);
+  await assertButtonPermission(
+    user,
+    (Number(body.parentId) || 0) > 0
+      ? "system-menu:add-child"
+      : "system-menu:add",
+  );
+  const data = await menuService.createMenu(body, user);
   c.header("Location", `/api/v1/menus/${data.id}`);
   return c.json({ data }, 201);
 });
@@ -35,21 +50,38 @@ route.openapi(routes.createMenu, async (c) => {
 route.openapi(routes.updateMenu, async (c) => {
   const { id } = c.req.valid("param");
   const body = c.req.valid("json");
-  const data = await menuService.updateMenu(
-    { id, ...body },
-    getAuthenticatedUser(c),
-  );
+  const user = getAuthenticatedUser(c);
+  assertSystemAdmin(user);
+  await assertButtonPermission(user, "system-menu:edit");
+  const data = await menuService.updateMenu({ id, ...body }, user);
   return c.json({ data }, 200);
 });
 
 route.openapi(routes.deleteMenu, async (c) => {
   const { id } = c.req.valid("param");
-  await menuService.deleteMenu(id, getAuthenticatedUser(c));
+  const user = getAuthenticatedUser(c);
+  assertSystemAdmin(user);
+  await assertButtonPermission(user, "system-menu:delete");
+  await menuService.deleteMenu(id, user);
   return c.body(null, 204);
 });
 
 route.openapi(routes.listAsyncRoutes, async (c) => {
   const user = getAuthenticatedUser(c);
-  const data = await menuService.getAsyncRoutesWithForbidden(user.roles);
-  return c.json({ data }, 200);
+  const [routeData, authProfile] = await Promise.all([
+    menuService.getAsyncRoutesWithForbidden(user.roles),
+    authService.loadUserAuthorizationProfile(user.userId),
+  ]);
+  return c.json(
+    {
+      data: {
+        ...routeData,
+        roles: authProfile.roles,
+        permissions: authProfile.permissions,
+        apiPermissions: authProfile.apiPermissions,
+        homePath: authProfile.homePath,
+      },
+    },
+    200,
+  );
 });

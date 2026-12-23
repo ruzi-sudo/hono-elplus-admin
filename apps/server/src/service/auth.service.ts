@@ -1,12 +1,12 @@
 import bcrypt from "bcryptjs";
-import { randomUUID } from "node:crypto";
-import { eq, and, isNotNull, sql, asc, inArray } from "drizzle-orm";
+import { randomBytes, randomUUID } from "node:crypto";
+import { eq, and, ne, isNotNull, sql, asc, inArray } from "drizzle-orm";
 import {
   getAuth,
   getAuthEmail,
+  isStrongPassword,
   PASSWORD_HASH_ROUNDS,
-  PASSWORD_MAX_LENGTH,
-  PASSWORD_MIN_LENGTH,
+  PASSWORD_POLICY_MESSAGE,
 } from "../auth";
 import {
   BadRequestException,
@@ -33,13 +33,23 @@ import {
 } from "../db/schema";
 import {
   getAccessTokenTtlSeconds,
+  getRevokedTokenReason,
   getUserCredentialByRefreshToken,
+  getUserOnlineUserIds,
   removeUserCredentialByOnlineUserId,
   replaceUserCredential,
   storeUserCredential,
 } from "@hono-elplus-admin/redis";
 import { isPublicIp, lookupIpAddress } from "./ip.service";
 import { resolveUserHomePath } from "./home-page";
+import { resolveRevokedSessionMessage } from "./online-session";
+
+const DUMMY_PASSWORD_HASH =
+  "$2a$10$dvAenDGUE2prXBAKMuhpj.ALgUIIZP59GeeMp/QXqh5QonPgYsZMK";
+
+export function generateOpaqueToken(): string {
+  return randomBytes(32).toString("base64url");
+}
 
 export function formatExpires(expiresAt: Date): string {
   return expiresAt.toISOString();
@@ -105,14 +115,126 @@ async function recordFailedLoginLog(
 }
 
 function assertPasswordPolicy(password: string): void {
-  if (
-    password.length < PASSWORD_MIN_LENGTH ||
-    password.length > PASSWORD_MAX_LENGTH
-  ) {
-    throw new BadRequestException(
-      `Password length must be between ${PASSWORD_MIN_LENGTH} and ${PASSWORD_MAX_LENGTH} characters`,
+  if (!isStrongPassword(password)) {
+    throw new BadRequestException(PASSWORD_POLICY_MESSAGE);
+  }
+}
+
+export interface UserAuthorizationProfile {
+  roles: string[];
+  permissions: string[];
+  apiPermissions: string[];
+  homePath: string;
+}
+
+export async function loadUserAuthorizationProfile(
+  userId: number,
+  dbOrTx?: Awaited<ReturnType<typeof getDb>>,
+): Promise<UserAuthorizationProfile> {
+  const db = dbOrTx ?? (await getDb());
+  const roles = await db
+    .select({
+      id: sysRoles.id,
+      code: sysRoles.code,
+      homePageId: sysRoles.homePageId,
+    })
+    .from(sysRoles)
+    .innerJoin(sysUserRoles, eq(sysRoles.id, sysUserRoles.roleId))
+    .where(and(eq(sysUserRoles.userId, userId), eq(sysRoles.status, 1)))
+    .orderBy(asc(sysRoles.id));
+
+  const roleCodes = roles.map((r) => r.code);
+  const roleIds = roles.map((role) => role.id);
+
+  let homePath = "";
+  const rolesWithHome = roles.filter((role) => role.homePageId !== null);
+  if (rolesWithHome.length > 0) {
+    const [allPages, rolePageGrants] = await Promise.all([
+      db
+        .select({
+          id: sysPages.id,
+          parentId: sysPages.parentId,
+          menuType: sysPages.menuType,
+          path: sysPages.path,
+          component: sysPages.component,
+          status: sysPages.status,
+          showLink: sysPages.showLink,
+        })
+        .from(sysPages),
+      db
+        .select({
+          roleId: sysRolePages.roleId,
+          pageId: sysRolePages.pageId,
+        })
+        .from(sysRolePages)
+        .where(
+          inArray(
+            sysRolePages.roleId,
+            rolesWithHome.map((role) => role.id),
+          ),
+        ),
+    ]);
+
+    homePath = resolveUserHomePath(
+      rolesWithHome.map((role) => ({
+        roleId: role.id,
+        code: role.code,
+        homePageId: role.homePageId,
+      })),
+      allPages,
+      rolePageGrants,
     );
   }
+
+  if (roleCodes.includes("admin")) {
+    return {
+      roles: roleCodes,
+      permissions: ["*:*:*"],
+      apiPermissions: ["*"],
+      homePath,
+    };
+  }
+
+  const [buttonPerms, apiPerms] = await Promise.all([
+    db
+      .selectDistinct({ auths: sysPages.auths })
+      .from(sysPages)
+      .innerJoin(sysRolePages, eq(sysPages.id, sysRolePages.pageId))
+      .innerJoin(sysUserRoles, eq(sysRolePages.roleId, sysUserRoles.roleId))
+      .innerJoin(sysRoles, eq(sysUserRoles.roleId, sysRoles.id))
+      .where(
+        and(
+          eq(sysUserRoles.userId, userId),
+          eq(sysRoles.status, 1),
+          eq(sysPages.menuType, 1),
+          eq(sysPages.status, 1),
+          isNotNull(sysPages.auths),
+          sql`${sysPages.auths} != ''`,
+        ),
+      ),
+    roleIds.length
+      ? db
+          .selectDistinct({ code: sysApiPermissions.code })
+          .from(sysRoleApiPermissions)
+          .innerJoin(
+            sysApiPermissions,
+            eq(sysRoleApiPermissions.apiPermissionId, sysApiPermissions.id),
+          )
+          .where(
+            and(
+              inArray(sysRoleApiPermissions.roleId, roleIds),
+              eq(sysApiPermissions.status, 1),
+            ),
+          )
+      : Promise.resolve([]),
+  ]);
+
+  return {
+    roles: roleCodes,
+    permissions: buttonPerms.map((p) => p.auths!).filter(Boolean),
+    apiPermissions: apiPerms.map((p) => p.code),
+    homePath,
+  };
 }
 
 async function persistPasswordAndRevokeSessions(
@@ -177,7 +299,7 @@ async function persistPasswordAndRevokeSessions(
 
   await Promise.all(
     onlineUserIds.map((onlineUserId) =>
-      removeUserCredentialByOnlineUserId(onlineUserId),
+      removeUserCredentialByOnlineUserId(onlineUserId, { userId }),
     ),
   );
 }
@@ -205,7 +327,7 @@ async function issueBetterAuthSession(
   },
   password: string,
   request: Request,
-): Promise<string> {
+): Promise<{ accessToken: string; sessionId: string; authUserId: string }> {
   const db = await getDb();
   const auth = await getAuth(request);
   const email = getAuthEmail(user.id);
@@ -215,6 +337,7 @@ async function issueBetterAuthSession(
     .where(eq(authUsers.legacyUserId, user.id))
     .limit(1);
 
+  let accessToken: string;
   if (!linkedUser) {
     const signedUp = await auth.api.signUpEmail({
       body: {
@@ -229,62 +352,78 @@ async function issueBetterAuthSession(
         "Failed to create authentication session",
       );
     }
-    return signedUp.token;
+    accessToken = signedUp.token;
+  } else {
+    const now = new Date();
+    await db.transaction(async (tx) => {
+      await tx
+        .update(authUsers)
+        .set({
+          name: user.username,
+          email,
+          image: null,
+          updatedAt: now,
+        } as Partial<typeof authUsers.$inferInsert>)
+        .where(eq(authUsers.id, linkedUser.id));
+
+      const [credentialAccount] = await tx
+        .select({ id: authAccounts.id })
+        .from(authAccounts)
+        .where(
+          and(
+            eq(authAccounts.userId, linkedUser.id),
+            eq(authAccounts.providerId, "credential"),
+          ),
+        )
+        .limit(1);
+
+      if (credentialAccount) {
+        await tx
+          .update(authAccounts)
+          .set({ password: user.password, updatedAt: now } as Partial<
+            typeof authAccounts.$inferInsert
+          >)
+          .where(eq(authAccounts.id, credentialAccount.id));
+        return;
+      }
+
+      await tx.insert(authAccounts).values({
+        id: randomUUID(),
+        accountId: linkedUser.id,
+        providerId: "credential",
+        userId: linkedUser.id,
+        password: user.password,
+        createdAt: now,
+        updatedAt: now,
+      } as typeof authAccounts.$inferInsert);
+    });
+
+    const signedIn = await auth.api.signInEmail({
+      body: { email, password, rememberMe: true },
+    });
+    if (!signedIn.token) {
+      throw new ServiceUnavailableException(
+        "Failed to create authentication session",
+      );
+    }
+    accessToken = signedIn.token;
   }
 
-  const now = new Date();
-  await db.transaction(async (tx) => {
-    await tx
-      .update(authUsers)
-      .set({
-        name: user.username,
-        email,
-        image: null,
-        updatedAt: now,
-      } as Partial<typeof authUsers.$inferInsert>)
-      .where(eq(authUsers.id, linkedUser.id));
-
-    const [credentialAccount] = await tx
-      .select({ id: authAccounts.id })
-      .from(authAccounts)
-      .where(
-        and(
-          eq(authAccounts.userId, linkedUser.id),
-          eq(authAccounts.providerId, "credential"),
-        ),
-      )
-      .limit(1);
-
-    if (credentialAccount) {
-      await tx
-        .update(authAccounts)
-        .set({ password: user.password, updatedAt: now } as Partial<
-          typeof authAccounts.$inferInsert
-        >)
-        .where(eq(authAccounts.id, credentialAccount.id));
-      return;
-    }
-
-    await tx.insert(authAccounts).values({
-      id: randomUUID(),
-      accountId: linkedUser.id,
-      providerId: "credential",
-      userId: linkedUser.id,
-      password: user.password,
-      createdAt: now,
-      updatedAt: now,
-    } as typeof authAccounts.$inferInsert);
-  });
-
-  const signedIn = await auth.api.signInEmail({
-    body: { email, password, rememberMe: true },
-  });
-  if (!signedIn.token) {
+  const [createdSession] = await db
+    .select({ id: authSessions.id, userId: authSessions.userId })
+    .from(authSessions)
+    .where(eq(authSessions.token, accessToken))
+    .limit(1);
+  if (!createdSession) {
     throw new ServiceUnavailableException(
-      "Failed to create authentication session",
+      "Failed to locate authentication session",
     );
   }
-  return signedIn.token;
+  return {
+    accessToken,
+    sessionId: createdSession.id,
+    authUserId: createdSession.userId,
+  };
 }
 
 export async function login(
@@ -308,12 +447,9 @@ export async function login(
     .limit(1);
 
   if (!user) {
+    await bcrypt.compare(password, DUMMY_PASSWORD_HASH);
     void recordFailedLoginLog(username, 0, clientInfo);
     throw new UnauthorizedException("Invalid username or password");
-  }
-  if (user.status !== 1) {
-    void recordFailedLoginLog(username, user.id, clientInfo);
-    throw new ForbiddenException("Account is disabled");
   }
 
   const valid = await bcrypt.compare(password, user.password);
@@ -322,180 +458,176 @@ export async function login(
     throw new UnauthorizedException("Invalid username or password");
   }
 
-  const roles = await db
-    .select({
-      id: sysRoles.id,
-      code: sysRoles.code,
-      homePageId: sysRoles.homePageId,
-    })
-    .from(sysRoles)
-    .innerJoin(sysUserRoles, eq(sysRoles.id, sysUserRoles.roleId))
-    .where(and(eq(sysUserRoles.userId, user.id), eq(sysRoles.status, 1)))
-    .orderBy(asc(sysRoles.id));
-
-  const roleCodes = roles.map((r) => r.code);
-  const roleIds = roles.map((role) => role.id);
-
-  let homePath = "";
-  const rolesWithHome = roles.filter((role) => role.homePageId !== null);
-  if (rolesWithHome.length > 0) {
-    const [allPages, rolePageGrants] = await Promise.all([
-      db
-        .select({
-          id: sysPages.id,
-          parentId: sysPages.parentId,
-          menuType: sysPages.menuType,
-          path: sysPages.path,
-          component: sysPages.component,
-          status: sysPages.status,
-          showLink: sysPages.showLink,
-        })
-        .from(sysPages),
-      db
-        .select({
-          roleId: sysRolePages.roleId,
-          pageId: sysRolePages.pageId,
-        })
-        .from(sysRolePages)
-        .where(
-          inArray(
-            sysRolePages.roleId,
-            rolesWithHome.map((role) => role.id),
-          ),
-        ),
-    ]);
-
-    homePath = resolveUserHomePath(
-      rolesWithHome.map((role) => ({
-        roleId: role.id,
-        code: role.code,
-        homePageId: role.homePageId,
-      })),
-      allPages,
-      rolePageGrants,
-    );
+  if (user.status !== 1) {
+    void recordFailedLoginLog(username, user.id, clientInfo);
+    throw new ForbiddenException("Account is disabled");
   }
 
-  const buttonPerms = await db
-    .selectDistinct({ auths: sysPages.auths })
-    .from(sysPages)
-    .innerJoin(sysRolePages, eq(sysPages.id, sysRolePages.pageId))
-    .innerJoin(sysUserRoles, eq(sysRolePages.roleId, sysUserRoles.roleId))
-    .innerJoin(sysRoles, eq(sysUserRoles.roleId, sysRoles.id))
-    .where(
-      and(
-        eq(sysUserRoles.userId, user.id),
-        eq(sysRoles.status, 1),
-        eq(sysPages.menuType, 1),
-        eq(sysPages.status, 1),
-        isNotNull(sysPages.auths),
-        sql`${sysPages.auths} != ''`,
-      ),
-    );
-  const apiPerms = roleIds.length
-    ? await db
-        .selectDistinct({ code: sysApiPermissions.code })
-        .from(sysRoleApiPermissions)
-        .innerJoin(
-          sysApiPermissions,
-          eq(sysRoleApiPermissions.apiPermissionId, sysApiPermissions.id),
-        )
-        .where(
-          and(
-            inArray(sysRoleApiPermissions.roleId, roleIds),
-            eq(sysApiPermissions.status, 1),
-          ),
-        )
-    : [];
-  const buttonPermissions = buttonPerms.map((p) => p.auths!).filter(Boolean);
-  const apiPermissions = apiPerms.map((p) => p.code);
+  const authProfile = await loadUserAuthorizationProfile(user.id, db);
 
-  const accessToken = await issueBetterAuthSession(user, password, request);
-  const refreshToken = accessToken;
+  const { accessToken, sessionId, authUserId } = await issueBetterAuthSession(
+    user,
+    password,
+    request,
+  );
+  const refreshToken = generateOpaqueToken();
   let credentialStored = false;
   let onlineUserId: number | null = null;
+  let evictedOnlineIds: number[] = [];
+  let enforceSingleSession = false;
 
   try {
     const { browser, system } = parseUserAgentInfo(clientInfo?.ua || "");
     const ip = clientInfo?.ip || "127.0.0.1";
 
-    const [onlineUser] = await db
-      .insert(sysOnlineUsers)
-      .values({
-        userId: user.id,
-        username: user.username,
-        ip,
-        address: "",
-        system,
-        browser,
-        loginTime: new Date(),
-      } as typeof sysOnlineUsers.$inferInsert)
-      .$returningId();
+    const txResult = await db.transaction(async (tx) => {
+      const [lockedUser] = await tx
+        .select({
+          id: sysUsers.id,
+          singleSession: sysUsers.singleSession,
+        })
+        .from(sysUsers)
+        .where(eq(sysUsers.id, user.id))
+        .for("update");
+      const isSingleSession = (lockedUser?.singleSession ?? 0) === 1;
+      let priorOnlineIds: number[] = [];
 
-    if (onlineUser?.id) {
-      onlineUserId = onlineUser.id;
+      if (isSingleSession) {
+        const existingOnline = await tx
+          .select({ id: sysOnlineUsers.id })
+          .from(sysOnlineUsers)
+          .where(eq(sysOnlineUsers.userId, user.id));
+        priorOnlineIds = existingOnline.map((row) => row.id);
+
+        await tx
+          .delete(authSessions)
+          .where(
+            and(
+              eq(authSessions.userId, authUserId),
+              ne(authSessions.id, sessionId),
+            ),
+          );
+        await tx
+          .delete(sysOnlineUsers)
+          .where(eq(sysOnlineUsers.userId, user.id));
+      }
+
+      const [onlineUser] = await tx
+        .insert(sysOnlineUsers)
+        .values({
+          userId: user.id,
+          sessionId,
+          username: user.username,
+          ip,
+          address: "",
+          system,
+          browser,
+          loginTime: new Date(),
+        } as typeof sysOnlineUsers.$inferInsert)
+        .$returningId();
+
+      return {
+        insertedOnlineId: onlineUser?.id ?? null,
+        priorOnlineIds,
+        isSingleSession,
+      };
+    });
+
+    onlineUserId = txResult.insertedOnlineId;
+    evictedOnlineIds = txResult.priorOnlineIds;
+    enforceSingleSession = txResult.isSingleSession;
+
+    if (onlineUserId) {
       credentialStored = await storeUserCredential({
         userId: user.id,
         username: user.username,
-        onlineUserId: onlineUser.id,
+        onlineUserId,
+        sessionId,
         accessToken,
         refreshToken,
       });
     }
 
-    const [loginLog] = await db
-      .insert(sysLoginLogs)
-      .values({
-        userId: user.id,
-        username: user.username,
-        ip,
-        address: "",
-        system,
-        browser,
-        status: 1,
-        loginTime: new Date(),
-      } as typeof sysLoginLogs.$inferInsert)
-      .$returningId();
-
-    if (isPublicIp(ip)) {
-      void lookupIpAddress(ip)
-        .then((address) => {
-          if (!address) return;
-          void getDb()
-            .then((addressDb) =>
-              Promise.all([
-                onlineUser?.id
-                  ? addressDb
-                      .update(sysOnlineUsers)
-                      .set({ address } as Partial<
-                        typeof sysOnlineUsers.$inferInsert
-                      >)
-                      .where(eq(sysOnlineUsers.id, onlineUser.id))
-                  : Promise.resolve(),
-                loginLog?.id
-                  ? addressDb
-                      .update(sysLoginLogs)
-                      .set({ address } as Partial<
-                        typeof sysLoginLogs.$inferInsert
-                      >)
-                      .where(eq(sysLoginLogs.id, loginLog.id))
-                  : Promise.resolve(),
-              ]),
-            )
-            .catch(() => {});
-        })
-        .catch(() => {});
+    if (credentialStored && enforceSingleSession) {
+      const redisOnlineIds = await getUserOnlineUserIds(user.id);
+      const idsToEvict = [
+        ...new Set([...evictedOnlineIds, ...redisOnlineIds]),
+      ].filter((id) => id !== onlineUserId);
+      if (idsToEvict.length > 0) {
+        await Promise.all(
+          idsToEvict.map((oldId) =>
+            removeUserCredentialByOnlineUserId(oldId, {
+              reason: "replaced",
+              userId: user.id,
+            }),
+          ),
+        );
+      }
     }
-  } catch {
-    /* handled below if credential storage failed */
+
+    try {
+      const [loginLog] = await db
+        .insert(sysLoginLogs)
+        .values({
+          userId: user.id,
+          username: user.username,
+          ip,
+          address: "",
+          system,
+          browser,
+          status: 1,
+          loginTime: new Date(),
+        } as typeof sysLoginLogs.$inferInsert)
+        .$returningId();
+
+      if (isPublicIp(ip)) {
+        const currentOnlineId = onlineUserId;
+        void lookupIpAddress(ip)
+          .then((address) => {
+            if (!address) return;
+            void getDb()
+              .then((addressDb) =>
+                Promise.all([
+                  currentOnlineId
+                    ? addressDb
+                        .update(sysOnlineUsers)
+                        .set({ address } as Partial<
+                          typeof sysOnlineUsers.$inferInsert
+                        >)
+                        .where(eq(sysOnlineUsers.id, currentOnlineId))
+                    : Promise.resolve(),
+                  loginLog?.id
+                    ? addressDb
+                        .update(sysLoginLogs)
+                        .set({ address } as Partial<
+                          typeof sysLoginLogs.$inferInsert
+                        >)
+                        .where(eq(sysLoginLogs.id, loginLog.id))
+                    : Promise.resolve(),
+                ]),
+              )
+              .catch(() => {});
+          })
+          .catch(() => {});
+      }
+    } catch (loginLogErr) {
+      console.error("[Auth] Failed to record sign-in log:", loginLogErr);
+    }
+  } catch (err) {
+    console.error("[Auth] Failed to persist session credentials:", err);
   }
 
   if (!credentialStored) {
     if (onlineUserId) {
       await db
         .delete(sysOnlineUsers)
-        .where(eq(sysOnlineUsers.id, onlineUserId));
+        .where(eq(sysOnlineUsers.id, onlineUserId))
+        .catch(() => {});
     }
+    await db
+      .delete(authSessions)
+      .where(eq(authSessions.id, sessionId))
+      .catch(() => {});
     throw new ServiceUnavailableException(
       "Failed to persist session credentials, please try again",
     );
@@ -503,10 +635,10 @@ export async function login(
 
   return {
     username: user.username,
-    roles: roleCodes,
-    permissions: roleCodes.includes("admin") ? ["*:*:*"] : buttonPermissions,
-    apiPermissions: roleCodes.includes("admin") ? ["*"] : apiPermissions,
-    homePath,
+    roles: authProfile.roles,
+    permissions: authProfile.permissions,
+    apiPermissions: authProfile.apiPermissions,
+    homePath: authProfile.homePath,
     accessToken,
     refreshToken,
     expires: formatExpires(
@@ -561,24 +693,37 @@ export async function register(
   });
 }
 
-export async function refreshToken(token: string, request: Request) {
+export async function refreshToken(
+  token: string,
+  request: Request,
+  clientInfo?: { ip?: string; ua?: string },
+) {
   if (!token) {
     throw new BadRequestException("Refresh token is required");
   }
 
   const oldCredential = await getUserCredentialByRefreshToken(token);
   if (!oldCredential) {
-    throw new UnauthorizedException("Session expired, please sign in again");
+    const revokedReason = await getRevokedTokenReason(token);
+    throw new UnauthorizedException(
+      resolveRevokedSessionMessage(revokedReason),
+    );
   }
 
   const db = await getDb();
   const [businessUser] = await db
-    .select({ id: sysUsers.id, status: sysUsers.status })
+    .select({
+      id: sysUsers.id,
+      username: sysUsers.username,
+      status: sysUsers.status,
+    })
     .from(sysUsers)
     .where(eq(sysUsers.id, oldCredential.userId))
     .limit(1);
   if (!businessUser || businessUser.status !== 1) {
-    await removeUserCredentialByOnlineUserId(oldCredential.onlineUserId);
+    await removeUserCredentialByOnlineUserId(oldCredential.onlineUserId, {
+      userId: oldCredential.userId,
+    });
     await db
       .delete(sysOnlineUsers)
       .where(eq(sysOnlineUsers.id, oldCredential.onlineUserId));
@@ -587,28 +732,211 @@ export async function refreshToken(token: string, request: Request) {
 
   const auth = await getAuth(request);
   const session = await auth.api.getSession({
-    headers: new Headers({ Authorization: `Bearer ${token}` }),
+    headers: new Headers({
+      Authorization: `Bearer ${oldCredential.accessToken}`,
+    }),
   });
   if (!session || Number(session.user.legacyUserId) !== oldCredential.userId) {
+    await removeUserCredentialByOnlineUserId(oldCredential.onlineUserId, {
+      userId: oldCredential.userId,
+    });
+    await db
+      .delete(sysOnlineUsers)
+      .where(eq(sysOnlineUsers.id, oldCredential.onlineUserId));
     throw new UnauthorizedException("Session expired, please sign in again");
   }
 
+  const nextAccessToken = generateOpaqueToken();
+  const nextRefreshToken = generateOpaqueToken();
+  const { browser, system } = parseUserAgentInfo(clientInfo?.ua || "");
+  const ip = clientInfo?.ip || "127.0.0.1";
+
+  const {
+    nextOnlineUserId,
+    createdNewOnlineRow,
+    evictedOnlineIds,
+    enforceSingleSession,
+  } = await db.transaction(async (tx) => {
+    const [lockedUser] = await tx
+      .select({
+        id: sysUsers.id,
+        singleSession: sysUsers.singleSession,
+      })
+      .from(sysUsers)
+      .where(eq(sysUsers.id, oldCredential.userId))
+      .for("update");
+    if (!lockedUser) {
+      throw new UnauthorizedException(
+        "Account does not exist or is disabled",
+      );
+    }
+
+    const [updateResult] = await tx
+      .update(authSessions)
+      .set({ token: nextAccessToken, updatedAt: new Date() })
+      .where(
+        and(
+          eq(authSessions.id, session.session.id),
+          eq(authSessions.token, oldCredential.accessToken),
+        ),
+      );
+    if (!updateResult || Number(updateResult.affectedRows ?? 0) === 0) {
+      throw new UnauthorizedException("Session expired, please sign in again");
+    }
+
+    const isSingleSession = (lockedUser.singleSession ?? 0) === 1;
+    let evictedIds: number[] = [];
+
+    const [existingOnline] = await tx
+      .select({ id: sysOnlineUsers.id, sessionId: sysOnlineUsers.sessionId })
+      .from(sysOnlineUsers)
+      .where(eq(sysOnlineUsers.id, oldCredential.onlineUserId))
+      .limit(1);
+
+    if (isSingleSession) {
+      await tx
+        .delete(authSessions)
+        .where(
+          and(
+            eq(authSessions.userId, session.session.userId),
+            ne(authSessions.id, session.session.id),
+          ),
+        );
+      const otherOnlineRows = await tx
+        .select({ id: sysOnlineUsers.id })
+        .from(sysOnlineUsers)
+        .where(
+          existingOnline
+            ? and(
+                eq(sysOnlineUsers.userId, oldCredential.userId),
+                ne(sysOnlineUsers.id, existingOnline.id),
+              )
+            : eq(sysOnlineUsers.userId, oldCredential.userId),
+        );
+      evictedIds = otherOnlineRows.map((row) => row.id);
+      if (evictedIds.length > 0) {
+        await tx
+          .delete(sysOnlineUsers)
+          .where(inArray(sysOnlineUsers.id, evictedIds));
+      }
+    }
+
+    if (existingOnline) {
+      if (existingOnline.sessionId !== session.session.id) {
+        await tx
+          .update(sysOnlineUsers)
+          .set({
+            sessionId: session.session.id,
+            username: businessUser.username,
+          } as Partial<typeof sysOnlineUsers.$inferInsert>)
+          .where(eq(sysOnlineUsers.id, existingOnline.id));
+      }
+      return {
+        nextOnlineUserId: existingOnline.id,
+        createdNewOnlineRow: false,
+        evictedOnlineIds: evictedIds,
+        enforceSingleSession: isSingleSession,
+      };
+    }
+
+    const [restoredOnline] = await tx
+      .insert(sysOnlineUsers)
+      .values({
+        userId: oldCredential.userId,
+        sessionId: session.session.id,
+        username: businessUser.username,
+        ip,
+        address: "",
+        system,
+        browser,
+        loginTime: new Date(),
+      } as typeof sysOnlineUsers.$inferInsert)
+      .$returningId();
+
+    return {
+      nextOnlineUserId: restoredOnline?.id ?? oldCredential.onlineUserId,
+      createdNewOnlineRow: Boolean(restoredOnline?.id),
+      evictedOnlineIds: evictedIds,
+      enforceSingleSession: isSingleSession,
+    };
+  });
+
   const replaced = await replaceUserCredential(oldCredential, {
     userId: oldCredential.userId,
-    username: oldCredential.username,
-    onlineUserId: oldCredential.onlineUserId,
-    accessToken: token,
-    refreshToken: token,
+    username: businessUser.username,
+    onlineUserId: nextOnlineUserId,
+    sessionId: session.session.id,
+    accessToken: nextAccessToken,
+    refreshToken: nextRefreshToken,
   });
   if (!replaced) {
+    await db
+      .update(authSessions)
+      .set({ token: oldCredential.accessToken, updatedAt: new Date() })
+      .where(
+        and(
+          eq(authSessions.id, session.session.id),
+          eq(authSessions.token, nextAccessToken),
+        ),
+      )
+      .catch(() => {});
+    if (createdNewOnlineRow) {
+      await db
+        .delete(sysOnlineUsers)
+        .where(eq(sysOnlineUsers.id, nextOnlineUserId))
+        .catch(() => {});
+    }
     throw new ServiceUnavailableException(
       "Failed to refresh session credentials, please sign in again",
     );
   }
 
+  if (enforceSingleSession) {
+    const redisOnlineIds = await getUserOnlineUserIds(oldCredential.userId);
+    const idsToEvict = [
+      ...new Set([...evictedOnlineIds, ...redisOnlineIds]),
+    ].filter((id) => id !== nextOnlineUserId);
+    if (idsToEvict.length > 0) {
+      await Promise.all(
+        idsToEvict.map((oldId) =>
+          removeUserCredentialByOnlineUserId(oldId, {
+            reason: "replaced",
+            userId: oldCredential.userId,
+          }),
+        ),
+      );
+    }
+  }
+
+  if (createdNewOnlineRow && isPublicIp(ip)) {
+    void lookupIpAddress(ip)
+      .then((address) => {
+        if (!address) return;
+        void getDb()
+          .then((addressDb) =>
+            addressDb
+              .update(sysOnlineUsers)
+              .set({ address } as Partial<typeof sysOnlineUsers.$inferInsert>)
+              .where(eq(sysOnlineUsers.id, nextOnlineUserId)),
+          )
+          .catch(() => {});
+      })
+      .catch(() => {});
+  }
+
+  const authProfile = await loadUserAuthorizationProfile(
+    oldCredential.userId,
+    db,
+  );
+
   return {
-    accessToken: token,
-    refreshToken: token,
+    username: businessUser.username,
+    roles: authProfile.roles,
+    permissions: authProfile.permissions,
+    apiPermissions: authProfile.apiPermissions,
+    homePath: authProfile.homePath,
+    accessToken: nextAccessToken,
+    refreshToken: nextRefreshToken,
     expires: formatExpires(
       new Date(Date.now() + getAccessTokenTtlSeconds() * 1000),
     ),

@@ -1,5 +1,10 @@
 import * as z from "zod";
-import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "../../auth";
+import {
+  isStrongPassword,
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+  PASSWORD_POLICY_MESSAGE,
+} from "../../auth";
 import { createDataResponseSchema, IdDataSchema } from "../../common/schemas";
 
 export const CreateSessionBodySchema = z.object({
@@ -20,6 +25,7 @@ export const CreateRegistrationBodySchema = z
       .string()
       .min(PASSWORD_MIN_LENGTH)
       .max(PASSWORD_MAX_LENGTH)
+      .refine(isStrongPassword, PASSWORD_POLICY_MESSAGE)
       .describe("Account password"),
     confirmPassword: z
       .string()
@@ -37,7 +43,8 @@ export const RefreshTokenBodySchema = z.object({
     .string()
     .trim()
     .min(1)
-    .describe("Refresh token issued at sign-in"),
+    .optional()
+    .describe("Refresh token (optional when cookie set)"),
 });
 
 export const SessionDataSchema = z.object({
@@ -52,6 +59,11 @@ export const SessionDataSchema = z.object({
 });
 
 export const RefreshTokenDataSchema = z.object({
+  username: z.string().describe("Authenticated username"),
+  roles: z.array(z.string()).describe("Current active role codes"),
+  permissions: z.array(z.string()).describe("Current button permissions"),
+  apiPermissions: z.array(z.string()).describe("Current API permission codes"),
+  homePath: z.string().describe("Resolved role landing route"),
   accessToken: z.string().describe("Renewed bearer access token"),
   refreshToken: z.string().describe("Renewed refresh token"),
   expires: z.string().describe("Token expiration ISO 8601 UTC timestamp"),

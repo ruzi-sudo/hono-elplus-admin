@@ -2,15 +2,15 @@ import { eq, and, ne, inArray, asc } from "drizzle-orm";
 import {
   BadRequestException,
   ConflictException,
-  ForbiddenException,
   NotFoundException,
 } from "../common/exception";
 import { getDb } from "../db";
-import { sysPages, sysRoles, sysRolePages } from "../db/schema";
+import { sysPages, sysRoles, sysRolePages, sysUserRoles } from "../db/schema";
 import type { AuthenticatedUser } from "../middlewares/auth";
-import { isSystemAdmin } from "../middlewares/rbac";
+import { assertSystemAdmin, isSystemAdmin } from "../middlewares/rbac";
 import { isReachableHomePage } from "./home-page";
 import { deriveRouteName } from "./menu-route-name";
+import { assertValidMenuFields } from "./menu-validation";
 
 function mapPage(p: {
   id: number;
@@ -82,7 +82,7 @@ export async function getMenuById(id: number) {
   return mapPage(row);
 }
 
-export async function getRoleMenuTree() {
+export async function getRoleMenuTree(user?: AuthenticatedUser) {
   const db = await getDb();
   const rows = await db
     .select({
@@ -97,6 +97,25 @@ export async function getRoleMenuTree() {
     })
     .from(sysPages)
     .orderBy(asc(sysPages.parentId), asc(sysPages.id));
+
+  let assignableIds: Set<number> | null = null;
+  if (user && !isSystemAdmin(user)) {
+    const grantedRows = await db
+      .selectDistinct({ pageId: sysRolePages.pageId })
+      .from(sysRolePages)
+      .innerJoin(sysUserRoles, eq(sysRolePages.roleId, sysUserRoles.roleId))
+      .innerJoin(sysRoles, eq(sysRolePages.roleId, sysRoles.id))
+      .innerJoin(sysPages, eq(sysRolePages.pageId, sysPages.id))
+      .where(
+        and(
+          eq(sysUserRoles.userId, user.userId),
+          eq(sysRoles.status, 1),
+          eq(sysPages.status, 1),
+        ),
+      );
+    assignableIds = new Set(grantedRows.map((row) => row.pageId));
+  }
+
   return rows.map((r) => ({
     parentId: r.parentId ?? 0,
     id: r.id,
@@ -106,6 +125,7 @@ export async function getRoleMenuTree() {
     component: r.component || "",
     showLink: r.showLink !== 0,
     status: r.status ?? 1,
+    assignable: assignableIds === null || assignableIds.has(r.id),
   }));
 }
 
@@ -278,12 +298,10 @@ export async function createMenu(
   params: Record<string, any>,
   actor?: AuthenticatedUser,
 ) {
-  const menuType = Number(params.menuType ?? 0);
-  if (actor && !isSystemAdmin(actor) && (menuType !== 0 || params.auths)) {
-    throw new ForbiddenException(
-      "Only administrators can create button permissions",
-    );
+  if (actor) {
+    assertSystemAdmin(actor);
   }
+  const menuType = Number(params.menuType ?? 0);
 
   const db = await getDb();
   const parentId = Number(params.parentId) || 0;
@@ -300,6 +318,25 @@ export async function createMenu(
     menuType === 1
       ? null
       : explicitName || deriveRouteName({ path, component, title }) || null;
+  const redirect =
+    menuType === 1 ? null : normalizeOptionalString(params.redirect);
+  const activePath =
+    menuType === 1 ? null : normalizeOptionalString(params.activePath);
+
+  const icon = menuType === 1 ? null : normalizeOptionalString(params.icon);
+  const extraIcon =
+    menuType === 1 ? null : normalizeOptionalString(params.extraIcon);
+
+  assertValidMenuFields({
+    menuType,
+    name,
+    path,
+    component,
+    redirect,
+    activePath,
+    icon,
+    extraIcon,
+  });
 
   await assertUniqueRouteFields(db, { menuType, name, path });
 
@@ -311,16 +348,14 @@ export async function createMenu(
     path,
     component,
     rank: params.rank ?? 99,
-    redirect: menuType === 1 ? null : normalizeOptionalString(params.redirect),
-    icon: menuType === 1 ? null : normalizeOptionalString(params.icon),
-    extraIcon:
-      menuType === 1 ? null : normalizeOptionalString(params.extraIcon),
+    redirect,
+    icon,
+    extraIcon,
     enterTransition:
       menuType === 1 ? null : normalizeOptionalString(params.enterTransition),
     leaveTransition:
       menuType === 1 ? null : normalizeOptionalString(params.leaveTransition),
-    activePath:
-      menuType === 1 ? null : normalizeOptionalString(params.activePath),
+    activePath,
     auths: normalizeOptionalString(params.auths),
     keepAlive: menuType === 1 ? 0 : (params.keepAlive ?? 0),
     hiddenTag: menuType === 1 ? 0 : (params.hiddenTag ?? 0),
@@ -336,6 +371,9 @@ export async function updateMenu(
   params: Record<string, any>,
   actor?: AuthenticatedUser,
 ) {
+  if (actor) {
+    assertSystemAdmin(actor);
+  }
   const db = await getDb();
   await db.transaction(async (tx) => {
     const [existing] = await tx
@@ -347,6 +385,10 @@ export async function updateMenu(
         name: sysPages.name,
         path: sysPages.path,
         component: sysPages.component,
+        redirect: sysPages.redirect,
+        activePath: sysPages.activePath,
+        icon: sysPages.icon,
+        extraIcon: sysPages.extraIcon,
         auths: sysPages.auths,
         status: sysPages.status,
         showLink: sysPages.showLink,
@@ -356,19 +398,6 @@ export async function updateMenu(
       .for("update");
     if (!existing) {
       throw new NotFoundException("Menu not found");
-    }
-
-    if (
-      actor &&
-      !isSystemAdmin(actor) &&
-      (existing.menuType === 1 ||
-        Boolean(existing.auths) ||
-        (params.menuType !== undefined && Number(params.menuType) !== 0) ||
-        Boolean(params.auths))
-    ) {
-      throw new ForbiddenException(
-        "Only administrators can modify button permissions",
-      );
     }
 
     const nextParentId =
@@ -416,6 +445,41 @@ export async function updateMenu(
                 title: nextTitle,
               }) || null
             : existing.name);
+    const nextRedirect =
+      nextMenuType === 1
+        ? null
+        : params.redirect !== undefined
+          ? normalizeOptionalString(params.redirect)
+          : existing.redirect;
+    const nextActivePath =
+      nextMenuType === 1
+        ? null
+        : params.activePath !== undefined
+          ? normalizeOptionalString(params.activePath)
+          : existing.activePath;
+    const nextIcon =
+      nextMenuType === 1
+        ? null
+        : params.icon !== undefined
+          ? normalizeOptionalString(params.icon)
+          : existing.icon;
+    const nextExtraIcon =
+      nextMenuType === 1
+        ? null
+        : params.extraIcon !== undefined
+          ? normalizeOptionalString(params.extraIcon)
+          : existing.extraIcon;
+
+    assertValidMenuFields({
+      menuType: nextMenuType,
+      name: nextName,
+      path: nextPath,
+      component: nextComponent,
+      redirect: nextRedirect,
+      activePath: nextActivePath,
+      icon: nextIcon,
+      extraIcon: nextExtraIcon,
+    });
 
     if (params.parentId !== undefined) {
       await assertValidParent(tx, nextParentId, params.id);
@@ -563,6 +627,9 @@ export async function updateMenu(
 }
 
 export async function deleteMenu(id: number, actor?: AuthenticatedUser) {
+  if (actor) {
+    assertSystemAdmin(actor);
+  }
   const db = await getDb();
   const allPages = await db
     .select({
@@ -575,18 +642,6 @@ export async function deleteMenu(id: number, actor?: AuthenticatedUser) {
   const ids = collectDescendantIds(allPages, id);
   if (ids.length === 0) {
     throw new NotFoundException("Menu not found");
-  }
-
-  if (actor && !isSystemAdmin(actor)) {
-    const idSet = new Set(ids);
-    const touchesButton = allPages.some(
-      (page) => idSet.has(page.id) && (page.menuType === 1 || Boolean(page.auths)),
-    );
-    if (touchesButton) {
-      throw new ForbiddenException(
-        "Only administrators can delete button permissions",
-      );
-    }
   }
 
   await db.transaction(async (tx) => {

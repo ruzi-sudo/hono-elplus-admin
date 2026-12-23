@@ -1,5 +1,11 @@
 import * as z from "zod";
-import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "../../auth";
+import {
+  isStrongPassword,
+  PASSWORD_LEGACY_MIN_LENGTH,
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+  PASSWORD_POLICY_MESSAGE,
+} from "../../auth";
 import { createDataResponseSchema } from "../../common/schemas";
 
 export const UpdateProfileBodySchema = z.object({
@@ -28,13 +34,14 @@ export const UpdateProfileBodySchema = z.object({
 export const ChangeProfilePasswordBodySchema = z.object({
   currentPassword: z
     .string()
-    .min(PASSWORD_MIN_LENGTH)
+    .min(PASSWORD_LEGACY_MIN_LENGTH)
     .max(PASSWORD_MAX_LENGTH)
     .describe("Current account password"),
   password: z
     .string()
     .min(PASSWORD_MIN_LENGTH)
     .max(PASSWORD_MAX_LENGTH)
+    .refine(isStrongPassword, PASSWORD_POLICY_MESSAGE)
     .describe("New account password"),
 });
 

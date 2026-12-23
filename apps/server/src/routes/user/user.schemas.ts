@@ -1,5 +1,10 @@
 import * as z from "zod";
-import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "../../auth";
+import {
+  isStrongPassword,
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+  PASSWORD_POLICY_MESSAGE,
+} from "../../auth";
 import {
   createDataResponseSchema,
   createPaginatedResponseSchema,
@@ -39,6 +44,7 @@ export const CreateUserBodySchema = z.object({
     .string()
     .min(PASSWORD_MIN_LENGTH)
     .max(PASSWORD_MAX_LENGTH)
+    .refine(isStrongPassword, PASSWORD_POLICY_MESSAGE)
     .describe("Initial account password"),
   email: z
     .string()
@@ -55,6 +61,13 @@ export const CreateUserBodySchema = z.object({
     .max(1)
     .optional()
     .describe("Account status (0 disabled, 1 enabled)"),
+  singleSession: z.coerce
+    .number()
+    .int()
+    .min(0)
+    .max(1)
+    .optional()
+    .describe("Single-device login (0 disabled, 1 enabled)"),
   roleIds: z
     .array(z.number().int().positive())
     .max(100)
@@ -86,6 +99,13 @@ export const UpdateUserBodySchema = z.object({
     .max(1)
     .optional()
     .describe("Account status (0 disabled, 1 enabled)"),
+  singleSession: z.coerce
+    .number()
+    .int()
+    .min(0)
+    .max(1)
+    .optional()
+    .describe("Single-device login (0 disabled, 1 enabled)"),
   roleIds: z
     .array(z.number().int().positive())
     .max(100)
@@ -106,6 +126,7 @@ export const ResetUserPasswordBodySchema = z.object({
     .string()
     .min(PASSWORD_MIN_LENGTH)
     .max(PASSWORD_MAX_LENGTH)
+    .refine(isStrongPassword, PASSWORD_POLICY_MESSAGE)
     .describe("New account password"),
 });
 
@@ -114,6 +135,10 @@ export const UserItemSchema = z.object({
   username: z.string().describe("Account username"),
   email: z.string().describe("User email address"),
   status: z.number().int().describe("Account status (0 disabled, 1 enabled)"),
+  singleSession: z
+    .number()
+    .int()
+    .describe("Single-device login (0 disabled, 1 enabled)"),
   roleIds: z.array(z.number().int().positive()).describe("Assigned role IDs"),
   roles: z.array(z.string()).describe("Assigned role codes"),
   remark: z.string().describe("Optional user note"),

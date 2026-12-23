@@ -46,6 +46,16 @@ export function evaluateUserManagementGuard(
     };
   }
 
+  if (
+    input.action === "reset-password" &&
+    input.actorUserId === input.targetUserId
+  ) {
+    return {
+      allowed: false,
+      message: "Use account profile settings to change your own password",
+    };
+  }
+
   if (input.actorIsAdmin) {
     return { allowed: true };
   }
@@ -73,6 +83,23 @@ export function evaluateUserManagementGuard(
       allowed: false,
       message: "Cannot manage a user with broader permissions",
     };
+  }
+
+  if (input.actorUserId !== input.targetUserId) {
+    const targetPageSet = new Set(input.targetPageIds);
+    const targetApiSet = new Set(input.targetApiPermissionIds);
+    const actorHasStrictlyMorePages = [...input.actorPageIds].some(
+      (pageId) => !targetPageSet.has(pageId),
+    );
+    const actorHasStrictlyMoreApis = [...input.actorApiPermissionIds].some(
+      (apiId) => !targetApiSet.has(apiId),
+    );
+    if (!actorHasStrictlyMorePages && !actorHasStrictlyMoreApis) {
+      return {
+        allowed: false,
+        message: "Cannot manage a user with equal or broader permissions",
+      };
+    }
   }
 
   return { allowed: true };

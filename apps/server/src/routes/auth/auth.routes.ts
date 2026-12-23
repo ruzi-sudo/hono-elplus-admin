@@ -61,6 +61,7 @@ export const createRegistration = createRoute({
       content: { "application/json": { schema: RegistrationResponseSchema } },
     },
     400: BadRequestResponse,
+    403: ForbiddenResponse,
     409: ConflictResponse,
     422: ValidationErrorResponse,
     429: TooManyRequestsResponse,

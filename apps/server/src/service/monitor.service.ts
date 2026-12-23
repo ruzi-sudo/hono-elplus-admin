@@ -2,15 +2,17 @@ import {
   eq,
   like,
   and,
+  or,
   count,
   asc,
   desc,
+  gt,
   gte,
   lte,
   inArray,
   type SQL,
 } from "drizzle-orm";
-import { NotFoundException } from "../common/exception";
+import { ForbiddenException, NotFoundException } from "../common/exception";
 import { buildPagination, toIsoTimestamp } from "../common/schemas";
 import { getDb } from "../db";
 import {
@@ -22,18 +24,76 @@ import {
   sysSystemLogs,
 } from "../db/schema";
 import type { AuthenticatedUser } from "../middlewares/auth";
-import { isSystemAdmin } from "../middlewares/rbac";
+import { assertSystemAdmin, isSystemAdmin } from "../middlewares/rbac";
 import {
   redactHeaders,
   redactSensitiveFields,
 } from "../middlewares/systemLog";
 import {
+  getActiveOnlineUserIds,
   getOnlineUserIdByAccessToken,
   getUserCredentialByOnlineUserId,
   removeUserCredentialByOnlineUserId,
 } from "@hono-elplus-admin/redis";
 import { parseSort } from "./list-sort";
+import { selectStaleOnlineUserIds } from "./online-session";
 import { assertCanManageUser } from "./user.service";
+
+export async function pruneExpiredOnlineUsers(): Promise<{
+  removedOnlineUsers: number;
+}> {
+  const db = await getDb();
+  const now = new Date();
+
+  const rows = await db
+    .select({
+      id: sysOnlineUsers.id,
+      userId: sysOnlineUsers.userId,
+      sessionId: sysOnlineUsers.sessionId,
+    })
+    .from(sysOnlineUsers);
+
+  let removedOnlineUsers = 0;
+
+  if (rows.length > 0) {
+    const activeRedisIds = await getActiveOnlineUserIds(
+      rows.map((row) => row.id),
+    );
+    let activeSessionIds = new Set<string>();
+    let activeUserIds = new Set<number>();
+
+    if (activeRedisIds === null) {
+      const validSessions = await db
+        .select({
+          sessionId: authSessions.id,
+          legacyUserId: authUsers.legacyUserId,
+        })
+        .from(authSessions)
+        .innerJoin(authUsers, eq(authSessions.userId, authUsers.id))
+        .where(gt(authSessions.expiresAt, now));
+      activeSessionIds = new Set(validSessions.map((item) => item.sessionId));
+      activeUserIds = new Set(validSessions.map((item) => item.legacyUserId));
+    }
+
+    const staleIds = selectStaleOnlineUserIds(rows, activeRedisIds, {
+      sessionIds: activeSessionIds,
+      userIds: activeUserIds,
+    });
+    if (staleIds.length > 0) {
+      await db
+        .delete(sysOnlineUsers)
+        .where(inArray(sysOnlineUsers.id, staleIds));
+      removedOnlineUsers = staleIds.length;
+    }
+  }
+
+  await db
+    .delete(authSessions)
+    .where(lte(authSessions.expiresAt, now))
+    .catch(() => {});
+
+  return { removedOnlineUsers };
+}
 
 export async function listOnlineUsers(params: {
   username?: string;
@@ -41,6 +101,7 @@ export async function listOnlineUsers(params: {
   limit: number;
   sort?: string;
 }) {
+  await pruneExpiredOnlineUsers().catch(() => {});
   const db = await getDb();
   const { page, limit } = params;
 
@@ -212,7 +273,11 @@ export async function listSystemLogs(params: {
 export async function forceOffline(id: number, actor?: AuthenticatedUser) {
   const db = await getDb();
   const [onlineUser] = await db
-    .select({ id: sysOnlineUsers.id, userId: sysOnlineUsers.userId })
+    .select({
+      id: sysOnlineUsers.id,
+      userId: sysOnlineUsers.userId,
+      sessionId: sysOnlineUsers.sessionId,
+    })
     .from(sysOnlineUsers)
     .where(eq(sysOnlineUsers.id, id))
     .limit(1);
@@ -221,43 +286,100 @@ export async function forceOffline(id: number, actor?: AuthenticatedUser) {
     throw new NotFoundException("Online user session not found");
   }
 
-  if (
-    actor &&
-    !isSystemAdmin(actor) &&
-    onlineUser.userId &&
-    onlineUser.userId !== actor.userId
-  ) {
-    await assertCanManageUser(actor, onlineUser.userId, "update");
+  if (actor && !isSystemAdmin(actor)) {
+    if (!onlineUser.userId) {
+      throw new ForbiddenException(
+        "Only administrators can terminate sessions without an associated user",
+      );
+    }
+    if (onlineUser.userId !== actor.userId) {
+      await assertCanManageUser(actor, onlineUser.userId, "update");
+    }
   }
 
   const credential = await getUserCredentialByOnlineUserId(id);
 
   await db.transaction(async (tx) => {
+    const sessionConditions: SQL[] = [];
+    if (onlineUser.sessionId) {
+      sessionConditions.push(eq(authSessions.id, onlineUser.sessionId));
+    }
     if (credential?.accessToken) {
-      await tx
-        .delete(authSessions)
-        .where(eq(authSessions.token, credential.accessToken));
+      sessionConditions.push(eq(authSessions.token, credential.accessToken));
+    }
+    if (sessionConditions.length === 1) {
+      await tx.delete(authSessions).where(sessionConditions[0]);
+    } else if (sessionConditions.length > 1) {
+      await tx.delete(authSessions).where(or(...sessionConditions));
     }
     await tx.delete(sysOnlineUsers).where(eq(sysOnlineUsers.id, id));
   });
 
-  await removeUserCredentialByOnlineUserId(id);
+  await removeUserCredentialByOnlineUserId(id, {
+    reason: "forced_offline",
+    userId: onlineUser.userId ?? undefined,
+  });
 }
 
-export async function logoutCurrentSession(token: string) {
-  if (!token) return;
-  const onlineUserId = await getOnlineUserIdByAccessToken(token);
+export async function logoutCurrentSession(
+  token: string,
+  context?: { userId?: number; sessionId?: string },
+) {
+  const sessionId = context?.sessionId;
+  if (!token && !sessionId) return;
+
+  const redisOnlineUserId = token
+    ? await getOnlineUserIdByAccessToken(token)
+    : null;
   const db = await getDb();
-  await db.transaction(async (tx) => {
-    await tx.delete(authSessions).where(eq(authSessions.token, token));
-    if (onlineUserId) {
-      await tx
-        .delete(sysOnlineUsers)
-        .where(eq(sysOnlineUsers.id, onlineUserId));
+
+  const matchedOnlineIds = await db.transaction(async (tx) => {
+    const sessionConditions: SQL[] = [];
+    if (token) sessionConditions.push(eq(authSessions.token, token));
+    if (sessionId) sessionConditions.push(eq(authSessions.id, sessionId));
+    if (sessionConditions.length === 1) {
+      await tx.delete(authSessions).where(sessionConditions[0]);
+    } else if (sessionConditions.length > 1) {
+      await tx.delete(authSessions).where(or(...sessionConditions));
     }
+
+    const onlineConditions: SQL[] = [];
+    if (redisOnlineUserId) {
+      onlineConditions.push(eq(sysOnlineUsers.id, redisOnlineUserId));
+    }
+    if (sessionId) {
+      onlineConditions.push(eq(sysOnlineUsers.sessionId, sessionId));
+    }
+
+    let rows: Array<{ id: number }> = [];
+    if (onlineConditions.length === 1) {
+      rows = await tx
+        .select({ id: sysOnlineUsers.id })
+        .from(sysOnlineUsers)
+        .where(onlineConditions[0]);
+      await tx.delete(sysOnlineUsers).where(onlineConditions[0]);
+    } else if (onlineConditions.length > 1) {
+      const condition = or(...onlineConditions);
+      rows = await tx
+        .select({ id: sysOnlineUsers.id })
+        .from(sysOnlineUsers)
+        .where(condition);
+      await tx.delete(sysOnlineUsers).where(condition);
+    }
+
+    const ids = new Set<number>(rows.map((row) => row.id));
+    if (redisOnlineUserId) ids.add(redisOnlineUserId);
+    return [...ids];
   });
-  if (onlineUserId) {
-    await removeUserCredentialByOnlineUserId(onlineUserId);
+
+  if (matchedOnlineIds.length > 0) {
+    await Promise.all(
+      matchedOnlineIds.map((onlineUserId) =>
+        removeUserCredentialByOnlineUserId(onlineUserId, {
+          userId: context?.userId,
+        }),
+      ),
+    );
   }
 }
 
@@ -325,7 +447,10 @@ export async function forceOfflineByUserId(userId: number) {
   }
 }
 
-export async function deleteSystemLogs(ids: number[]) {
+export async function deleteSystemLogs(ids: number[], actor?: AuthenticatedUser) {
+  if (actor) {
+    assertSystemAdmin(actor);
+  }
   const db = await getDb();
   if (ids.length === 0) return;
   await db.transaction(async (tx) => {
@@ -336,7 +461,10 @@ export async function deleteSystemLogs(ids: number[]) {
   });
 }
 
-export async function clearSystemLogs() {
+export async function clearSystemLogs(actor?: AuthenticatedUser) {
+  if (actor) {
+    assertSystemAdmin(actor);
+  }
   const db = await getDb();
   await db.transaction(async (tx) => {
     await tx.delete(sysSystemLogDetails);
@@ -344,15 +472,33 @@ export async function clearSystemLogs() {
   });
 }
 
-export async function deleteLoginLogs(ids: number[]) {
+export async function deleteLoginLogs(ids: number[], actor?: AuthenticatedUser) {
+  if (actor) {
+    assertSystemAdmin(actor);
+  }
   const db = await getDb();
   if (ids.length === 0) return;
   await db.delete(sysLoginLogs).where(inArray(sysLoginLogs.id, ids));
 }
 
-export async function clearLoginLogs() {
+export async function clearLoginLogs(actor?: AuthenticatedUser) {
+  if (actor) {
+    assertSystemAdmin(actor);
+  }
   const db = await getDb();
   await db.delete(sysLoginLogs);
+}
+
+export function assertCanInspectSystemLog(
+  logUserId: number | null | undefined,
+  actor?: AuthenticatedUser,
+): void {
+  if (!actor || isSystemAdmin(actor)) return;
+  if (!logUserId || logUserId !== actor.userId) {
+    throw new ForbiddenException(
+      "Only administrators can view other users' system log details",
+    );
+  }
 }
 
 function parseJsonSafe(raw: string | null | undefined): unknown {
@@ -364,7 +510,10 @@ function parseJsonSafe(raw: string | null | undefined): unknown {
   }
 }
 
-export async function getSystemLogDetail(id: number) {
+export async function getSystemLogDetail(
+  id: number,
+  actor?: AuthenticatedUser,
+) {
   const db = await getDb();
   const [log] = await db
     .select()
@@ -375,6 +524,8 @@ export async function getSystemLogDetail(id: number) {
   if (!log) {
     throw new NotFoundException("System log not found");
   }
+
+  assertCanInspectSystemLog(log.userId, actor);
 
   const [detail] = await db
     .select()

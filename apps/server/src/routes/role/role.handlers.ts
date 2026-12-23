@@ -27,7 +27,7 @@ route.openapi(routes.listRoles, async (c) => {
 
 // Register static sub-path before /roles/{id}
 route.openapi(routes.listRoleOptions, async (c) => {
-  const data = await roleService.listAllRoles();
+  const data = await roleService.listAllRoles(getAuthenticatedUser(c));
   return c.json({ data }, 200);
 });
 
@@ -38,6 +38,8 @@ route.openapi(routes.getRole, async (c) => {
 });
 
 route.openapi(routes.createRole, async (c) => {
+  const user = getAuthenticatedUser(c);
+  await assertButtonPermission(user, "system-role:add");
   const body = c.req.valid("json");
   const data = await roleService.createRole(body);
   c.header("Location", `/api/v1/roles/${data.id}`);
@@ -47,40 +49,41 @@ route.openapi(routes.createRole, async (c) => {
 route.openapi(routes.updateRole, async (c) => {
   const { id } = c.req.valid("param");
   const body = c.req.valid("json");
-  const data = await roleService.updateRole(
-    { id, ...body },
-    getAuthenticatedUser(c),
-  );
+  const user = getAuthenticatedUser(c);
+  await assertButtonPermission(user, "system-role:edit");
+  const data = await roleService.updateRole({ id, ...body }, user);
   return c.json({ data }, 200);
 });
 
 route.openapi(routes.deleteRole, async (c) => {
   const { id } = c.req.valid("param");
-  await roleService.deleteRole(id, getAuthenticatedUser(c));
+  const user = getAuthenticatedUser(c);
+  await assertButtonPermission(user, "system-role:delete");
+  await roleService.deleteRole(id, user);
   return c.body(null, 204);
 });
 
 route.openapi(routes.getRoleMenus, async (c) => {
   const { id } = c.req.valid("param");
-  const data = await roleService.getRoleMenuIds(id);
+  const user = getAuthenticatedUser(c);
+  await assertButtonPermission(user, "system-role:configure-permission");
+  const data = await roleService.getRoleMenuIds(id, user);
   return c.json({ data }, 200);
 });
 
 route.openapi(routes.saveRoleMenus, async (c) => {
   const { id } = c.req.valid("param");
   const body = c.req.valid("json");
-  await roleService.saveRoleMenu(
-    id,
-    body.menuIds,
-    body.homePageId,
-    getAuthenticatedUser(c),
-  );
+  const user = getAuthenticatedUser(c);
+  await assertButtonPermission(user, "system-role:save-permission");
+  await roleService.saveRoleMenu(id, body.menuIds, body.homePageId, user);
   return c.body(null, 204);
 });
 
 route.openapi(routes.getRoleApiPermissions, async (c) => {
   const { id } = c.req.valid("param");
-  const data = await roleService.getRoleApiPermissionIds(id);
+  const user = getAuthenticatedUser(c);
+  const data = await roleService.getRoleApiPermissionIds(id, user);
   return c.json({ data }, 200);
 });
 
@@ -100,7 +103,7 @@ route.openapi(routes.listApiPermissions, async (c) => {
 
 // Register static sub-path before /api-permissions/{id}
 route.openapi(routes.listApiPermissionRoles, async (c) => {
-  const data = await roleService.listApiPermissionRoles();
+  const data = await roleService.listApiPermissionRoles(getAuthenticatedUser(c));
   return c.json({ data }, 200);
 });
 

@@ -1,6 +1,10 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
 import { validatorParamsHook } from "../../common/validator";
 import { getAuthenticatedUser } from "../../middlewares/auth";
+import {
+  assertButtonPermission,
+  assertSystemAdmin,
+} from "../../middlewares/rbac";
 import * as monitorService from "../../service/monitor.service";
 import * as routes from "./monitor.routes";
 
@@ -21,7 +25,9 @@ route.openapi(routes.listOnlineUsers, async (c) => {
 
 route.openapi(routes.forceOffline, async (c) => {
   const { id } = c.req.valid("param");
-  await monitorService.forceOffline(id, getAuthenticatedUser(c));
+  const user = getAuthenticatedUser(c);
+  await assertButtonPermission(user, "online-user:force-logout");
+  await monitorService.forceOffline(id, user);
   return c.body(null, 204);
 });
 
@@ -41,12 +47,18 @@ route.openapi(routes.listLoginLogs, async (c) => {
 
 route.openapi(routes.batchDeleteLoginLogs, async (c) => {
   const body = c.req.valid("json");
-  await monitorService.deleteLoginLogs(body.ids);
+  const user = getAuthenticatedUser(c);
+  assertSystemAdmin(user);
+  await assertButtonPermission(user, "login-log:batch-delete");
+  await monitorService.deleteLoginLogs(body.ids, user);
   return c.body(null, 204);
 });
 
 route.openapi(routes.clearLoginLogs, async (c) => {
-  await monitorService.clearLoginLogs();
+  const user = getAuthenticatedUser(c);
+  assertSystemAdmin(user);
+  await assertButtonPermission(user, "login-log:clear");
+  await monitorService.clearLoginLogs(user);
   return c.body(null, 204);
 });
 
@@ -65,17 +77,25 @@ route.openapi(routes.listSystemLogs, async (c) => {
 
 route.openapi(routes.batchDeleteSystemLogs, async (c) => {
   const body = c.req.valid("json");
-  await monitorService.deleteSystemLogs(body.ids);
+  const user = getAuthenticatedUser(c);
+  assertSystemAdmin(user);
+  await assertButtonPermission(user, "system-log:batch-delete");
+  await monitorService.deleteSystemLogs(body.ids, user);
   return c.body(null, 204);
 });
 
 route.openapi(routes.clearSystemLogs, async (c) => {
-  await monitorService.clearSystemLogs();
+  const user = getAuthenticatedUser(c);
+  assertSystemAdmin(user);
+  await assertButtonPermission(user, "system-log:clear");
+  await monitorService.clearSystemLogs(user);
   return c.body(null, 204);
 });
 
 route.openapi(routes.getSystemLogDetail, async (c) => {
   const { id } = c.req.valid("param");
-  const data = await monitorService.getSystemLogDetail(id);
+  const user = getAuthenticatedUser(c);
+  await assertButtonPermission(user, "system-log:view");
+  const data = await monitorService.getSystemLogDetail(id, user);
   return c.json({ data }, 200);
 });

@@ -1,4 +1,14 @@
-import { eq, like, and, count, asc, desc, inArray, type SQL } from "drizzle-orm";
+import {
+  eq,
+  like,
+  and,
+  count,
+  asc,
+  desc,
+  inArray,
+  ne,
+  type SQL,
+} from "drizzle-orm";
 import type { MySql2Database } from "drizzle-orm/mysql2";
 import {
   BadRequestException,
@@ -163,7 +173,8 @@ async function getUserPageIds(
   return new Set(rows.map((row) => row.pageId));
 }
 
-export async function assertRolesAssignable(
+export async function assertRolesAssignableTx(
+  db: PermissionQueries,
   user: AuthenticatedUser,
   roleIds: number[],
   existingRoleIds?: readonly number[],
@@ -171,7 +182,6 @@ export async function assertRolesAssignable(
   const uniqueRoleIds = [...new Set(roleIds)];
   if (uniqueRoleIds.length === 0) return;
 
-  const db = await getDb();
   const roles = await db
     .select({ id: sysRoles.id, code: sysRoles.code })
     .from(sysRoles)
@@ -194,6 +204,15 @@ export async function assertRolesAssignable(
     user.userId,
     addedRoles.map((role) => role.id),
   );
+}
+
+export async function assertRolesAssignable(
+  user: AuthenticatedUser,
+  roleIds: number[],
+  existingRoleIds?: readonly number[],
+): Promise<void> {
+  const db = await getDb();
+  await assertRolesAssignableTx(db, user, roleIds, existingRoleIds);
 }
 
 async function assertRoleGrantsAssignable(
@@ -236,15 +255,88 @@ async function assertRoleGrantsAssignable(
   }
 }
 
-export async function listAllRoles() {
-  const db = await getDb();
-  return db
-    .select({ id: sysRoles.id, name: sysRoles.name })
-    .from(sysRoles)
-    .orderBy(desc(sysRoles.id));
+export function filterAssignableRoleOptions(
+  roles: ReadonlyArray<{ id: number; name: string; code: string }>,
+  actorPageIds: ReadonlySet<number>,
+  actorApiPermissionIds: ReadonlySet<number>,
+  rolePageIdsByRole: ReadonlyMap<number, ReadonlyArray<number>>,
+  roleApiPermissionIdsByRole: ReadonlyMap<number, ReadonlyArray<number>>,
+): Array<{ id: number; name: string }> {
+  return roles
+    .filter((role) => {
+      if (PROTECTED_ROLE_CODES.has(role.code)) return false;
+      const rolePages = rolePageIdsByRole.get(role.id) ?? [];
+      if (rolePages.some((pageId) => !actorPageIds.has(pageId))) return false;
+      const roleApis = roleApiPermissionIdsByRole.get(role.id) ?? [];
+      if (roleApis.some((apiId) => !actorApiPermissionIds.has(apiId))) {
+        return false;
+      }
+      return true;
+    })
+    .map(({ id, name }) => ({ id, name }));
 }
 
-export async function listApiPermissionRoles() {
+export async function listAllRoles(user?: AuthenticatedUser) {
+  const db = await getDb();
+  const roles = await db
+    .select({ id: sysRoles.id, name: sysRoles.name, code: sysRoles.code })
+    .from(sysRoles)
+    .orderBy(desc(sysRoles.id));
+
+  if (!user || isSystemAdmin(user)) {
+    return roles.map(({ id, name }) => ({ id, name }));
+  }
+
+  const candidateIds = roles
+    .filter((role) => !PROTECTED_ROLE_CODES.has(role.code))
+    .map((role) => role.id);
+  if (candidateIds.length === 0) return [];
+
+  const [
+    actorPageIds,
+    actorApiPermissionIds,
+    rolePageRows,
+    roleApiPermissionRows,
+  ] = await Promise.all([
+    getUserPageIds(db, user.userId),
+    getUserApiPermissionIds(db, user.userId),
+    db
+      .select({ roleId: sysRolePages.roleId, pageId: sysRolePages.pageId })
+      .from(sysRolePages)
+      .where(inArray(sysRolePages.roleId, candidateIds)),
+    db
+      .select({
+        roleId: sysRoleApiPermissions.roleId,
+        apiPermissionId: sysRoleApiPermissions.apiPermissionId,
+      })
+      .from(sysRoleApiPermissions)
+      .where(inArray(sysRoleApiPermissions.roleId, candidateIds)),
+  ]);
+
+  const rolePageMap = new Map<number, number[]>();
+  for (const row of rolePageRows) {
+    const list = rolePageMap.get(row.roleId) ?? [];
+    list.push(row.pageId);
+    rolePageMap.set(row.roleId, list);
+  }
+
+  const roleApiMap = new Map<number, number[]>();
+  for (const row of roleApiPermissionRows) {
+    const list = roleApiMap.get(row.roleId) ?? [];
+    list.push(row.apiPermissionId);
+    roleApiMap.set(row.roleId, list);
+  }
+
+  return filterAssignableRoleOptions(
+    roles,
+    actorPageIds,
+    actorApiPermissionIds,
+    rolePageMap,
+    roleApiMap,
+  );
+}
+
+export async function listApiPermissionRoles(user?: AuthenticatedUser) {
   const db = await getDb();
   const roles = await db
     .select({
@@ -255,7 +347,63 @@ export async function listApiPermissionRoles() {
     })
     .from(sysRoles)
     .orderBy(desc(sysRoles.id));
-  return roles.map((role) => ({ ...role, status: role.status ?? 0 }));
+  const mapped = roles.map((role) => ({ ...role, status: role.status ?? 0 }));
+  if (!user || isSystemAdmin(user)) {
+    return mapped;
+  }
+
+  const ownRoleCodes = new Set(user.roles);
+  const candidateRoles = mapped.filter(
+    (role) => !PROTECTED_ROLE_CODES.has(role.code) && !ownRoleCodes.has(role.code),
+  );
+  const candidateIds = candidateRoles.map((role) => role.id);
+  if (candidateIds.length === 0) return [];
+
+  const [
+    actorPageIds,
+    actorApiPermissionIds,
+    rolePageRows,
+    roleApiPermissionRows,
+  ] = await Promise.all([
+    getUserPageIds(db, user.userId),
+    getUserApiPermissionIds(db, user.userId),
+    db
+      .select({ roleId: sysRolePages.roleId, pageId: sysRolePages.pageId })
+      .from(sysRolePages)
+      .where(inArray(sysRolePages.roleId, candidateIds)),
+    db
+      .select({
+        roleId: sysRoleApiPermissions.roleId,
+        apiPermissionId: sysRoleApiPermissions.apiPermissionId,
+      })
+      .from(sysRoleApiPermissions)
+      .where(inArray(sysRoleApiPermissions.roleId, candidateIds)),
+  ]);
+
+  const rolePageMap = new Map<number, number[]>();
+  for (const row of rolePageRows) {
+    const list = rolePageMap.get(row.roleId) ?? [];
+    list.push(row.pageId);
+    rolePageMap.set(row.roleId, list);
+  }
+
+  const roleApiMap = new Map<number, number[]>();
+  for (const row of roleApiPermissionRows) {
+    const list = roleApiMap.get(row.roleId) ?? [];
+    list.push(row.apiPermissionId);
+    roleApiMap.set(row.roleId, list);
+  }
+
+  const assignableIds = new Set(
+    filterAssignableRoleOptions(
+      candidateRoles,
+      actorPageIds,
+      actorApiPermissionIds,
+      rolePageMap,
+      roleApiMap,
+    ).map((role) => role.id),
+  );
+  return candidateRoles.filter((role) => assignableIds.has(role.id));
 }
 
 export async function getRoleIdsByUserId(userId: number) {
@@ -423,15 +571,27 @@ export async function updateApiPermission(input: {
   return updated;
 }
 
-export async function getRoleMenuIds(roleId: number) {
+export async function getRoleMenuIds(
+  roleId: number,
+  user?: AuthenticatedUser,
+) {
   const db = await getDb();
   const [role] = await db
-    .select({ homePageId: sysRoles.homePageId })
+    .select({ code: sysRoles.code, homePageId: sysRoles.homePageId })
     .from(sysRoles)
     .where(eq(sysRoles.id, roleId))
     .limit(1);
   if (!role) {
     throw new NotFoundException("Role not found");
+  }
+
+  if (user && !isSystemAdmin(user)) {
+    if (PROTECTED_ROLE_CODES.has(role.code)) {
+      throw new ForbiddenException(
+        "Cannot inspect built-in system role permissions",
+      );
+    }
+    await assertRoleGrantsAssignable(db, user.userId, [roleId]);
   }
 
   const rows = await db
@@ -445,15 +605,27 @@ export async function getRoleMenuIds(roleId: number) {
   };
 }
 
-export async function getRoleApiPermissionIds(roleId: number) {
+export async function getRoleApiPermissionIds(
+  roleId: number,
+  user?: AuthenticatedUser,
+) {
   const db = await getDb();
   const [role] = await db
-    .select({ id: sysRoles.id })
+    .select({ id: sysRoles.id, code: sysRoles.code })
     .from(sysRoles)
     .where(eq(sysRoles.id, roleId))
     .limit(1);
   if (!role) {
     throw new NotFoundException("Role not found");
+  }
+
+  if (user && !isSystemAdmin(user)) {
+    if (PROTECTED_ROLE_CODES.has(role.code)) {
+      throw new ForbiddenException(
+        "Cannot inspect built-in system role permissions",
+      );
+    }
+    await assertRoleGrantsAssignable(db, user.userId, [roleId]);
   }
 
   const rows = await db
@@ -622,6 +794,11 @@ export async function updateRole(
     }
 
     if (!isSystemAdmin(user)) {
+      if (user.roles.includes(existing.code)) {
+        throw new ForbiddenException(
+          "Cannot modify a role assigned to your own account",
+        );
+      }
       await assertRoleGrantsAssignable(tx, user.userId, [id]);
     }
 
@@ -652,7 +829,49 @@ export async function deleteRole(id: number, user: AuthenticatedUser) {
     assertMutableRole(existing.code);
 
     if (!isSystemAdmin(user)) {
+      if (user.roles.includes(existing.code)) {
+        throw new ForbiddenException(
+          "Cannot delete a role assigned to your own account",
+        );
+      }
       await assertRoleGrantsAssignable(tx, user.userId, [id]);
+    }
+
+    const affectedRows = await tx
+      .select({ userId: sysUserRoles.userId })
+      .from(sysUserRoles)
+      .where(eq(sysUserRoles.roleId, id));
+    const affectedUserIds = [...new Set(affectedRows.map((row) => row.userId))];
+
+    if (!isSystemAdmin(user) && affectedUserIds.length > 0) {
+      const otherAssignments = await tx
+        .select({
+          userId: sysUserRoles.userId,
+          roleCode: sysRoles.code,
+        })
+        .from(sysUserRoles)
+        .innerJoin(sysRoles, eq(sysUserRoles.roleId, sysRoles.id))
+        .where(
+          and(
+            inArray(sysUserRoles.userId, affectedUserIds),
+            ne(sysUserRoles.roleId, id),
+          ),
+        );
+
+      if (otherAssignments.some((row) => row.roleCode === "admin")) {
+        throw new ForbiddenException(
+          "Cannot delete a role assigned to an administrator account",
+        );
+      }
+
+      const usersWithOtherRoles = new Set(
+        otherAssignments.map((row) => row.userId),
+      );
+      if (affectedUserIds.some((userId) => !usersWithOtherRoles.has(userId))) {
+        throw new ForbiddenException(
+          "Cannot delete a role that would reassign users to a built-in role",
+        );
+      }
     }
 
     await tx.delete(sysRolePages).where(eq(sysRolePages.roleId, id));
@@ -662,19 +881,21 @@ export async function deleteRole(id: number, user: AuthenticatedUser) {
     await tx.delete(sysUserRoles).where(eq(sysUserRoles.roleId, id));
     await tx.delete(sysRoles).where(eq(sysRoles.id, id));
 
-    await ensureFallbackRole(tx);
+    await ensureFallbackRole(tx, affectedUserIds);
   });
 }
 
-async function ensureFallbackRole(db: any) {
+async function ensureFallbackRole(db: any, candidateUserIds: readonly number[]) {
+  if (candidateUserIds.length === 0) return;
+
   const hasRoleRows = await db
     .select({ userId: sysUserRoles.userId })
-    .from(sysUserRoles);
-  const hasRoleIds = [...new Set(hasRoleRows.map((r: { userId: number }) => r.userId))];
-  const allUsers = await db.select({ id: sysUsers.id }).from(sysUsers);
-  const orphanUserIds = allUsers
-    .filter((u: { id: number }) => !hasRoleIds.includes(u.id))
-    .map((u: { id: number }) => u.id);
+    .from(sysUserRoles)
+    .where(inArray(sysUserRoles.userId, [...candidateUserIds]));
+  const hasRoleIds = new Set(
+    hasRoleRows.map((r: { userId: number }) => r.userId),
+  );
+  const orphanUserIds = candidateUserIds.filter((uid) => !hasRoleIds.has(uid));
   if (orphanUserIds.length === 0) return;
 
   const [commonRole] = await db
@@ -706,6 +927,15 @@ export async function saveRoleMenu(
       throw new NotFoundException("Role not found");
     }
     assertMutableRole(role.code);
+
+    if (!isSystemAdmin(user)) {
+      if (user.roles.includes(role.code)) {
+        throw new ForbiddenException(
+          "Cannot modify permissions of a role assigned to your own account",
+        );
+      }
+      await assertRoleGrantsAssignable(tx, user.userId, [id]);
+    }
 
     const rows = await tx
       .select({ pageId: sysRolePages.pageId })
@@ -789,10 +1019,23 @@ export async function saveRoleApiPermissions(
     if (!role) {
       throw new NotFoundException("Role not found");
     }
+    if (role.code === "admin") {
+      throw new ForbiddenException(
+        "Built-in administrator role always holds all API permissions",
+      );
+    }
     if (PROTECTED_ROLE_CODES.has(role.code) && !isSystemAdmin(user)) {
       throw new ForbiddenException(
         "Only administrators can update built-in role API permissions",
       );
+    }
+    if (!isSystemAdmin(user)) {
+      if (user.roles.includes(role.code)) {
+        throw new ForbiddenException(
+          "Cannot modify permissions of a role assigned to your own account",
+        );
+      }
+      await assertRoleGrantsAssignable(tx, user.userId, [id]);
     }
 
     const requestedIds = [...new Set(apiPermissionIds)];

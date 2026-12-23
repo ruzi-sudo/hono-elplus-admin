@@ -14,9 +14,30 @@ import {
 const APP_NAME = "HonoElplusAdmin";
 const AUTH_BASE_PATH = "/api/auth";
 const AUTH_EMAIL_DOMAIN = "auth.local";
-export const PASSWORD_MIN_LENGTH = 6;
+export const PASSWORD_MIN_LENGTH = 8;
+export const PASSWORD_LEGACY_MIN_LENGTH = 6;
 export const PASSWORD_MAX_LENGTH = 128;
 export const PASSWORD_HASH_ROUNDS = 10;
+export const PASSWORD_POLICY_MESSAGE =
+  "Password must be 8-128 chars using at least 2 types of letters, digits, or symbols";
+
+export function isStrongPassword(password: string): boolean {
+  if (
+    password.length < PASSWORD_MIN_LENGTH ||
+    password.length > PASSWORD_MAX_LENGTH
+  ) {
+    return false;
+  }
+  if (/[\s\u0000-\u001f\u007f]/.test(password)) {
+    return false;
+  }
+  let categories = 0;
+  if (/[a-z]/.test(password)) categories += 1;
+  if (/[A-Z]/.test(password)) categories += 1;
+  if (/[0-9]/.test(password)) categories += 1;
+  if (/[^A-Za-z0-9\s]/.test(password)) categories += 1;
+  return categories >= 2;
+}
 const SESSION_EXPIRES_IN_SECONDS = 604800;
 const SESSION_UPDATE_AGE_SECONDS = 86400;
 const AUTH_BASE_URL =
@@ -53,7 +74,7 @@ async function createAuth() {
     }),
     emailAndPassword: {
       enabled: true,
-      minPasswordLength: PASSWORD_MIN_LENGTH,
+      minPasswordLength: PASSWORD_LEGACY_MIN_LENGTH,
       maxPasswordLength: PASSWORD_MAX_LENGTH,
       password: {
         hash: (password) => bcrypt.hash(password, PASSWORD_HASH_ROUNDS),
@@ -74,7 +95,7 @@ async function createAuth() {
       updateAge: SESSION_UPDATE_AGE_SECONDS,
     },
     advanced: {
-      trustedProxyHeaders: true,
+      trustedProxyHeaders: process.env.TRUST_PROXY === "true",
     },
     plugins: [bearer()],
   });

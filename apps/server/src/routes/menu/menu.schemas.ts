@@ -4,6 +4,12 @@ import {
   IdDataSchema,
   positiveIntParam,
 } from "../../common/schemas";
+import {
+  isSafeComponentPath,
+  isSafeIconName,
+  isSafeInternalPath,
+  isSafeRouteName,
+} from "../../service/menu-validation";
 
 const optionalBinaryFlag = (description: string) =>
   z
@@ -30,17 +36,61 @@ export const CreateMenuBodySchema = z.object({
     .default(0)
     .describe("Menu type (0 menu, 1 button)"),
   title: z.string().trim().min(1).max(128).describe("Menu title or i18n key"),
-  name: z.string().max(128).optional().describe("Unique route name"),
-  path: z.string().max(255).optional().describe("Frontend route path"),
+  name: z
+    .string()
+    .max(128)
+    .refine(
+      isSafeRouteName,
+      "Route name must start with a letter and use alphanumeric, _ or -",
+    )
+    .optional()
+    .describe("Unique route name"),
+  path: z
+    .string()
+    .max(255)
+    .refine(
+      isSafeInternalPath,
+      "Route path must be an internal path starting with /",
+    )
+    .optional()
+    .describe("Frontend route path"),
   component: z
     .string()
     .max(255)
+    .refine(
+      isSafeComponentPath,
+      "Component path must start with layout/ or views/ and end with .vue or .tsx",
+    )
     .optional()
     .describe("Frontend view component path"),
   rank: z.coerce.number().int().optional().describe("Menu display order"),
-  redirect: z.string().max(255).optional().describe("Redirect target path"),
-  icon: z.string().max(64).optional().describe("Menu icon identifier"),
-  extraIcon: z.string().max(64).optional().describe("Secondary menu icon"),
+  redirect: z
+    .string()
+    .max(255)
+    .refine(
+      isSafeInternalPath,
+      "Redirect target must be an internal path starting with /",
+    )
+    .optional()
+    .describe("Redirect target path"),
+  icon: z
+    .string()
+    .max(64)
+    .refine(
+      isSafeIconName,
+      "Menu icon must be a valid icon identifier without HTML or URLs",
+    )
+    .optional()
+    .describe("Menu icon identifier"),
+  extraIcon: z
+    .string()
+    .max(64)
+    .refine(
+      isSafeIconName,
+      "Extra menu icon must be a valid icon identifier without HTML or URLs",
+    )
+    .optional()
+    .describe("Secondary menu icon"),
   enterTransition: z
     .string()
     .max(64)
@@ -54,6 +104,10 @@ export const CreateMenuBodySchema = z.object({
   activePath: z
     .string()
     .max(255)
+    .refine(
+      isSafeInternalPath,
+      "Active path must be an internal path starting with /",
+    )
     .optional()
     .describe("Highlighted sidebar menu path"),
   auths: z
@@ -116,6 +170,7 @@ export const RoleMenuOptionSchema = z.object({
   component: z.string().describe("Component path"),
   showLink: z.boolean().describe("Whether menu link is visible"),
   status: z.number().int().describe("Menu status (0 disabled, 1 enabled)"),
+  assignable: z.boolean().describe("Whether current user can assign it"),
 });
 
 export const AsyncRouteItemSchema = z.object({
@@ -146,6 +201,10 @@ export const AsyncRoutesDataSchema = z.object({
   forbiddenPaths: z
     .array(z.string())
     .describe("Active page paths denied to current user"),
+  roles: z.array(z.string()).describe("Current active role codes"),
+  permissions: z.array(z.string()).describe("Current button permissions"),
+  apiPermissions: z.array(z.string()).describe("Current API permission codes"),
+  homePath: z.string().describe("Resolved role landing route"),
 });
 
 export const ListMenusResponseSchema = createDataResponseSchema(

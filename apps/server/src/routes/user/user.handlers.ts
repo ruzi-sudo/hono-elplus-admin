@@ -13,32 +13,37 @@ export const route = new OpenAPIHono({
 
 route.openapi(routes.listUsers, async (c) => {
   const query = c.req.valid("query");
-  const { items, pagination } = await userService.listUsers({
-    q: query.q,
-    username: query.username,
-    email: query.email,
-    status: query.status,
-    sort: query.sort,
-    page: query.page,
-    limit: query.limit,
-  });
+  const user = getAuthenticatedUser(c);
+  const { items, pagination } = await userService.listUsers(
+    {
+      q: query.q,
+      username: query.username,
+      email: query.email,
+      status: query.status,
+      sort: query.sort,
+      page: query.page,
+      limit: query.limit,
+    },
+    user,
+  );
   return c.json({ data: items, pagination }, 200);
 });
 
 route.openapi(routes.getUser, async (c) => {
   const { id } = c.req.valid("param");
-  const data = await userService.getUserById(id);
+  const user = getAuthenticatedUser(c);
+  const data = await userService.getUserById(id, user);
   return c.json({ data }, 200);
 });
 
 route.openapi(routes.createUser, async (c) => {
   const body = c.req.valid("json");
+  const user = getAuthenticatedUser(c);
+  await assertButtonPermission(user, "system-user:add");
   if (body.roleIds !== undefined) {
-    const user = getAuthenticatedUser(c);
     await assertButtonPermission(user, "system-user:assign-role");
-    await roleService.assertRolesAssignable(user, body.roleIds);
   }
-  const data = await userService.createUser(body);
+  const data = await userService.createUser(body, user);
   c.header("Location", `/api/v1/users/${data.id}`);
   return c.json({ data }, 201);
 });
@@ -47,42 +52,37 @@ route.openapi(routes.updateUser, async (c) => {
   const { id } = c.req.valid("param");
   const body = c.req.valid("json");
   const user = getAuthenticatedUser(c);
-  let nextRoleIds = body.roleIds;
-  if (body.roleIds !== undefined) {
-    const existingRoleIds = await roleService.getRoleIdsByUserId(id);
-    const existingSet = new Set(existingRoleIds);
-    const requestedUnique = [...new Set(body.roleIds)];
-    const rolesChanged =
-      requestedUnique.length !== existingSet.size ||
-      requestedUnique.some((roleId) => !existingSet.has(roleId));
-    if (rolesChanged) {
-      await assertButtonPermission(user, "system-user:assign-role");
-      await roleService.assertRolesAssignable(
-        user,
-        requestedUnique,
-        existingRoleIds,
-      );
-      nextRoleIds = requestedUnique;
-    } else {
-      nextRoleIds = undefined;
-    }
+  const hasProfileFieldChanges =
+    body.username !== undefined ||
+    body.email !== undefined ||
+    body.status !== undefined ||
+    body.singleSession !== undefined ||
+    body.remark !== undefined;
+
+  if (hasProfileFieldChanges || body.roleIds === undefined) {
+    await assertButtonPermission(user, "system-user:edit");
   }
-  const data = await userService.updateUser(
-    { id, ...body, roleIds: nextRoleIds },
-    user,
-  );
+  if (body.roleIds !== undefined) {
+    await assertButtonPermission(user, "system-user:assign-role");
+  }
+
+  const data = await userService.updateUser({ id, ...body }, user);
   return c.json({ data }, 200);
 });
 
 route.openapi(routes.deleteUser, async (c) => {
   const { id } = c.req.valid("param");
-  await userService.deleteUser(id, getAuthenticatedUser(c));
+  const user = getAuthenticatedUser(c);
+  await assertButtonPermission(user, "system-user:delete");
+  await userService.deleteUser(id, user);
   return c.body(null, 204);
 });
 
 route.openapi(routes.batchDeleteUsers, async (c) => {
   const body = c.req.valid("json");
-  await userService.batchDeleteUser(body.ids, getAuthenticatedUser(c));
+  const user = getAuthenticatedUser(c);
+  await assertButtonPermission(user, "system-user:batch-delete");
+  await userService.batchDeleteUser(body.ids, user);
   return c.body(null, 204);
 });
 
@@ -90,6 +90,7 @@ route.openapi(routes.resetUserPassword, async (c) => {
   const { id } = c.req.valid("param");
   const body = c.req.valid("json");
   const user = getAuthenticatedUser(c);
+  await assertButtonPermission(user, "system-user:reset-password");
   await userService.assertCanManageUser(user, id, "reset-password");
   await authService.resetUserPassword(id, body.password);
   return c.body(null, 204);
@@ -97,7 +98,9 @@ route.openapi(routes.resetUserPassword, async (c) => {
 
 route.openapi(routes.listUserRoleIds, async (c) => {
   const { id } = c.req.valid("param");
-  await userService.getUserById(id);
+  const user = getAuthenticatedUser(c);
+  await assertButtonPermission(user, "system-user:assign-role");
+  await userService.getUserById(id, user);
   const data = await roleService.getRoleIdsByUserId(id);
   return c.json({ data }, 200);
 });
