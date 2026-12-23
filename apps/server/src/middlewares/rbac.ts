@@ -17,19 +17,29 @@ export function stripApiBasePath(path: string): string {
   return path.replace(/^\/api(?:\/v\d+)?(?=\/|$)/, "") || "/";
 }
 
+export function normalizeRbacMethod(method: string): string {
+  const upper = method.toUpperCase();
+  return upper === "HEAD" ? "GET" : upper;
+}
+
 export function resolveMatchedApiPath(c: Context): string | null {
-  const method = c.req.method.toUpperCase();
+  const method = normalizeRbacMethod(c.req.method);
   const routes = matchedRoutes(c);
   for (let index = routes.length - 1; index >= 0; index -= 1) {
     const candidate = routes[index];
+    const candidateMethod = candidate.method.toUpperCase();
     if (
-      candidate.method.toUpperCase() === method &&
-      !candidate.path.includes("*")
+      !candidate.path.includes("*") &&
+      (candidateMethod === method || candidateMethod === "ALL")
     ) {
       return stripApiBasePath(candidate.path);
     }
   }
   return null;
+}
+
+export function hasMatchedNonWildcardRoute(c: Context): boolean {
+  return matchedRoutes(c).some((candidate) => !candidate.path.includes("*"));
 }
 
 export function isSystemAdmin(user: AuthenticatedUser): boolean {
@@ -124,16 +134,28 @@ export async function assertApiPermission(
   }
 }
 
-export function requireApiPermission() {
+export function requireApiPermission(
+  checkPermission: (
+    user: AuthenticatedUser,
+    method: string,
+    path: string,
+  ) => Promise<void> = assertApiPermission,
+) {
   return async (c: Context, next: Next) => {
     const user = getAuthenticatedUser(c);
-    const method = c.req.method.toUpperCase();
+    const method = normalizeRbacMethod(c.req.method);
     const matchedPath = resolveMatchedApiPath(c);
     if (!matchedPath) {
+      if (hasMatchedNonWildcardRoute(c)) {
+        const requestPath = stripApiBasePath(new URL(c.req.url).pathname);
+        throw new ForbiddenException(
+          `Missing API permission: ${method} ${requestPath}`,
+        );
+      }
       await next();
       return;
     }
-    await assertApiPermission(user, method, matchedPath);
+    await checkPermission(user, method, matchedPath);
     await next();
   };
 }

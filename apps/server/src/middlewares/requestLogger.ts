@@ -71,17 +71,20 @@ function formatPayloadText(raw: string, contentType: string): string {
       const parsed = JSON.parse(raw);
       return truncateForLog(JSON.stringify(redactSensitiveData(parsed)));
     } catch {
-      return truncateForLog(raw);
+      return "[unparseable JSON omitted]";
     }
   }
   if (contentType.includes("x-www-form-urlencoded")) {
     return truncateForLog(JSON.stringify(redactFormEncoded(raw)));
   }
   if (contentType.startsWith("text/plain")) {
-    return truncateForLog(raw);
+    return "[text/plain omitted]";
   }
   return `[${contentType.split(";")[0] || "binary"} omitted]`;
 }
+
+const REDACTED_BODY_PATH_PATTERN =
+  /(?:^|\/)(?:docs\/login|password)(?:$|\/)/i;
 
 async function readRequestParams(c: Context, url: URL): Promise<string> {
   const queryEntries = Object.fromEntries(url.searchParams.entries());
@@ -91,7 +94,9 @@ async function readRequestParams(c: Context, url: URL): Promise<string> {
   let bodyValue: unknown = undefined;
 
   if (c.req.method !== "GET" && c.req.method !== "HEAD") {
-    if (contentType.startsWith("multipart/form-data")) {
+    if (REDACTED_BODY_PATH_PATTERN.test(url.pathname)) {
+      bodyValue = "[sensitive body redacted]";
+    } else if (contentType.startsWith("multipart/form-data")) {
       bodyValue = "[multipart/form-data omitted]";
     } else {
       const contentLength = Number(c.req.header("content-length"));
@@ -106,7 +111,7 @@ async function readRequestParams(c: Context, url: URL): Promise<string> {
             } else if (contentType.includes("x-www-form-urlencoded")) {
               bodyValue = redactFormEncoded(raw);
             } else {
-              bodyValue = truncateForLog(raw);
+              bodyValue = `[${contentType.split(";")[0] || "raw"} body omitted]`;
             }
           }
         } catch {
@@ -177,8 +182,10 @@ export async function requestLoggerMiddleware(c: Context, next: Next) {
   const url = new URL(c.req.url);
   const method = c.req.method;
   const pathname = url.pathname;
-  const requestId =
-    c.req.header("x-request-id")?.trim() || randomUUID().slice(0, 8);
+  const rawRequestId = c.req.header("x-request-id")?.trim() || "";
+  const requestId = /^[A-Za-z0-9._-]{1,64}$/.test(rawRequestId)
+    ? rawRequestId
+    : randomUUID().slice(0, 8);
   const paramsText = await readRequestParams(c, url);
 
   console.log(

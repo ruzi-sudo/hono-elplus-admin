@@ -68,7 +68,39 @@ function firstHeaderIp(value: string | undefined, publicOnly = false): string {
 }
 
 /**
- * 获取请求方 IP。
+ * 获取用于限流等安全决策的请求方 IP。
+ *
+ * 绝不信任客户端自报的 X-Client-Public-IP；仅在显式配置 TRUST_PROXY=true 时
+ * 读取反向代理头，否则严格使用底层 socket.remoteAddress。
+ */
+export function getRateLimitIp(c: Context): string {
+  const trustedProxy = process.env.TRUST_PROXY === "true";
+  const remoteIp = normalizeIp(
+    (c.env as IncomingBindings | undefined)?.incoming?.socket?.remoteAddress,
+  );
+
+  if (trustedProxy) {
+    const forwardedPublicIp = firstHeaderIp(
+      c.req.header("x-forwarded-for"),
+      true,
+    );
+    if (forwardedPublicIp) return forwardedPublicIp;
+
+    const forwardedIp = firstHeaderIp(c.req.header("x-forwarded-for"));
+    if (forwardedIp) return forwardedIp;
+
+    const proxyIp =
+      normalizeIp(c.req.header("cf-connecting-ip")) ||
+      normalizeIp(c.req.header("true-client-ip")) ||
+      normalizeIp(c.req.header("x-real-ip"));
+    if (proxyIp) return proxyIp;
+  }
+
+  return remoteIp || "127.0.0.1";
+}
+
+/**
+ * 获取请求方 IP（仅用于审计/归属地展示，切勿用于限流或访问控制决策）。
  *
  * 直连部署不信任客户端可伪造的 X-Forwarded-For，仅接受浏览器通过公网 IP
  * 服务探测后发送的 X-Client-Public-IP；反向代理部署需显式设置 TRUST_PROXY=true。
@@ -84,7 +116,6 @@ export function getClientIp(c: Context): string {
 
   if (trustedProxy) {
     if (forwardedPublicIp) return forwardedPublicIp;
-    if (publicIp && isPublicIp(publicIp)) return publicIp;
     if (forwardedIp) return forwardedIp;
 
     const proxyIp =

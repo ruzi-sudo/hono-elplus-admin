@@ -54,6 +54,33 @@ export function redactHeaders(
   );
 }
 
+export function shouldOmitResponseBody(
+  method: string,
+  statusCode: number,
+): boolean {
+  const upper = method.toUpperCase();
+  return statusCode < 400 && (upper === "GET" || upper === "HEAD");
+}
+
+export function sanitizeLoggedResponseBody(
+  method: string,
+  statusCode: number,
+  rawResponseBody: string | null,
+): string | null {
+  if (shouldOmitResponseBody(method, statusCode)) {
+    return "[read response body omitted]";
+  }
+  if (!rawResponseBody) return null;
+  if (Buffer.byteLength(rawResponseBody, "utf8") > MAX_LOGGED_JSON_BODY_BYTES) {
+    return "[response body omitted because it exceeds the log limit]";
+  }
+  try {
+    return JSON.stringify(redactSensitiveFields(JSON.parse(rawResponseBody)));
+  } catch {
+    return rawResponseBody;
+  }
+}
+
 async function getSafeRequestBody(c: Context): Promise<string | null> {
   const contentType = c.req.header("content-type")?.toLowerCase() || "";
   if (contentType.startsWith("multipart/form-data")) {
@@ -153,16 +180,16 @@ export async function systemLogMiddleware(c: Context, next: Next) {
 
   let responseBody: string | null = null;
   try {
-    const resClone = c.res.clone();
-    const rawResponseBody = await resClone.text().catch(() => null);
-    if (rawResponseBody) {
-      try {
-        responseBody = JSON.stringify(
-          redactSensitiveFields(JSON.parse(rawResponseBody)),
-        );
-      } catch {
-        responseBody = rawResponseBody;
-      }
+    if (shouldOmitResponseBody(c.req.method, c.res.status)) {
+      responseBody = "[read response body omitted]";
+    } else {
+      const resClone = c.res.clone();
+      const rawResponseBody = await resClone.text().catch(() => null);
+      responseBody = sanitizeLoggedResponseBody(
+        c.req.method,
+        c.res.status,
+        rawResponseBody,
+      );
     }
   } catch {
     /* ignore */

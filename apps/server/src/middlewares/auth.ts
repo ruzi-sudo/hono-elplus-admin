@@ -3,8 +3,19 @@ import { and, asc, eq } from "drizzle-orm";
 import { getAuth } from "../auth";
 import { UnauthorizedException } from "../common/exception";
 import { getDb } from "../db";
-import { sysRoles, sysUserRoles, sysUsers } from "../db/schema";
-import { isAccessTokenOnline } from "@hono-elplus-admin/redis";
+import {
+  sysOnlineUsers,
+  sysRoles,
+  sysUserRoles,
+  sysUsers,
+} from "../db/schema";
+import {
+  getOnlineUserIdByAccessToken,
+  getRevokedTokenReason,
+  isAccessTokenOnline,
+  removeUserCredentialByOnlineUserId,
+} from "@hono-elplus-admin/redis";
+import { resolveRevokedSessionMessage } from "../service/online-session";
 
 export interface AuthenticatedUser {
   userId: number;
@@ -20,6 +31,20 @@ export function getAuthenticatedUser(c: Context): AuthenticatedUser {
   return user;
 }
 
+async function cleanupInvalidAccessToken(token: string): Promise<void> {
+  try {
+    const onlineUserId = await getOnlineUserIdByAccessToken(token);
+    if (!onlineUserId) return;
+    const db = await getDb();
+    await db
+      .delete(sysOnlineUsers)
+      .where(eq(sysOnlineUsers.id, onlineUserId));
+    await removeUserCredentialByOnlineUserId(onlineUserId);
+  } catch {
+    /* best-effort stale session cleanup */
+  }
+}
+
 export async function authMiddleware(c: Context, next: Next) {
   const authHeader = c.req.header("Authorization");
   if (!authHeader || !authHeader.startsWith("Bearer ")) {
@@ -27,21 +52,30 @@ export async function authMiddleware(c: Context, next: Next) {
   }
 
   const token = authHeader.slice(7).trim();
-  if (!token || !(await isAccessTokenOnline(token))) {
+  if (!token) {
     throw new UnauthorizedException("Session expired, please sign in again");
+  }
+
+  if (!(await isAccessTokenOnline(token))) {
+    const reason = await getRevokedTokenReason(token);
+    throw new UnauthorizedException(resolveRevokedSessionMessage(reason));
   }
 
   try {
     const auth = await getAuth(c.req.raw);
     const authSession = await auth.api.getSession({
-      headers: c.req.raw.headers,
+      headers: new Headers({
+        Authorization: `Bearer ${token}`,
+      }),
     });
     if (!authSession) {
+      await cleanupInvalidAccessToken(token);
       throw new UnauthorizedException("Session expired, please sign in again");
     }
 
     const legacyUserId = Number(authSession.user.legacyUserId);
     if (!Number.isSafeInteger(legacyUserId) || legacyUserId <= 0) {
+      await cleanupInvalidAccessToken(token);
       throw new UnauthorizedException("Account is not linked to a user");
     }
 
@@ -57,6 +91,7 @@ export async function authMiddleware(c: Context, next: Next) {
       .limit(1);
 
     if (!businessUser || businessUser.status !== 1) {
+      await cleanupInvalidAccessToken(token);
       throw new UnauthorizedException("Account does not exist or is disabled");
     }
 
