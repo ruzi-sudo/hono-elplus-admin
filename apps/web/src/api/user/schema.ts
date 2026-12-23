@@ -17,7 +17,7 @@ export type RegisterRequest = {
 };
 
 export type RefreshTokenRequest = {
-  refreshToken: string;
+  refreshToken?: string;
 };
 
 export type LoginResult = {
@@ -34,6 +34,11 @@ export type LoginResult = {
 export type UserResult = Result<LoginResult>;
 
 export type RefreshTokenResult = Result<{
+  username: string;
+  roles: string[];
+  permissions: string[];
+  apiPermissions: string[];
+  homePath: string;
   accessToken: string;
   refreshToken: string;
   expires: string;

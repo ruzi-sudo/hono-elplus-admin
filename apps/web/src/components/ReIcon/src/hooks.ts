@@ -3,67 +3,46 @@ import { normalizeOfflineIconName } from "./normalizeIconName";
 import { h, defineComponent, type Component } from "vue";
 import { FontIcon, IconifyIconOffline } from "../index";
 
-const ifReg = /^IF-/;
-const svgReg = /^\s*<svg[\s>]/;
-const svgCache = new Map<string, string>();
-const imgReg = /^(https?:\/\/|\/\/|data:image\/)/;
+const ifReg = /^IF-([A-Za-z0-9_-]+)(?: ([A-Za-z0-9_-]+))?$/;
+const safeIconNameReg = /^[A-Za-z0-9][A-Za-z0-9:/_-]*$/;
 
 /**
- * 支持 `iconfont`、`SVG` 字符串、`SVG` 函数组件、图片 `URL` 以及 `iconify` 中所有的图标
- * @see 点击查看文档图标篇 {@link https://pure-admin.cn/pages/icon/}
+ * 支持 `iconfont`、SVG 函数组件以及 `iconify` 图标。
+ * 为防范 XSS，禁止将原始 `<svg>` HTML 字符串或外部图片 URL 注入 DOM。
  * @param icon 必传 图标
  * @param attrs 可选 iconType 属性
  * @returns Component
  */
 export function useRenderIcon(icon: any, attrs?: iconType): Component {
-  if (typeof icon === "string" && svgReg.test(icon)) {
-    // SVG 字符串
-    let cleanedSvg = svgCache.get(icon);
-    if (cleanedSvg === undefined) {
-      if (svgCache.size > 200) svgCache.clear();
-      cleanedSvg = icon.replace(
-        /<svg([^>]*)>/,
-        (_, a) => `<svg${a.replace(/\s*(width|height)="[^"]*"/g, "")}>`,
-      );
-      svgCache.set(icon, cleanedSvg);
+  if (typeof icon === "string") {
+    const trimmed = icon.trim();
+    const ifMatch = ifReg.exec(trimmed);
+    if (ifMatch) {
+      const iconName = ifMatch[1];
+      const iconType = ifMatch[2] ?? iconName;
+      return defineComponent({
+        name: "FontIcon",
+        render() {
+          return h(FontIcon, {
+            icon: iconName,
+            iconType,
+            ...attrs,
+          });
+        },
+      });
     }
+    if (!trimmed || trimmed.includes("://") || !safeIconNameReg.test(trimmed)) {
+      return defineComponent({
+        name: "EmptyIcon",
+        render: () => null,
+      });
+    }
+    // Iconify 使用 `prefix:name`，同时兼容接口返回的 `prefix/name`。
     return defineComponent({
-      name: "SvgRawIcon",
-      render: () =>
-        h("span", {
-          class: "svg-raw-icon",
-          innerHTML: cleanedSvg,
-          ...attrs,
-        }),
-    });
-  } else if (typeof icon === "string" && imgReg.test(icon)) {
-    // 图片 URL
-    return defineComponent({
-      name: "ImgIcon",
-      render: () =>
-        h("img", {
-          src: icon,
-          style: {
-            width: "18px",
-            height: "18px",
-            minWidth: "18px",
-            objectFit: "contain",
-          },
-          ...attrs,
-        }),
-    });
-  } else if (ifReg.test(icon)) {
-    // iconfont
-    const name = icon.split(ifReg)[1];
-    const spaceIdx = name.indexOf(" ");
-    const iconName = spaceIdx === -1 ? name : name.slice(0, spaceIdx);
-    const iconType = spaceIdx === -1 ? name : name.slice(spaceIdx + 1);
-    return defineComponent({
-      name: "FontIcon",
+      name: "Icon",
       render() {
-        return h(FontIcon, {
-          icon: iconName,
-          iconType,
+        return h(IconifyIconOffline, {
+          icon: normalizeOfflineIconName(trimmed),
           ...attrs,
         });
       },
@@ -71,7 +50,7 @@ export function useRenderIcon(icon: any, attrs?: iconType): Component {
   } else if (typeof icon === "function" || typeof icon?.render === "function") {
     // SVG 函数组件
     return attrs ? h(icon, { ...attrs }) : icon;
-  } else if (typeof icon === "object") {
+  } else if (icon && typeof icon === "object") {
     return defineComponent({
       name: "OfflineIcon",
       render() {
@@ -82,16 +61,9 @@ export function useRenderIcon(icon: any, attrs?: iconType): Component {
       },
     });
   } else {
-    // Iconify 使用 `prefix:name`，同时兼容接口返回的 `prefix/name`。
     return defineComponent({
-      name: "Icon",
-      render() {
-        if (!icon) return;
-        return h(IconifyIconOffline, {
-          icon: normalizeOfflineIconName(icon),
-          ...attrs,
-        });
-      },
+      name: "EmptyIcon",
+      render: () => null,
     });
   }
 }

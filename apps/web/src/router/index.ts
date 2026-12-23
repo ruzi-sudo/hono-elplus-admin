@@ -35,6 +35,7 @@ import {
 import {
   type DataInfo,
   userKey,
+  hasApiPerms,
   removeToken,
   multipleTabsKey,
 } from "@/utils/auth";
@@ -228,6 +229,10 @@ router.beforeEach(async (to: ToRouteType, _from) => {
     });
   }
 
+  // 个人中心需要具备 api:mine:get 权限
+  if (to.path === "/account-settings" && !hasApiPerms("api:mine:get")) {
+    return { path: "/error/403" };
+  }
   // 无权限跳转403页面
   if (to.meta?.roles && !isOneOfArray(to.meta?.roles, userInfo?.roles)) {
     return { path: "/error/403" };

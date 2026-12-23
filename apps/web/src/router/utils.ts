@@ -18,7 +18,7 @@ import {
 } from "@pureadmin/utils";
 import { getConfig } from "@/config";
 import { buildHierarchyTree } from "@/utils/tree";
-import { userKey, type DataInfo } from "@/utils/auth";
+import { userKey, syncUserAuthState, type DataInfo } from "@/utils/auth";
 import { type menuType, routerArrays } from "@/layout/types";
 import { useMultiTagsStoreHook } from "@/store/modules/multiTags";
 import { usePermissionStoreHook } from "@/store/modules/permission";
@@ -265,6 +265,7 @@ function initRouter() {
       }
 
       const { data } = await getAsyncRoutes();
+      syncUserAuthState(data ?? {});
       const routes = Array.isArray(data?.routes) ? data.routes : [];
       const forbiddenPaths = Array.isArray(data?.forbiddenPaths)
         ? data.forbiddenPaths
@@ -277,6 +278,7 @@ function initRouter() {
     }
 
     const { data } = await getAsyncRoutes();
+    syncUserAuthState(data ?? {});
     const routes = Array.isArray(data?.routes) ? data.routes : [];
     const forbiddenPaths = Array.isArray(data?.forbiddenPaths)
       ? data.forbiddenPaths

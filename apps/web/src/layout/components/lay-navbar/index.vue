@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { computed } from "vue";
+import { hasApiPerms } from "@/utils/auth";
 import { useNav } from "@/layout/hooks/useNav";
 import LaySearch from "../lay-search/index.vue";
 import LayNavMix from "../lay-sidebar/NavMix.vue";
@@ -28,7 +30,9 @@ const {
   getDropdownItemClass,
 } = useNav();
 
-const { t, locale, translationCh, translationEn } = useTranslationLang();
+const { t, locale, translationCh, translationTw, translationEn } =
+  useTranslationLang();
+const canOpenAccountSettings = computed(() => hasApiPerms("api:mine:get"));
 </script>
 
 <template>
@@ -72,6 +76,21 @@ const { t, locale, translationCh, translationEn } = useTranslationLang();
               简体中文
             </el-dropdown-item>
             <el-dropdown-item
+              :style="getDropdownItemStyle(locale, 'zh-TW')"
+              :class="[
+                'dark:text-white!',
+                getDropdownItemClass(locale, 'zh-TW'),
+              ]"
+              @click="translationTw"
+            >
+              <IconifyIconOffline
+                v-show="locale === 'zh-TW'"
+                class="check-zh"
+                :icon="Check"
+              />
+              繁體中文
+            </el-dropdown-item>
+            <el-dropdown-item
               :style="getDropdownItemStyle(locale, 'en')"
               :class="['dark:text-white!', getDropdownItemClass(locale, 'en')]"
               @click="translationEn"
@@ -96,7 +115,10 @@ const { t, locale, translationCh, translationEn } = useTranslationLang();
         </span>
         <template #dropdown>
           <el-dropdown-menu class="logout">
-            <el-dropdown-item @click="toAccountSettings">
+            <el-dropdown-item
+              v-if="canOpenAccountSettings"
+              @click="toAccountSettings"
+            >
               <IconifyIconOffline
                 :icon="AccountSettingsIcon"
                 style="margin: 5px"

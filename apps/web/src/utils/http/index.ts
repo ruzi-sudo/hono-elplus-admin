@@ -20,6 +20,7 @@ import { getClientPublicIp } from "./public-ip";
 const defaultConfig: AxiosRequestConfig = {
   // 请求超时时间
   timeout: 10000,
+  withCredentials: true,
   headers: {
     Accept: "application/json, text/plain, */*",
     "Content-Type": "application/json",
@@ -127,18 +128,15 @@ class PureHttp {
                   !Number.isFinite(expiresAt) ||
                   expiresAt - now <= 0;
                 if (expired) {
-                  if (!data.refreshToken) {
-                    PureHttp.redirectToLogin();
-                    reject(
-                      new Error(transformI18n($t("login.pureLoginExpired"))),
-                    );
-                    return;
-                  }
                   if (!PureHttp.isRefreshing) {
                     PureHttp.isRefreshing = true;
-                    // token过期刷新
+                    // token过期刷新（刷新令牌由 HttpOnly Cookie 自动携带）
                     useUserStoreHook()
-                      .handRefreshToken({ refreshToken: data.refreshToken })
+                      .handRefreshToken(
+                        data.refreshToken
+                          ? { refreshToken: data.refreshToken }
+                          : {},
+                      )
                       .then((res) => {
                         const token = res.data.accessToken;
                         const pending = PureHttp.requests.splice(
@@ -149,7 +147,14 @@ class PureHttp {
                       })
                       .catch((err) => {
                         PureHttp.rejectPendingRequests(err);
-                        PureHttp.redirectToLogin();
+                        const errMessage =
+                          err &&
+                          typeof err === "object" &&
+                          "message" in err &&
+                          typeof err.message === "string"
+                            ? err.message
+                            : undefined;
+                        PureHttp.redirectToLogin(errMessage);
                       })
                       .finally(() => {
                         PureHttp.isRefreshing = false;
@@ -214,8 +219,12 @@ class PureHttp {
               : undefined;
           const requestUrl = $error.config?.url || "";
           const isSignInRequest = requestUrl.endsWith("/api/v1/auth/sessions");
+          const isSignOutRequest = requestUrl.endsWith(
+            "/api/v1/auth/sessions/current",
+          );
           if (
             !isSignInRequest &&
+            !isSignOutRequest &&
             ($error.response.status === 401 || errorCode === 401)
           ) {
             PureHttp.redirectToLogin(errorMessage);

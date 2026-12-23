@@ -35,6 +35,7 @@ export type UserListItem = {
   username: string;
   email: string;
   status: number;
+  singleSession: number;
   roleIds: number[];
   roles: string[];
   remark: string;
@@ -46,6 +47,7 @@ export type CreateUserRequest = {
   password: string;
   email: string;
   status?: number;
+  singleSession?: number;
   roleIds?: number[];
   remark?: string;
 };
@@ -55,6 +57,7 @@ export type UpdateUserRequest = {
   username?: string;
   email?: string;
   status?: number;
+  singleSession?: number;
   roleIds?: number[];
   remark?: string;
 };
@@ -185,6 +188,7 @@ export type RoleMenuItem = {
   component: string;
   showLink?: boolean;
   status: number;
+  assignable?: boolean;
   children?: RoleMenuItem[];
 };
 

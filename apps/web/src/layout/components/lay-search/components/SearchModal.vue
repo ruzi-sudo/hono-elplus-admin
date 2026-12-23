@@ -12,6 +12,8 @@ import type { optionsItem, dragItem } from "../types";
 import { ref, computed, shallowRef, watch } from "vue";
 import { useDebounceFn, onKeyStroke } from "@vueuse/core";
 import { usePermissionStoreHook } from "@/store/modules/permission";
+import { useUserStoreHook } from "@/store/modules/user";
+import { getSearchStorageKeys } from "@/utils/auth";
 import { cloneDeep, isAllEmpty, storageLocal } from "@pureadmin/utils";
 import SearchIcon from "~icons/ri/search-line";
 
@@ -33,8 +35,9 @@ const { t, locale } = useI18n();
 
 const HISTORY_TYPE = "history";
 const COLLECT_TYPE = "collect";
-const LOCALEHISTORYKEY = "menu-search-history";
-const LOCALECOLLECTKEY = "menu-search-collect";
+const searchStorageKeys = computed(() =>
+  getSearchStorageKeys(useUserStoreHook().username),
+);
 
 const keyword = ref("");
 const resultRef = ref();
@@ -120,7 +123,7 @@ function search() {
       ? transformI18n(menu.meta?.title)
           .toLocaleLowerCase()
           .includes(keyword.value.toLocaleLowerCase().trim()) ||
-        (locale.value === "zh" &&
+        ((locale.value === "zh" || locale.value === "zh-TW") &&
           !isAllEmpty(
             match(
               transformI18n(menu.meta?.title).toLocaleLowerCase(),
@@ -202,7 +205,10 @@ function handleEnter() {
 
 /** 删除历史记录 */
 function handleDelete(item) {
-  const key = item.type === HISTORY_TYPE ? LOCALEHISTORYKEY : LOCALECOLLECTKEY;
+  const key =
+    item.type === HISTORY_TYPE
+      ? searchStorageKeys.value.historyKey
+      : searchStorageKeys.value.collectKey;
   let list = getStorageItem(key);
   list = list.filter((listItem) => listItem.path !== item.path);
   setStorageItem(key, list);
@@ -211,28 +217,30 @@ function handleDelete(item) {
 
 /** 收藏历史记录 */
 function handleCollect(item) {
-  let searchHistoryList = getStorageItem(LOCALEHISTORYKEY);
-  let searchCollectList = getStorageItem(LOCALECOLLECTKEY);
+  const { historyKey, collectKey } = searchStorageKeys.value;
+  let searchHistoryList = getStorageItem(historyKey);
+  let searchCollectList = getStorageItem(collectKey);
   searchHistoryList = searchHistoryList.filter(
     (historyItem) => historyItem.path !== item.path,
   );
-  setStorageItem(LOCALEHISTORYKEY, searchHistoryList);
+  setStorageItem(historyKey, searchHistoryList);
   if (
     !searchCollectList.some((collectItem) => collectItem.path === item.path)
   ) {
     searchCollectList.unshift({ ...item, type: COLLECT_TYPE });
-    setStorageItem(LOCALECOLLECTKEY, searchCollectList);
+    setStorageItem(collectKey, searchCollectList);
   }
   getHistory();
 }
 
 /** 存储搜索记录 */
 function saveHistory() {
+  const { historyKey, collectKey } = searchStorageKeys.value;
   const { path, meta } = resultOptions.value.find(
     (item) => item.path === activePath.value,
   );
-  const searchHistoryList = getStorageItem(LOCALEHISTORYKEY);
-  const searchCollectList = getStorageItem(LOCALECOLLECTKEY);
+  const searchHistoryList = getStorageItem(historyKey);
+  const searchCollectList = getStorageItem(collectKey);
   const isCollected = searchCollectList.some((item) => item.path === path);
   const existingIndex = searchHistoryList.findIndex(
     (item) => item.path === path,
@@ -241,40 +249,50 @@ function saveHistory() {
     if (existingIndex !== -1) searchHistoryList.splice(existingIndex, 1);
     if (searchHistoryList.length >= historyNum) searchHistoryList.pop();
     searchHistoryList.unshift({ path, meta, type: HISTORY_TYPE });
-    storageLocal().setItem(LOCALEHISTORYKEY, searchHistoryList);
+    storageLocal().setItem(historyKey, searchHistoryList);
   }
 }
 
 /** 更新存储的搜索记录 */
 function updateHistory() {
-  let searchHistoryList = getStorageItem(LOCALEHISTORYKEY);
+  const { historyKey } = searchStorageKeys.value;
+  let searchHistoryList = getStorageItem(historyKey);
   const historyIndex = searchHistoryList.findIndex(
     (item) => item.path === historyPath.value,
   );
   if (historyIndex !== -1) {
     const [historyItem] = searchHistoryList.splice(historyIndex, 1);
     searchHistoryList.unshift(historyItem);
-    setStorageItem(LOCALEHISTORYKEY, searchHistoryList);
+    setStorageItem(historyKey, searchHistoryList);
   }
 }
 
-/** 获取本地历史记录 */
+/** 获取本地历史记录（仅保留当前账号有权限访问的菜单路径） */
 function getHistory() {
-  const searchHistoryList = getStorageItem(LOCALEHISTORYKEY);
-  const searchCollectList = getStorageItem(LOCALECOLLECTKEY);
+  const { historyKey, collectKey } = searchStorageKeys.value;
+  const allowedPaths = new Set(
+    flatTree(menusData.value).map((menu) => menu.path),
+  );
+  const searchHistoryList = getStorageItem(historyKey).filter((item) =>
+    allowedPaths.has(item.path),
+  );
+  const searchCollectList = getStorageItem(collectKey).filter((item) =>
+    allowedPaths.has(item.path),
+  );
   historyOptions.value = [...searchHistoryList, ...searchCollectList];
   historyPath.value = historyOptions.value[0]?.path;
 }
 
 /** 拖拽改变收藏顺序 */
 function handleDrag(item: dragItem) {
-  const searchCollectList = getStorageItem(LOCALECOLLECTKEY);
+  const { historyKey, collectKey } = searchStorageKeys.value;
+  const searchCollectList = getStorageItem(collectKey);
   const [reorderedItem] = searchCollectList.splice(item.oldIndex, 1);
   searchCollectList.splice(item.newIndex, 0, reorderedItem);
-  storageLocal().setItem(LOCALECOLLECTKEY, searchCollectList);
+  storageLocal().setItem(collectKey, searchCollectList);
   historyOptions.value = [
-    ...getStorageItem(LOCALEHISTORYKEY),
-    ...getStorageItem(LOCALECOLLECTKEY),
+    ...getStorageItem(historyKey),
+    ...getStorageItem(collectKey),
   ];
   historyPath.value = reorderedItem.path;
 }
