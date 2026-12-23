@@ -1,4 +1,15 @@
-import { eq, like, and, count, asc, desc, inArray, type SQL } from "drizzle-orm";
+import {
+  eq,
+  like,
+  and,
+  count,
+  asc,
+  desc,
+  gte,
+  lte,
+  inArray,
+  type SQL,
+} from "drizzle-orm";
 import { NotFoundException } from "../common/exception";
 import { buildPagination, toIsoTimestamp } from "../common/schemas";
 import { getDb } from "../db";
@@ -74,6 +85,8 @@ export async function listOnlineUsers(params: {
 export async function listLoginLogs(params: {
   username?: string;
   status?: number;
+  startTime?: string;
+  endTime?: string;
   page: number;
   limit: number;
   sort?: string;
@@ -87,6 +100,12 @@ export async function listLoginLogs(params: {
   }
   if (params.status !== undefined && params.status !== null) {
     conditions.push(eq(sysLoginLogs.status, params.status));
+  }
+  if (params.startTime) {
+    conditions.push(gte(sysLoginLogs.loginTime, new Date(params.startTime)));
+  }
+  if (params.endTime) {
+    conditions.push(lte(sysLoginLogs.loginTime, new Date(params.endTime)));
   }
 
   const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
@@ -129,6 +148,8 @@ export async function listLoginLogs(params: {
 
 export async function listSystemLogs(params: {
   module?: string;
+  startTime?: string;
+  endTime?: string;
   page: number;
   limit: number;
   sort?: string;
@@ -136,9 +157,18 @@ export async function listSystemLogs(params: {
   const db = await getDb();
   const { page, limit } = params;
 
-  const whereClause = params.module
-    ? like(sysSystemLogs.module, `%${params.module}%`)
-    : undefined;
+  const conditions: SQL[] = [];
+  if (params.module) {
+    conditions.push(like(sysSystemLogs.module, `%${params.module}%`));
+  }
+  if (params.startTime) {
+    conditions.push(gte(sysSystemLogs.createdAt, new Date(params.startTime)));
+  }
+  if (params.endTime) {
+    conditions.push(lte(sysSystemLogs.createdAt, new Date(params.endTime)));
+  }
+
+  const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
 
   const [{ count: total }] = await db
     .select({ count: count() })

@@ -1,5 +1,6 @@
 import { createRoute } from "@hono/zod-openapi";
 import {
+  BadRequestResponse,
   ForbiddenResponse,
   InternalErrorResponse,
   NotFoundResponse,
@@ -86,6 +87,7 @@ export const batchDeleteLoginLogs = createRoute({
   },
   responses: {
     204: { description: "Selected login logs deleted" },
+    400: BadRequestResponse,
     401: UnauthorizedResponse,
     403: ForbiddenResponse,
     422: ValidationErrorResponse,
@@ -158,6 +160,7 @@ export const batchDeleteSystemLogs = createRoute({
   },
   responses: {
     204: { description: "Selected system logs deleted" },
+    400: BadRequestResponse,
     401: UnauthorizedResponse,
     403: ForbiddenResponse,
     422: ValidationErrorResponse,

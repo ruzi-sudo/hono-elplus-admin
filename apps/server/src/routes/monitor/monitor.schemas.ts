@@ -3,6 +3,7 @@ import {
   createDataResponseSchema,
   createPaginatedResponseSchema,
   optionalIntQuery,
+  optionalIsoDateQuery,
   PaginationQueryFields,
   positiveIntParam,
 } from "../../common/schemas";
@@ -29,6 +30,8 @@ export const ListLoginLogsQuerySchema = z.object({
     min: 0,
     max: 1,
   }),
+  startTime: optionalIsoDateQuery("Filter login time start (ISO 8601)"),
+  endTime: optionalIsoDateQuery("Filter login time end (ISO 8601)"),
   sort: z
     .string()
     .trim()
@@ -40,6 +43,8 @@ export const ListLoginLogsQuerySchema = z.object({
 
 export const ListSystemLogsQuerySchema = z.object({
   module: z.string().trim().max(64).optional().describe("Filter by module name"),
+  startTime: optionalIsoDateQuery("Filter request time start (ISO 8601)"),
+  endTime: optionalIsoDateQuery("Filter request time end (ISO 8601)"),
   sort: z
     .string()
     .trim()

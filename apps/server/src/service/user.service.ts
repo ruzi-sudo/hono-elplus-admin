@@ -9,6 +9,7 @@ import {
 import { buildPagination, toIsoTimestamp } from "../common/schemas";
 import { getDb } from "../db";
 import {
+  authAccounts,
   authSessions,
   authUsers,
   sysApiPermissions,
@@ -494,12 +495,32 @@ export async function updateUser(
   return getUserById(params.id);
 }
 
+async function deleteLinkedAuthRecordsTx(
+  tx: any,
+  userIds: number[],
+): Promise<void> {
+  if (userIds.length === 0) return;
+
+  const linkedAuthUsers = await tx
+    .select({ id: authUsers.id })
+    .from(authUsers)
+    .where(inArray(authUsers.legacyUserId, userIds));
+  const authUserIds = linkedAuthUsers.map((row: { id: string }) => row.id);
+  if (authUserIds.length === 0) return;
+
+  await tx
+    .delete(authAccounts)
+    .where(inArray(authAccounts.userId, authUserIds));
+  await tx.delete(authUsers).where(inArray(authUsers.id, authUserIds));
+}
+
 export async function deleteUser(id: number, actor: AuthenticatedUser) {
   const db = await getDb();
   const revokedOnlineIds = await db.transaction(async (tx) => {
     await assertCanManageUser(actor, id, "delete", tx);
 
     const onlineIds = await revokeUserSessionsTx(tx, [id]);
+    await deleteLinkedAuthRecordsTx(tx, [id]);
     await tx.delete(sysUserRoles).where(eq(sysUserRoles.userId, id));
     await tx.delete(sysUsers).where(eq(sysUsers.id, id));
     return onlineIds;
@@ -525,6 +546,7 @@ export async function batchDeleteUser(ids: number[], actor: AuthenticatedUser) {
     }
 
     const onlineIds = await revokeUserSessionsTx(tx, uniqueIds);
+    await deleteLinkedAuthRecordsTx(tx, uniqueIds);
     await tx
       .delete(sysUserRoles)
       .where(inArray(sysUserRoles.userId, uniqueIds));

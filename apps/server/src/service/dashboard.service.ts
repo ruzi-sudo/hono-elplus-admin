@@ -1,5 +1,5 @@
 import { faker } from "@faker-js/faker";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { NotFoundException } from "../common/exception";
 import { getDb } from "../db";
 import { sysRoles, sysUserRoles, sysUsers } from "../db/schema";
@@ -84,7 +84,7 @@ export async function getProfile(userId: number) {
     })
     .from(sysUserRoles)
     .innerJoin(sysRoles, eq(sysUserRoles.roleId, sysRoles.id))
-    .where(eq(sysUserRoles.userId, user.id));
+    .where(and(eq(sysUserRoles.userId, user.id), eq(sysRoles.status, 1)));
 
   return {
     id: user.id,

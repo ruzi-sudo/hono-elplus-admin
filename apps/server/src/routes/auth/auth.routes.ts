@@ -86,6 +86,7 @@ export const refreshToken = createRoute({
     400: BadRequestResponse,
     401: UnauthorizedResponse,
     422: ValidationErrorResponse,
+    429: TooManyRequestsResponse,
     500: InternalErrorResponse,
     503: ServiceUnavailableResponse,
   },

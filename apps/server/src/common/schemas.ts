@@ -90,6 +90,25 @@ export function optionalIntQuery(
     .describe(description);
 }
 
+export function optionalIsoDateQuery(description: string) {
+  return z
+    .preprocess(
+      (value) =>
+        value === "" || value === null || value === undefined
+          ? undefined
+          : value,
+      z
+        .string()
+        .trim()
+        .refine(
+          (value) => !Number.isNaN(Date.parse(value)),
+          "Must be a valid ISO 8601 timestamp",
+        )
+        .optional(),
+    )
+    .describe(description);
+}
+
 export function positiveIntParam(description: string) {
   return z.object({
     id: z.coerce.number().int().positive().describe(description),

@@ -19,6 +19,12 @@ route.openapi(routes.listMenuOptions, async (c) => {
   return c.json({ data }, 200);
 });
 
+route.openapi(routes.getMenu, async (c) => {
+  const { id } = c.req.valid("param");
+  const data = await menuService.getMenuById(id);
+  return c.json({ data }, 200);
+});
+
 route.openapi(routes.createMenu, async (c) => {
   const body = c.req.valid("json");
   const data = await menuService.createMenu(body, getAuthenticatedUser(c));

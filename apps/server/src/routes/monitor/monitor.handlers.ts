@@ -30,6 +30,8 @@ route.openapi(routes.listLoginLogs, async (c) => {
   const { items, pagination } = await monitorService.listLoginLogs({
     username: query.username,
     status: query.status,
+    startTime: query.startTime,
+    endTime: query.endTime,
     sort: query.sort,
     page: query.page,
     limit: query.limit,
@@ -52,6 +54,8 @@ route.openapi(routes.listSystemLogs, async (c) => {
   const query = c.req.valid("query");
   const { items, pagination } = await monitorService.listSystemLogs({
     module: query.module,
+    startTime: query.startTime,
+    endTime: query.endTime,
     sort: query.sort,
     page: query.page,
     limit: query.limit,

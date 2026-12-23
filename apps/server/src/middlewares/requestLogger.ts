@@ -55,6 +55,15 @@ export function truncateForLog(text: string, maxChars = MAX_LOGGED_BODY_CHARS): 
   return `${text.slice(0, maxChars)}...(truncated, total ${text.length} chars)`;
 }
 
+function redactFormEncoded(raw: string): Record<string, unknown> {
+  const params = new URLSearchParams(raw);
+  const obj: Record<string, unknown> = {};
+  for (const [key, value] of params.entries()) {
+    obj[key] = value;
+  }
+  return redactSensitiveData(obj) as Record<string, unknown>;
+}
+
 function formatPayloadText(raw: string, contentType: string): string {
   if (!raw) return "{}";
   if (contentType.includes("application/json")) {
@@ -65,7 +74,10 @@ function formatPayloadText(raw: string, contentType: string): string {
       return truncateForLog(raw);
     }
   }
-  if (contentType.startsWith("text/plain") || contentType.includes("x-www-form-urlencoded")) {
+  if (contentType.includes("x-www-form-urlencoded")) {
+    return truncateForLog(JSON.stringify(redactFormEncoded(raw)));
+  }
+  if (contentType.startsWith("text/plain")) {
     return truncateForLog(raw);
   }
   return `[${contentType.split(";")[0] || "binary"} omitted]`;
@@ -91,6 +103,8 @@ async function readRequestParams(c: Context, url: URL): Promise<string> {
           if (raw) {
             if (contentType.includes("application/json")) {
               bodyValue = redactSensitiveData(JSON.parse(raw));
+            } else if (contentType.includes("x-www-form-urlencoded")) {
+              bodyValue = redactFormEncoded(raw);
             } else {
               bodyValue = truncateForLog(raw);
             }

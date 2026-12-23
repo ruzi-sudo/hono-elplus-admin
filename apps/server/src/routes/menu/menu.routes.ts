@@ -51,6 +51,26 @@ export const listMenuOptions = createRoute({
   },
 });
 
+export const getMenu = createRoute({
+  method: "get",
+  path: "/menus/{id}",
+  tags: ["menus"],
+  request: {
+    params: MenuIdParamSchema,
+  },
+  responses: {
+    200: {
+      description: "Menu details",
+      content: { "application/json": { schema: MenuDetailResponseSchema } },
+    },
+    401: UnauthorizedResponse,
+    403: ForbiddenResponse,
+    404: NotFoundResponse,
+    422: ValidationErrorResponse,
+    500: InternalErrorResponse,
+  },
+});
+
 export const createMenu = createRoute({
   method: "post",
   path: "/menus",

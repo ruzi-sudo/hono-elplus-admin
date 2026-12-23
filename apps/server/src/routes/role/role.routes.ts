@@ -273,6 +273,28 @@ export const listApiPermissionRoles = createRoute({
   },
 });
 
+export const getApiPermission = createRoute({
+  method: "get",
+  path: "/api-permissions/{id}",
+  tags: ["api-permissions"],
+  request: {
+    params: ApiPermissionIdParamSchema,
+  },
+  responses: {
+    200: {
+      description: "API permission details",
+      content: {
+        "application/json": { schema: ApiPermissionDetailResponseSchema },
+      },
+    },
+    401: UnauthorizedResponse,
+    403: ForbiddenResponse,
+    404: NotFoundResponse,
+    422: ValidationErrorResponse,
+    500: InternalErrorResponse,
+  },
+});
+
 export const createApiPermission = createRoute({
   method: "post",
   path: "/api-permissions",

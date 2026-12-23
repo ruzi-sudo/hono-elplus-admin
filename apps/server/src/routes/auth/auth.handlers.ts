@@ -13,6 +13,8 @@ const LOGIN_RATE_LIMIT = 20;
 const LOGIN_RATE_WINDOW_SECONDS = 5 * 60;
 const REGISTER_RATE_LIMIT = 10;
 const REGISTER_RATE_WINDOW_SECONDS = 15 * 60;
+const REFRESH_RATE_LIMIT = 60;
+const REFRESH_RATE_WINDOW_SECONDS = 5 * 60;
 
 export const route = new OpenAPIHono({
   defaultHook: (result, c) => validatorParamsHook(result, c),
@@ -46,6 +48,7 @@ route.openapi(routes.createSession, async (c) => {
       ua: c.req.header("user-agent") || "",
     },
   );
+  c.header("Location", "/api/v1/auth/sessions/current");
   return c.json({ data }, 201);
 });
 
@@ -80,6 +83,23 @@ route.openapi(routes.createRegistration, async (c) => {
 
 route.openapi(routes.refreshToken, async (c) => {
   const body = c.req.valid("json");
+  const ip = getClientIp(c);
+  const rate = await checkRateLimit(
+    "refresh",
+    ip,
+    REFRESH_RATE_LIMIT,
+    REFRESH_RATE_WINDOW_SECONDS,
+  );
+  const resetAt = Math.floor(Date.now() / 1000) + REFRESH_RATE_WINDOW_SECONDS;
+  c.header("X-RateLimit-Limit", String(REFRESH_RATE_LIMIT));
+  c.header("X-RateLimit-Remaining", String(rate.remaining));
+  c.header("X-RateLimit-Reset", String(resetAt));
+  if (!rate.allowed) {
+    throw new TooManyRequestsException(
+      "Too many token refresh attempts, please try again later",
+    );
+  }
+
   const data = await authService.refreshToken(body.refreshToken, c.req.raw);
   return c.json({ data }, 200);
 });

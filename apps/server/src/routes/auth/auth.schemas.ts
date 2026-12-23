@@ -7,20 +7,30 @@ export const CreateSessionBodySchema = z.object({
   password: z.string().min(1).max(PASSWORD_MAX_LENGTH).describe("Account password"),
 });
 
-export const CreateRegistrationBodySchema = z.object({
-  username: z.string().trim().min(2).max(64).describe("Desired account username"),
-  email: z.string().trim().email().max(128).describe("Account email address"),
-  password: z
-    .string()
-    .min(PASSWORD_MIN_LENGTH)
-    .max(PASSWORD_MAX_LENGTH)
-    .describe("Account password"),
-  confirmPassword: z
-    .string()
-    .min(PASSWORD_MIN_LENGTH)
-    .max(PASSWORD_MAX_LENGTH)
-    .describe("Confirmation of account password"),
-});
+export const CreateRegistrationBodySchema = z
+  .object({
+    username: z
+      .string()
+      .trim()
+      .min(2)
+      .max(64)
+      .describe("Desired account username"),
+    email: z.string().trim().email().max(128).describe("Account email address"),
+    password: z
+      .string()
+      .min(PASSWORD_MIN_LENGTH)
+      .max(PASSWORD_MAX_LENGTH)
+      .describe("Account password"),
+    confirmPassword: z
+      .string()
+      .min(PASSWORD_MIN_LENGTH)
+      .max(PASSWORD_MAX_LENGTH)
+      .describe("Confirmation of account password"),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: "Passwords do not match",
+    path: ["confirmPassword"],
+  });
 
 export const RefreshTokenBodySchema = z.object({
   refreshToken: z

@@ -104,6 +104,12 @@ route.openapi(routes.listApiPermissionRoles, async (c) => {
   return c.json({ data }, 200);
 });
 
+route.openapi(routes.getApiPermission, async (c) => {
+  const { id } = c.req.valid("param");
+  const data = await roleService.getApiPermissionById(id);
+  return c.json({ data }, 200);
+});
+
 route.openapi(routes.createApiPermission, async (c) => {
   const user = getAuthenticatedUser(c);
   assertSystemAdmin(user);

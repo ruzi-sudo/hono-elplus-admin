@@ -47,11 +47,30 @@ route.openapi(routes.updateUser, async (c) => {
   const { id } = c.req.valid("param");
   const body = c.req.valid("json");
   const user = getAuthenticatedUser(c);
+  let nextRoleIds = body.roleIds;
   if (body.roleIds !== undefined) {
-    await assertButtonPermission(user, "system-user:assign-role");
-    await roleService.assertRolesAssignable(user, body.roleIds);
+    const existingRoleIds = await roleService.getRoleIdsByUserId(id);
+    const existingSet = new Set(existingRoleIds);
+    const requestedUnique = [...new Set(body.roleIds)];
+    const rolesChanged =
+      requestedUnique.length !== existingSet.size ||
+      requestedUnique.some((roleId) => !existingSet.has(roleId));
+    if (rolesChanged) {
+      await assertButtonPermission(user, "system-user:assign-role");
+      await roleService.assertRolesAssignable(
+        user,
+        requestedUnique,
+        existingRoleIds,
+      );
+      nextRoleIds = requestedUnique;
+    } else {
+      nextRoleIds = undefined;
+    }
   }
-  const data = await userService.updateUser({ id, ...body }, user);
+  const data = await userService.updateUser(
+    { id, ...body, roleIds: nextRoleIds },
+    user,
+  );
   return c.json({ data }, 200);
 });
 

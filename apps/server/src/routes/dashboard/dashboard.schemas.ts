@@ -15,6 +15,7 @@ export const UpdateProfileBodySchema = z.object({
     .trim()
     .email()
     .max(128)
+    .or(z.literal(""))
     .optional()
     .describe("Updated email address"),
   remark: z

@@ -166,6 +166,7 @@ async function getUserPageIds(
 export async function assertRolesAssignable(
   user: AuthenticatedUser,
   roleIds: number[],
+  existingRoleIds?: readonly number[],
 ): Promise<void> {
   const uniqueRoleIds = [...new Set(roleIds)];
   if (uniqueRoleIds.length === 0) return;
@@ -179,11 +180,20 @@ export async function assertRolesAssignable(
     throw new BadRequestException("One or more specified roles do not exist");
   }
   if (isSystemAdmin(user)) return;
-  if (roles.some((role) => PROTECTED_ROLE_CODES.has(role.code))) {
+
+  const existingSet = new Set(existingRoleIds ?? []);
+  const addedRoles = roles.filter((role) => !existingSet.has(role.id));
+  if (addedRoles.length === 0) return;
+
+  if (addedRoles.some((role) => PROTECTED_ROLE_CODES.has(role.code))) {
     throw new ForbiddenException("Cannot assign built-in system roles");
   }
 
-  await assertRoleGrantsAssignable(db, user.userId, uniqueRoleIds);
+  await assertRoleGrantsAssignable(
+    db,
+    user.userId,
+    addedRoles.map((role) => role.id),
+  );
 }
 
 async function assertRoleGrantsAssignable(
@@ -255,6 +265,30 @@ export async function getRoleIdsByUserId(userId: number) {
     .from(sysUserRoles)
     .where(eq(sysUserRoles.userId, userId));
   return rows.map((r) => r.roleId);
+}
+
+export async function getApiPermissionById(id: number) {
+  const db = await getDb();
+  const [permission] = await db
+    .select({
+      id: sysApiPermissions.id,
+      code: sysApiPermissions.code,
+      name: sysApiPermissions.name,
+      module: sysApiPermissions.module,
+      method: sysApiPermissions.method,
+      path: sysApiPermissions.path,
+      description: sysApiPermissions.description,
+      sort: sysApiPermissions.sort,
+      status: sysApiPermissions.status,
+    })
+    .from(sysApiPermissions)
+    .where(eq(sysApiPermissions.id, id))
+    .limit(1);
+
+  if (!permission) {
+    throw new NotFoundException("API permission not found");
+  }
+  return permission;
 }
 
 export async function listApiPermissions(user: AuthenticatedUser) {
