@@ -1,4 +1,4 @@
-export { sysUsers, sysUserRoles } from "./users";
+export { sysUsers } from "./users";
 export {
   authUsers,
   authSessions,

@@ -195,10 +195,12 @@ mysql -h 127.0.0.1 -P 3308 -u root -p hono_elplus_admin \
 
 接口权限页面支持按角色、接口名称/路径/编码、所属模块、HTTP 方法和授权状态筛选；「全选当前筛选结果」作用于全部匹配项，跨页保留勾选。修改后可撤销，切换角色或离开页面会提醒未保存内容。`admin`/`common` 内置角色的接口授权仅超级管理员可编辑；普通管理员只能在其自身权限范围内管理用户和角色（禁止越权管理更高权限账号或内置 `admin` 账号）；页面权限被撤销后，访问原页面路径将在后台框架内展示 `403` 无权限页，不会自动跳转到首页。超级管理员可维护接口定义，已分配的接口不允许改动请求方法或路径。
 
+升级到单角色用户模型时，已有数据库需执行 `docker/migrations/20261224_single_role_per_user.sql`（或 Drizzle 迁移 `0004_single_role_per_user.sql`），将用户角色关系迁移到 `sys_users.role_id` 并移除 `sys_user_roles` 关联表与废弃的 `/users/:id/roles` 接口权限。
+
 该文件包含：
 
-- 业务用户表（`sys_users`）与 Better Auth 认证表（`auth_users`、`auth_sessions`、`auth_accounts`、`auth_verifications`）
-- 角色表（`sys_roles`）与用户角色关联表（`sys_user_roles`）
+- 业务用户表（`sys_users`，通过 `role_id` 关联唯一角色）与 Better Auth 认证表（`auth_users`、`auth_sessions`、`auth_accounts`、`auth_verifications`）
+- 角色表（`sys_roles`）
 - 菜单/页面表（`sys_pages`）与角色菜单关联表（`sys_role_pages`）
 - 接口权限表（`sys_api_permissions`）与角色接口权限关联表（`sys_role_api_permissions`）
 - 在线用户表（`sys_online_users`）

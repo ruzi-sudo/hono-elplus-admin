@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS sys_users (
     email       VARCHAR(128) COMMENT '邮箱',
     status      TINYINT DEFAULT 1 COMMENT '状态(1启用 0停用)',
     single_session TINYINT NOT NULL DEFAULT 0 COMMENT '单点登录(1仅允许单端登录 0允许多端登录)',
+    role_id     INT COMMENT '角色ID',
     remark      TEXT COMMENT '备注',
     created_at  DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     updated_at  DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间'
@@ -110,17 +111,7 @@ CREATE TABLE IF NOT EXISTS sys_roles (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='角色表';
 
 -- ----------------------------
--- 4. 用户角色关联表
--- ----------------------------
-CREATE TABLE IF NOT EXISTS sys_user_roles (
-    id       INT PRIMARY KEY AUTO_INCREMENT COMMENT '关联ID',
-    user_id  INT NOT NULL COMMENT '用户ID',
-    role_id  INT NOT NULL COMMENT '角色ID',
-    UNIQUE KEY uk_user_role (user_id, role_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='用户角色关联表';
-
--- ----------------------------
--- 5. 页面/菜单表
+-- 4. 页面/菜单表
 -- menu_type: 0=菜单 1=按钮
 -- ----------------------------
 CREATE TABLE IF NOT EXISTS sys_pages (
@@ -288,18 +279,14 @@ INSERT IGNORE INTO sys_configs (config_key, config_value, description) VALUES
 ('MenuSearchHistory', '6', '菜单搜索历史'),
 ('CachingAsyncRoutes', 'false', '缓存动态路由');
 
--- 密码: admin123
-INSERT IGNORE INTO sys_users (id, username, password, email, status, remark) VALUES
-(1, 'admin', '$2a$10$dvAenDGUE2prXBAKMuhpj.ALgUIIZP59GeeMp/QXqh5QonPgYsZMK', 'admin@pureadmin.cn', 1, '管理员'),
-(2, 'common', '$2a$10$dvAenDGUE2prXBAKMuhpj.ALgUIIZP59GeeMp/QXqh5QonPgYsZMK', 'common@pureadmin.cn', 1, '普通用户');
-
 INSERT IGNORE INTO sys_roles (id, name, code, status, remark) VALUES
 (1, '超级管理员', 'admin', 1, '超级管理员，拥有全部权限'),
 (2, '普通角色', 'common', 1, '普通角色，拥有有限的权限');
 
-INSERT IGNORE INTO sys_user_roles (user_id, role_id) VALUES
-(1, 1),
-(2, 2);
+-- 密码: admin123
+INSERT IGNORE INTO sys_users (id, username, password, email, status, role_id, remark) VALUES
+(1, 'admin', '$2a$10$dvAenDGUE2prXBAKMuhpj.ALgUIIZP59GeeMp/QXqh5QonPgYsZMK', 'admin@pureadmin.cn', 1, 1, '管理员'),
+(2, 'common', '$2a$10$dvAenDGUE2prXBAKMuhpj.ALgUIIZP59GeeMp/QXqh5QonPgYsZMK', 'common@pureadmin.cn', 1, 2, '普通用户');
 
 INSERT IGNORE INTO sys_api_permissions
     (code, name, module, method, path, sort)
@@ -313,7 +300,6 @@ VALUES
 ('api:user:batch-delete', '批量删除用户', '用户管理', 'DELETE', '/users', 50),
 ('api:user:reset-password', '重置用户密码', '用户管理', 'PUT', '/users/:id/password', 60),
 ('api:user:list-roles', '查询角色选项', '用户管理', 'GET', '/roles/options', 70),
-('api:user:list-role-ids', '查询用户角色', '用户管理', 'GET', '/users/:id/roles', 80),
 ('api:role:list', '查询角色', '角色管理', 'GET', '/roles', 10),
 ('api:role:detail', '查询角色详情', '角色管理', 'GET', '/roles/:id', 15),
 ('api:role:create', '创建角色', '角色管理', 'POST', '/roles', 20),
@@ -425,10 +411,9 @@ INSERT IGNORE INTO sys_login_logs (id, user_id, username, ip, address, `system`,
 -- ============================================================
 CREATE INDEX idx_configs_key ON sys_configs(config_key);
 CREATE INDEX idx_users_username ON sys_users(username);
+CREATE INDEX idx_users_role_id ON sys_users(role_id);
 CREATE INDEX idx_roles_code ON sys_roles(code);
 CREATE INDEX idx_roles_home_page_id ON sys_roles(home_page_id);
-CREATE INDEX idx_user_roles_user_id ON sys_user_roles(user_id);
-CREATE INDEX idx_user_roles_role_id ON sys_user_roles(role_id);
 CREATE INDEX idx_pages_parent_id ON sys_pages(parent_id);
 CREATE INDEX idx_role_pages_role_id ON sys_role_pages(role_id);
 CREATE INDEX idx_role_pages_page_id ON sys_role_pages(page_id);

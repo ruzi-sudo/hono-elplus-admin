@@ -29,6 +29,13 @@
       "when": 1798016058013,
       "tag": "0003_add_single_session_and_online_session_id",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "5",
+      "when": 1798075523766,
+      "tag": "0004_single_role_per_user",
+      "breakpoints": true
     }
   ]
 }
