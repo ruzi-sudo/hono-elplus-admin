@@ -308,12 +308,12 @@ test('createCredentialStore stores, looks up, replaces, removes credentials and 
     expiredIds.push(onlineUserId);
   });
   await emitExpired('auth:token:ignored');
-  // Access-token credential expiry must NOT drop the online user while refresh session lives
+  // Access-token credential expiry immediately notifies online-user cleanup
   await emitExpired(buildCredentialKey(101, second.accessToken));
-  assert.deepEqual(expiredIds, []);
-  // Online index expiry (refresh window end) removes the online user record
-  await emitExpired(buildOnlineUserKey(101));
   assert.deepEqual(expiredIds, [101]);
+  // Online index expiry (refresh window end) also notifies cleanup
+  await emitExpired(buildOnlineUserKey(101));
+  assert.deepEqual(expiredIds, [101, 101]);
 
   assert.equal(await credentialStore.removeUserCredentialByOnlineUserId(101), true);
   assert.equal(await credentialStore.isAccessTokenOnline(second.accessToken), false);
@@ -358,17 +358,19 @@ test('createCredentialStore tracks multi-device sets, verifies active online ids
   assert.deepEqual([...(activeBoth ?? [])].sort((a, b) => a - b), [201, 202]);
 
   // Simulate devA access credential expiring while refresh token still lives:
-  // devA remains active (visible & kickable) until refresh token also expires
+  // devA leaves the active online list immediately so dormant sessions do not linger for 7 days
   store.delete(buildCredentialKey(201, devA.accessToken));
-  const activeWhileRefreshLives = await credentialStore.getActiveOnlineUserIds([201, 202]);
-  assert.deepEqual([...(activeWhileRefreshLives ?? [])].sort((a, b) => a - b), [201, 202]);
-  // Fallback lookup still resolves devA credential from refresh token key
+  const activeAfterAccessExpiry = await credentialStore.getActiveOnlineUserIds([201, 202]);
+  assert.deepEqual([...(activeAfterAccessExpiry ?? [])], [202]);
+  // Refresh token and online lookup still work so returning users can refresh cleanly or be revoked
+  assert.deepEqual(await credentialStore.getUserCredentialByRefreshToken(devA.refreshToken), devA);
   assert.deepEqual(await credentialStore.getUserCredentialByOnlineUserId(201), devA);
-  // Once refresh token also expires, devA is no longer active
+  // Once refresh token also expires, devA stays inactive and refresh lookup returns null
   const devAOnlinePayload = JSON.parse(store.get(buildOnlineUserKey(201))!);
   store.delete(devAOnlinePayload.refreshTokenKey);
   const activeAfterFullExpiry = await credentialStore.getActiveOnlineUserIds([201, 202]);
   assert.deepEqual([...(activeAfterFullExpiry ?? [])], [202]);
+  assert.equal(await credentialStore.getUserCredentialByRefreshToken(devA.refreshToken), null);
 
   // Replace devA with a new onlineUserId (e.g. restored row on token refresh) cleans old online key
   const devARefreshed: UserCredential = {

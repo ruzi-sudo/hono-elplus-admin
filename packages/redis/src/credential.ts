@@ -315,11 +315,9 @@ export function createCredentialStore(options: CredentialStoreOptions = {}): Cre
           keyOwners.push({ id: candidate.id, index: lookupKeys.length });
           lookupKeys.push(candidate.credentialKey);
         }
-        if (candidate.refreshTokenKey) {
-          keyOwners.push({ id: candidate.id, index: lookupKeys.length });
-          lookupKeys.push(candidate.refreshTokenKey);
-        }
       }
+
+      if (lookupKeys.length === 0) return new Set();
 
       const payloads = await redis.mGet(lookupKeys);
       const activeIds = new Set<number>();
@@ -429,7 +427,7 @@ export function createCredentialStore(options: CredentialStoreOptions = {}): Cre
     onExpired: CredentialExpiredHandler,
   ): Promise<void> {
     await manager.subscribeExpiredKeys(async (key) => {
-      const onlineUserId = parseOnlineUserIdFromOnlineKey(key, prefix);
+      const onlineUserId = parseOnlineUserIdFromCredentialKey(key, prefix);
       if (!onlineUserId) return;
 
       try {
