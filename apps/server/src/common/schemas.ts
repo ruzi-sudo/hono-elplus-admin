@@ -1,23 +1,54 @@
-import * as z from "zod";
+import { z } from "@hono/zod-openapi";
 import {
   DEFAULT_PAGE,
   DEFAULT_PAGE_LIMIT,
   MAX_PAGE_LIMIT,
 } from "./constants";
 
-export const ErrorResponseSchema = z.object({
-  code: z.number().int().describe("Standard HTTP status code"),
-  message: z.string().describe("Human-readable error summary"),
-});
+export const ErrorResponseSchema = z
+  .object({
+    code: z
+      .number()
+      .int()
+      .openapi({ description: "标准 HTTP 错误状态码", example: 400 }),
+    message: z.string().openapi({
+      description: "英文错误说明",
+      example: "Malformed JSON in request body",
+    }),
+  })
+  .openapi({ description: "标准错误响应结构（不包含 data 字段）" });
 
-export const PaginationSchema = z.object({
-  page: z.number().int().min(1).describe("Current page number"),
-  limit: z.number().int().min(1).max(MAX_PAGE_LIMIT).describe("Items per page"),
-  total: z.number().int().min(0).describe("Total matching items"),
-  totalPages: z.number().int().min(0).describe("Total number of pages"),
-  hasNext: z.boolean().describe("Whether a next page exists"),
-  hasPrev: z.boolean().describe("Whether a previous page exists"),
-});
+export const PaginationSchema = z
+  .object({
+    page: z
+      .number()
+      .int()
+      .min(1)
+      .openapi({ description: "当前页码（从 1 开始）", example: 1 }),
+    limit: z
+      .number()
+      .int()
+      .min(1)
+      .max(MAX_PAGE_LIMIT)
+      .openapi({ description: "每页条数", example: 20 }),
+    total: z
+      .number()
+      .int()
+      .min(0)
+      .openapi({ description: "符合条件的总记录数", example: 42 }),
+    totalPages: z
+      .number()
+      .int()
+      .min(0)
+      .openapi({ description: "总页数", example: 3 }),
+    hasNext: z
+      .boolean()
+      .openapi({ description: "是否存在下一页", example: true }),
+    hasPrev: z
+      .boolean()
+      .openapi({ description: "是否存在上一页", example: false }),
+  })
+  .openapi({ description: "分页元信息" });
 
 export type Pagination = z.infer<typeof PaginationSchema>;
 
@@ -39,7 +70,7 @@ export function buildPagination(
 
 export function createDataResponseSchema<T extends z.ZodTypeAny>(dataSchema: T) {
   return z.object({
-    data: dataSchema.describe("Response payload"),
+    data: dataSchema.openapi({ description: "业务数据载荷" }),
   });
 }
 
@@ -47,13 +78,17 @@ export function createPaginatedResponseSchema<T extends z.ZodTypeAny>(
   itemSchema: T,
 ) {
   return z.object({
-    data: z.array(itemSchema).describe("Collection items"),
-    pagination: PaginationSchema.describe("Pagination metadata"),
+    data: z.array(itemSchema).openapi({ description: "当前页数据列表" }),
+    pagination: PaginationSchema.openapi({ description: "分页元信息" }),
   });
 }
 
 export const IdDataSchema = z.object({
-  id: z.number().int().positive().describe("Created resource identifier"),
+  id: z
+    .number()
+    .int()
+    .positive()
+    .openapi({ description: "新建资源 ID", example: 18 }),
 });
 
 export const PaginationQueryFields = {
@@ -65,7 +100,7 @@ export const PaginationQueryFields = {
           : value,
       z.coerce.number().int().min(1).default(DEFAULT_PAGE),
     )
-    .describe("Page number, starts at 1"),
+    .openapi({ description: "页码，从 1 开始", example: 1 }),
   limit: z
     .preprocess(
       (value) =>
@@ -79,12 +114,15 @@ export const PaginationQueryFields = {
         .max(MAX_PAGE_LIMIT)
         .default(DEFAULT_PAGE_LIMIT),
     )
-    .describe(`Items per page (1-${MAX_PAGE_LIMIT})`),
+    .openapi({
+      description: `每页条数（1-${MAX_PAGE_LIMIT}，默认 ${DEFAULT_PAGE_LIMIT}）`,
+      example: 20,
+    }),
 };
 
 export function optionalIntQuery(
   description: string,
-  options?: { min?: number; max?: number },
+  options?: { min?: number; max?: number; example?: number },
 ) {
   let numSchema = z.coerce.number().int();
   if (options?.min !== undefined) numSchema = numSchema.min(options.min);
@@ -97,10 +135,16 @@ export function optionalIntQuery(
           : value,
       numSchema.optional(),
     )
-    .describe(description);
+    .openapi({
+      description,
+      ...(options?.example !== undefined ? { example: options.example } : {}),
+    });
 }
 
-export function optionalIsoDateQuery(description: string) {
+export function optionalIsoDateQuery(
+  description: string,
+  example = "2026-12-24T00:00:00.000Z",
+) {
   return z
     .preprocess(
       (value) =>
@@ -116,12 +160,16 @@ export function optionalIsoDateQuery(description: string) {
         )
         .optional(),
     )
-    .describe(description);
+    .openapi({ description, example });
 }
 
-export function positiveIntParam(description: string) {
+export function positiveIntParam(description: string, example = 1) {
   return z.object({
-    id: z.coerce.number().int().positive().describe(description),
+    id: z.coerce
+      .number()
+      .int()
+      .positive()
+      .openapi({ description, example }),
   });
 }
 
@@ -136,51 +184,76 @@ export function toIsoTimestamp(
   return new Date(0).toISOString();
 }
 
+function createErrorResponse(
+  description: string,
+  code: number,
+  message: string,
+) {
+  return {
+    description,
+    content: {
+      "application/json": {
+        schema: ErrorResponseSchema,
+        example: { code, message },
+      },
+    },
+  } as const;
+}
+
 export const errorContent = {
   "application/json": { schema: ErrorResponseSchema },
 } as const;
 
-export const BadRequestResponse = {
-  description: "Invalid request parameters",
-  content: errorContent,
-} as const;
+export const BadRequestResponse = createErrorResponse(
+  "请求参数不合法、JSON 语法错误或违反业务前置规则",
+  400,
+  "Malformed JSON in request body",
+);
 
-export const UnauthorizedResponse = {
-  description: "Authentication required or session expired",
-  content: errorContent,
-} as const;
+export const UnauthorizedResponse = createErrorResponse(
+  "未认证、凭据无效或当前会话已过期",
+  401,
+  "Authentication required",
+);
 
-export const ForbiddenResponse = {
-  description: "Insufficient permissions for this action",
-  content: errorContent,
-} as const;
+export const ForbiddenResponse = createErrorResponse(
+  "当前账号无权访问目标资源或触发 CSRF 安全拦截",
+  403,
+  "Missing API permission: GET /users",
+);
 
-export const NotFoundResponse = {
-  description: "Requested resource not found",
-  content: errorContent,
-} as const;
+export const NotFoundResponse = createErrorResponse(
+  "请求的目标资源不存在",
+  404,
+  "Resource not found",
+);
 
-export const ConflictResponse = {
-  description: "Resource state or uniqueness conflict",
-  content: errorContent,
-} as const;
+export const ConflictResponse = createErrorResponse(
+  "资源唯一性冲突、状态占用冲突或并发版本过期",
+  409,
+  "Resource already exists",
+);
 
-export const ValidationErrorResponse = {
-  description: "Request validation failed",
-  content: errorContent,
-} as const;
+export const ValidationErrorResponse = createErrorResponse(
+  "请求路径、查询参数或请求体未通过 Schema 字段校验",
+  422,
+  "Invalid input: the field username (Required)",
+);
 
-export const TooManyRequestsResponse = {
-  description: "Rate limit exceeded",
-  content: errorContent,
-} as const;
+export const TooManyRequestsResponse = createErrorResponse(
+  "请求过于频繁，已触发限流保护",
+  429,
+  "Too many sign-in attempts, please try again later",
+);
 
-export const InternalErrorResponse = {
-  description: "Internal server error",
-  content: errorContent,
-} as const;
+export const InternalErrorResponse = createErrorResponse(
+  "服务端内部处理异常",
+  500,
+  "Internal server error",
+);
 
-export const ServiceUnavailableResponse = {
-  description: "Service temporarily unavailable",
-  content: errorContent,
-} as const;
+export const ServiceUnavailableResponse = createErrorResponse(
+  "底层会话存储或依赖服务暂不可用",
+  503,
+  "Failed to persist session credentials, please try again",
+);
