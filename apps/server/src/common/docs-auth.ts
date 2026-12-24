@@ -13,7 +13,6 @@ const DOCS_COOKIE_PATH = "/api/v1/docs";
 
 export interface DocsAuthConfig {
   enabled: boolean;
-  username: string;
   password: string;
 }
 
@@ -24,9 +23,8 @@ export function resolveDocsAuthConfig(
   const enabled = isProduction
     ? env.ENABLE_DOCS === "true"
     : env.ENABLE_DOCS !== "false";
-  const username = env.DOCS_USERNAME?.trim() || "admin";
   const password = env.DOCS_PASSWORD?.trim() || "";
-  return { enabled, username, password };
+  return { enabled, password };
 }
 
 function constantTimeEquals(left: string, right: string): boolean {
@@ -46,15 +44,11 @@ function deriveDocsSigningKey(
 }
 
 export function verifyDocsCredentials(
-  username: string,
   password: string,
   config: DocsAuthConfig = resolveDocsAuthConfig(),
 ): boolean {
-  if (!config.password) return false;
-  return (
-    constantTimeEquals(username.trim(), config.username) &&
-    constantTimeEquals(password, config.password)
-  );
+  if (!config.password || !password) return false;
+  return constantTimeEquals(password, config.password);
 }
 
 export function createDocsSessionToken(
@@ -110,10 +104,9 @@ export function verifyBasicAuthHeader(
   try {
     const decoded = Buffer.from(encoded, "base64").toString("utf8");
     const separatorIndex = decoded.indexOf(":");
-    if (separatorIndex < 0) return false;
-    const username = decoded.slice(0, separatorIndex);
-    const password = decoded.slice(separatorIndex + 1);
-    return verifyDocsCredentials(username, password, config);
+    const password =
+      separatorIndex >= 0 ? decoded.slice(separatorIndex + 1) : decoded;
+    return verifyDocsCredentials(password, config);
   } catch {
     return false;
   }
@@ -175,11 +168,9 @@ function escapeHtml(value: string): string {
 export function renderDocsLoginPage(options: {
   title: string;
   errorMessage?: string;
-  username?: string;
   nonce: string;
 }): string {
   const safeTitle = escapeHtml(options.title);
-  const safeUsername = escapeHtml(options.username ?? "");
   const safeError = options.errorMessage
     ? `<div class="alert" role="alert">${escapeHtml(options.errorMessage)}</div>`
     : "";
@@ -317,24 +308,9 @@ export function renderDocsLoginPage(options: {
 <body>
   <main>
     <h1>${safeTitle}</h1>
-    <p class="subtitle">Sign in to access Scalar API documentation and download the OpenAPI specification.</p>
+    <p class="subtitle">Enter the documentation password to access Scalar API docs and download the OpenAPI specification.</p>
     ${safeError}
     <form method="post" action="/api/v1/docs/login">
-      <div class="field">
-        <label for="docs-username">Username</label>
-        <input
-          id="docs-username"
-          name="username"
-          type="text"
-          value="${safeUsername}"
-          autocomplete="username"
-          spellcheck="false"
-          autocapitalize="off"
-          autocorrect="off"
-          enterkeyhint="next"
-          required
-        />
-      </div>
       <div class="field">
         <label for="docs-password">Password</label>
         <div class="input-wrap">
@@ -345,6 +321,7 @@ export function renderDocsLoginPage(options: {
             class="password-input"
             autocomplete="current-password"
             enterkeyhint="done"
+            autofocus
             required
           />
           <button type="button" id="toggle-password" class="toggle-btn" aria-label="Show password">Show</button>

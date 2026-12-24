@@ -2,6 +2,7 @@ import { OpenAPIHono } from "@hono/zod-openapi";
 import type { Context, Next } from "hono";
 import { cors } from "hono/cors";
 import { secureHeaders } from "hono/secure-headers";
+import { resolveCorsOrigins } from "../common/csrf";
 import { resolveDocsAuthConfig } from "../common/docs-auth";
 import { setupOpenapi } from "../common/openapi";
 import { authMiddleware } from "../middlewares/auth";
@@ -16,22 +17,7 @@ import { route as monitorRoute } from "./monitor/monitor.handlers";
 import { route as roleRoute } from "./role/role.handlers";
 import { route as userRoute } from "./user/user.handlers";
 
-const DEFAULT_DEV_CORS_ORIGINS = [
-  "http://localhost:8848",
-  "http://127.0.0.1:8848",
-];
-
-export function resolveCorsOrigins(
-  env: NodeJS.ProcessEnv = process.env,
-): string[] {
-  const configured = env.CORS_ORIGINS?.split(",")
-    .map((origin) => origin.trim())
-    .filter(Boolean);
-  if (configured && configured.length > 0) {
-    return configured;
-  }
-  return env.NODE_ENV === "production" ? [] : DEFAULT_DEV_CORS_ORIGINS;
-}
+export { resolveCorsOrigins };
 
 const app = new OpenAPIHono().basePath("/api/v1");
 

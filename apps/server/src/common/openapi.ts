@@ -1,21 +1,31 @@
 import { randomBytes } from "node:crypto";
 import type { OpenAPIHono } from "@hono/zod-openapi";
+import type { Context } from "hono";
+import { getCookie } from "hono/cookie";
 import { checkRateLimit } from "@hono-elplus-admin/redis";
 import { apiReference } from "@scalar/hono-api-reference";
 import { getRateLimitIp } from "../service/ip.service";
+import { assertValidCookieRequest, resolveCorsOrigins } from "./csrf";
 import {
   clearDocsSessionCookie,
-  isDocsRequestAuthenticated,
+  DOCS_SESSION_COOKIE_NAME,
   renderDocsLoginPage,
   resolveDocsAuthConfig,
   setDocsSessionCookie,
+  verifyBasicAuthHeader,
   verifyDocsCredentials,
+  verifyDocsSessionToken,
+  type DocsAuthConfig,
 } from "./docs-auth";
 
 const DOCS_LOGIN_RATE_LIMIT = 15;
+const DOCS_LOGIN_GLOBAL_RATE_LIMIT = 50;
 const DOCS_LOGIN_WINDOW_SECONDS = 5 * 60;
 
-function wantsJsonResponse(acceptHeader: string | undefined, contentType: string | undefined): boolean {
+function wantsJsonResponse(
+  acceptHeader: string | undefined,
+  contentType: string | undefined,
+): boolean {
   if (contentType?.toLowerCase().includes("application/json")) {
     return true;
   }
@@ -26,12 +36,60 @@ function wantsJsonResponse(acceptHeader: string | undefined, contentType: string
   );
 }
 
+async function checkDocsAuthRateLimit(c: Context): Promise<{
+  allowed: boolean;
+}> {
+  const ipRate = await checkRateLimit(
+    "docs-login",
+    getRateLimitIp(c),
+    DOCS_LOGIN_RATE_LIMIT,
+    DOCS_LOGIN_WINDOW_SECONDS,
+  );
+  if (!ipRate.allowed) {
+    return { allowed: false };
+  }
+
+  const globalRate = await checkRateLimit(
+    "docs-login-global",
+    "global",
+    DOCS_LOGIN_GLOBAL_RATE_LIMIT,
+    DOCS_LOGIN_WINDOW_SECONDS,
+  );
+  return { allowed: globalRate.allowed };
+}
+
+async function authenticateDocsAccess(
+  c: Context,
+  config: DocsAuthConfig,
+): Promise<"authenticated" | "unauthenticated" | "rate_limited"> {
+  if (!config.password) return "unauthenticated";
+
+  const sessionCookie = getCookie(c, DOCS_SESSION_COOKIE_NAME);
+  if (verifyDocsSessionToken(sessionCookie, config)) {
+    return "authenticated";
+  }
+
+  const authHeader = c.req.header("Authorization");
+  if (!authHeader) {
+    return "unauthenticated";
+  }
+
+  const rate = await checkDocsAuthRateLimit(c);
+  if (!rate.allowed) {
+    return "rate_limited";
+  }
+
+  return verifyBasicAuthHeader(authHeader, config)
+    ? "authenticated"
+    : "unauthenticated";
+}
+
 export function setupOpenapi(
   app: OpenAPIHono,
   title: string,
   version: string,
 ) {
-  app.get("/docs/login", (c) => {
+  app.get("/docs/login", async (c) => {
     const config = resolveDocsAuthConfig();
     c.header("Cache-Control", "no-store");
     if (!config.password) {
@@ -40,7 +98,17 @@ export function setupOpenapi(
         503,
       );
     }
-    if (isDocsRequestAuthenticated(c, config)) {
+    const authState = await authenticateDocsAccess(c, config);
+    if (authState === "rate_limited") {
+      return c.json(
+        {
+          code: 429,
+          message: "Too many sign-in attempts, please try again later",
+        },
+        429,
+      );
+    }
+    if (authState === "authenticated") {
       return c.redirect("/api/v1/docs", 302);
     }
     const nonce = randomBytes(16).toString("base64");
@@ -59,6 +127,11 @@ export function setupOpenapi(
       c.req.header("content-type"),
     );
 
+    assertValidCookieRequest(c, {
+      allowSameSite: false,
+      allowedOrigins: isJson ? resolveCorsOrigins() : [],
+    });
+
     if (!config.password) {
       return c.json(
         { code: 503, message: "API documentation password is not configured" },
@@ -66,16 +139,14 @@ export function setupOpenapi(
       );
     }
 
-    const rate = await checkRateLimit(
-      "docs-login",
-      getRateLimitIp(c),
-      DOCS_LOGIN_RATE_LIMIT,
-      DOCS_LOGIN_WINDOW_SECONDS,
-    );
+    const rate = await checkDocsAuthRateLimit(c);
     if (!rate.allowed) {
       if (isJson) {
         return c.json(
-          { code: 429, message: "Too many sign-in attempts, please try again later" },
+          {
+            code: 429,
+            message: "Too many sign-in attempts, please try again later",
+          },
           429,
         );
       }
@@ -94,30 +165,26 @@ export function setupOpenapi(
       );
     }
 
-    let username = "";
     let password = "";
     const contentType = c.req.header("content-type")?.toLowerCase() || "";
     try {
       if (contentType.includes("application/json")) {
         const body = (await c.req.json()) as {
-          username?: unknown;
           password?: unknown;
         };
-        username = typeof body?.username === "string" ? body.username : "";
         password = typeof body?.password === "string" ? body.password : "";
       } else {
         const form = await c.req.parseBody();
-        username = typeof form.username === "string" ? form.username : "";
         password = typeof form.password === "string" ? form.password : "";
       }
     } catch {
       return c.json({ code: 400, message: "Invalid request payload" }, 400);
     }
 
-    if (!verifyDocsCredentials(username, password, config)) {
+    if (!verifyDocsCredentials(password, config)) {
       if (isJson) {
         return c.json(
-          { code: 401, message: "Invalid documentation credentials" },
+          { code: 401, message: "Invalid documentation password" },
           401,
         );
       }
@@ -129,8 +196,7 @@ export function setupOpenapi(
       return c.html(
         renderDocsLoginPage({
           title,
-          username,
-          errorMessage: "Invalid username or password",
+          errorMessage: "Invalid password",
           nonce,
         }),
         401,
@@ -145,9 +211,17 @@ export function setupOpenapi(
   });
 
   app.post("/docs/logout", (c) => {
+    const isJson = wantsJsonResponse(
+      c.req.header("accept"),
+      c.req.header("content-type"),
+    );
+    assertValidCookieRequest(c, {
+      allowSameSite: false,
+      allowedOrigins: isJson ? resolveCorsOrigins() : [],
+    });
     clearDocsSessionCookie(c);
     c.header("Cache-Control", "no-store");
-    if (wantsJsonResponse(c.req.header("accept"), c.req.header("content-type"))) {
+    if (isJson) {
       return c.body(null, 204);
     }
     return c.redirect("/api/v1/docs/login", 303);
@@ -162,7 +236,17 @@ export function setupOpenapi(
         503,
       );
     }
-    if (!isDocsRequestAuthenticated(c, config)) {
+    const authState = await authenticateDocsAccess(c, config);
+    if (authState === "rate_limited") {
+      return c.json(
+        {
+          code: 429,
+          message: "Too many sign-in attempts, please try again later",
+        },
+        429,
+      );
+    }
+    if (authState !== "authenticated") {
       return c.json({ code: 401, message: "Authentication required" }, 401);
     }
     if (c.req.query("download") === "1") {
@@ -190,7 +274,17 @@ export function setupOpenapi(
         503,
       );
     }
-    if (!isDocsRequestAuthenticated(c, config)) {
+    const authState = await authenticateDocsAccess(c, config);
+    if (authState === "rate_limited") {
+      return c.json(
+        {
+          code: 429,
+          message: "Too many sign-in attempts, please try again later",
+        },
+        429,
+      );
+    }
+    if (authState !== "authenticated") {
       return c.redirect("/api/v1/docs/login", 302);
     }
     await next();

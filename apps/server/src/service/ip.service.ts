@@ -4,6 +4,7 @@ import type { Context } from "hono";
 const CLIENT_PUBLIC_IP_HEADER = "x-client-public-ip";
 const ADDRESS_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 const MAX_ADDRESS_CACHE_SIZE = 1000;
+const MAX_TRUSTED_PROXY_HOPS = 10;
 const addressCache = new Map<string, { address: string; expiresAt: number }>();
 
 type IncomingBindings = {
@@ -18,6 +19,10 @@ function normalizeIp(value: string | undefined): string {
   if (zoneIndex >= 0) ip = ip.slice(0, zoneIndex);
   if (ip.toLowerCase().startsWith("::ffff:")) ip = ip.slice(7);
   return isIP(ip) ? ip : "";
+}
+
+function isLoopbackIp(ip: string): boolean {
+  return ip === "127.0.0.1" || ip === "::1";
 }
 
 function isPrivateIpv4(ip: string): boolean {
@@ -60,39 +65,63 @@ export function isPublicIp(value: string | undefined): boolean {
   );
 }
 
-function firstHeaderIp(value: string | undefined, publicOnly = false): string {
-  return value
-    ?.split(",")
+export function resolveTrustedProxyHops(
+  env: NodeJS.ProcessEnv = process.env,
+): number {
+  if (env.TRUST_PROXY !== "true") return 0;
+  const raw = env.TRUST_PROXY_HOPS?.trim();
+  if (!raw) return 1;
+  const parsed = Number(raw);
+  if (!Number.isInteger(parsed) || parsed < 1) return 1;
+  return Math.min(parsed, MAX_TRUSTED_PROXY_HOPS);
+}
+
+/**
+ * 从反向代理追加的 X-Forwarded-For 链条右侧提取真实客户端 IP。
+ * 按受信任代理跳数（trustedHops）从右向左定位，防止客户端在左侧伪造任意 IP 绕过限流。
+ */
+export function resolveForwardedClientIp(
+  xffHeader: string | undefined,
+  trustedHops: number,
+): string {
+  if (!xffHeader || trustedHops <= 0) return "";
+  const ips = xffHeader
+    .split(",")
     .map((item) => normalizeIp(item))
-    .find((ip) => ip && (!publicOnly || isPublicIp(ip))) || "";
+    .filter(Boolean);
+  if (ips.length === 0) return "";
+  const targetIndex = Math.max(0, ips.length - trustedHops);
+  return ips[targetIndex] || "";
+}
+
+function resolveTrustedProxyIp(c: Context, trustedHops: number): string {
+  const forwardedIp = resolveForwardedClientIp(
+    c.req.header("x-forwarded-for"),
+    trustedHops,
+  );
+  if (forwardedIp) return forwardedIp;
+
+  return (
+    normalizeIp(c.req.header("cf-connecting-ip")) ||
+    normalizeIp(c.req.header("true-client-ip")) ||
+    normalizeIp(c.req.header("x-real-ip"))
+  );
 }
 
 /**
  * 获取用于限流等安全决策的请求方 IP。
  *
  * 绝不信任客户端自报的 X-Client-Public-IP；仅在显式配置 TRUST_PROXY=true 时
- * 读取反向代理头，否则严格使用底层 socket.remoteAddress。
+ * 按 TRUST_PROXY_HOPS 从 X-Forwarded-For 右侧读取真实客户端 IP，否则严格使用 socket.remoteAddress。
  */
 export function getRateLimitIp(c: Context): string {
-  const trustedProxy = process.env.TRUST_PROXY === "true";
+  const trustedHops = resolveTrustedProxyHops();
   const remoteIp = normalizeIp(
     (c.env as IncomingBindings | undefined)?.incoming?.socket?.remoteAddress,
   );
 
-  if (trustedProxy) {
-    const forwardedPublicIp = firstHeaderIp(
-      c.req.header("x-forwarded-for"),
-      true,
-    );
-    if (forwardedPublicIp) return forwardedPublicIp;
-
-    const forwardedIp = firstHeaderIp(c.req.header("x-forwarded-for"));
-    if (forwardedIp) return forwardedIp;
-
-    const proxyIp =
-      normalizeIp(c.req.header("cf-connecting-ip")) ||
-      normalizeIp(c.req.header("true-client-ip")) ||
-      normalizeIp(c.req.header("x-real-ip"));
+  if (trustedHops > 0) {
+    const proxyIp = resolveTrustedProxyIp(c, trustedHops);
     if (proxyIp) return proxyIp;
   }
 
@@ -102,34 +131,30 @@ export function getRateLimitIp(c: Context): string {
 /**
  * 获取请求方 IP（仅用于审计/归属地展示，切勿用于限流或访问控制决策）。
  *
- * 直连部署不信任客户端可伪造的 X-Forwarded-For，仅接受浏览器通过公网 IP
- * 服务探测后发送的 X-Client-Public-IP；反向代理部署需显式设置 TRUST_PROXY=true。
+ * 反向代理部署需显式设置 TRUST_PROXY=true（可配 TRUST_PROXY_HOPS）；
+ * 仅本地开发且来源为本机回环（127.0.0.1 / ::1）时允许读取浏览器探测的 X-Client-Public-IP，
+ * 避免生产/容器部署下被客户端伪造日志 IP 或触发无谓的外发归属地查询。
  */
 export function getClientIp(c: Context): string {
-  const trustedProxy = process.env.TRUST_PROXY === "true";
-  const forwardedIp = firstHeaderIp(c.req.header("x-forwarded-for"));
-  const forwardedPublicIp = firstHeaderIp(c.req.header("x-forwarded-for"), true);
-  const publicIp = normalizeIp(c.req.header(CLIENT_PUBLIC_IP_HEADER));
+  const trustedHops = resolveTrustedProxyHops();
   const remoteIp = normalizeIp(
     (c.env as IncomingBindings | undefined)?.incoming?.socket?.remoteAddress,
   );
 
-  if (trustedProxy) {
-    if (forwardedPublicIp) return forwardedPublicIp;
-    if (forwardedIp) return forwardedIp;
-
-    const proxyIp =
-      normalizeIp(c.req.header("cf-connecting-ip")) ||
-      normalizeIp(c.req.header("true-client-ip")) ||
-      normalizeIp(c.req.header("x-real-ip"));
+  if (trustedHops > 0) {
+    const proxyIp = resolveTrustedProxyIp(c, trustedHops);
     if (proxyIp) return proxyIp;
-  } else if (
-    publicIp &&
-    isPublicIp(publicIp) &&
-    (!remoteIp || !isPublicIp(remoteIp))
-  ) {
-    // 仅在直连来源于内网/本机回环时接受探测公网 IP，防止公网直连客户端伪造日志 IP
-    return publicIp;
+  } else {
+    const isDevelopment = (process.env.NODE_ENV || "development") === "development";
+    const publicIp = normalizeIp(c.req.header(CLIENT_PUBLIC_IP_HEADER));
+    if (
+      isDevelopment &&
+      publicIp &&
+      isPublicIp(publicIp) &&
+      isLoopbackIp(remoteIp)
+    ) {
+      return publicIp;
+    }
   }
 
   return remoteIp || "127.0.0.1";

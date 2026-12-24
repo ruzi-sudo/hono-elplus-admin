@@ -7,6 +7,10 @@ import {
 } from "@hono-elplus-admin/redis";
 import { getAuth } from "../../auth";
 import {
+  assertValidCookieRequest,
+  resolveCorsOrigins,
+} from "../../common/csrf";
+import {
   BadRequestException,
   ForbiddenException,
   TooManyRequestsException,
@@ -52,7 +56,7 @@ function isHttpsRequest(c: Context): boolean {
 function setRefreshTokenCookie(c: Context, refreshToken: string): void {
   setCookie(c, REFRESH_TOKEN_COOKIE_NAME, refreshToken, {
     httpOnly: true,
-    sameSite: "Lax",
+    sameSite: "Strict",
     secure: isHttpsRequest(c) || process.env.NODE_ENV === "production",
     path: REFRESH_TOKEN_COOKIE_PATH,
     maxAge: getRefreshTokenTtlSeconds(),
@@ -175,6 +179,15 @@ route.openapi(routes.createRegistration, async (c) => {
 
 route.openapi(routes.refreshToken, async (c) => {
   const body = c.req.valid("json");
+  const cookieToken = getCookie(c, REFRESH_TOKEN_COOKIE_NAME)?.trim() || "";
+  if (!body.refreshToken && cookieToken) {
+    assertValidCookieRequest(c, {
+      requireJsonContentType: true,
+      allowedOrigins: resolveCorsOrigins(),
+      allowSameSite: true,
+    });
+  }
+
   const rateLimitIp = getRateLimitIp(c);
   const rate = await checkRateLimit(
     "refresh",
@@ -192,8 +205,7 @@ route.openapi(routes.refreshToken, async (c) => {
     );
   }
 
-  const token =
-    body.refreshToken || getCookie(c, REFRESH_TOKEN_COOKIE_NAME)?.trim() || "";
+  const token = body.refreshToken || cookieToken;
   if (!token) {
     throw new BadRequestException("Refresh token is required");
   }
