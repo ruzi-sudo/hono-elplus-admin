@@ -680,6 +680,9 @@ monitor:
     loginLocation: Location
     os: OS
     browser: Browser
+    sessionState: Session State
+    stateActive: Active
+    stateIdle: Idle (Refreshable)
     loginTime: Sign-in Time
     forceLogout: Sign Out
     confirmForceLogout: Force sign out {username}?

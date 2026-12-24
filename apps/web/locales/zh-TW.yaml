@@ -680,6 +680,9 @@ monitor:
     loginLocation: 登入地點
     os: 作業系統
     browser: 瀏覽器類型
+    sessionState: 工作階段狀態
+    stateActive: 活躍中
+    stateIdle: 休眠可續期
     loginTime: 登入時間
     forceLogout: 強制登出
     confirmForceLogout: 是否強制下線 {username}

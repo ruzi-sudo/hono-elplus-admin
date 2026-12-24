@@ -92,7 +92,6 @@ export function revokeStaleAccessToken(accessToken?: string): void {
     method: "DELETE",
     headers: {
       Authorization: formatToken(token),
-      "X-Requested-With": "XMLHttpRequest",
     },
     credentials: "omit",
     keepalive: true,

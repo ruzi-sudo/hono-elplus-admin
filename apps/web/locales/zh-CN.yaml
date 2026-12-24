@@ -680,6 +680,9 @@ monitor:
     loginLocation: 登录地点
     os: 操作系统
     browser: 浏览器类型
+    sessionState: 会话状态
+    stateActive: 活跃中
+    stateIdle: 休眠可续期
     loginTime: 登录时间
     forceLogout: 强退
     confirmForceLogout: 是否强制下线 {username}

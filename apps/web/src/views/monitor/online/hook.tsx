@@ -60,6 +60,22 @@ export function useRole() {
       minWidth: 100,
     },
     {
+      label: $t("monitor.online.sessionState"),
+      prop: "sessionState",
+      minWidth: 110,
+      cellRenderer: ({ row, props }) => (
+        <el-tag
+          size={props.size}
+          type={row.sessionState === "idle" ? "info" : "success"}
+          effect="plain"
+        >
+          {row.sessionState === "idle"
+            ? t("monitor.online.stateIdle")
+            : t("monitor.online.stateActive")}
+        </el-tag>
+      ),
+    },
+    {
       label: $t("monitor.online.loginTime"),
       prop: "loginTime",
       minWidth: 180,

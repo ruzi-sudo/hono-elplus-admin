@@ -242,9 +242,10 @@ export type OnlineUser = {
   system: string;
   browser: string;
   loginTime: string;
+  sessionState: "active" | "idle";
 };
 
-export type LoginLog = OnlineUser & {
+export type LoginLog = Omit<OnlineUser, "sessionState"> & {
   status: number;
   behavior: string;
 };
