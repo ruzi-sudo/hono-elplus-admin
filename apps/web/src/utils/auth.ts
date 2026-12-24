@@ -70,6 +70,35 @@ export function getToken(): DataInfo<number> {
     : storageLocal().getItem(userKey);
 }
 
+/** 安全读取 Cookie 中残留的 `accessToken`（不回退到 localStorage） */
+export function getCookieAccessToken(): string {
+  const raw = Cookies.get(TokenKey);
+  if (!raw) return "";
+  try {
+    const parsed = JSON.parse(raw) as Partial<DataInfo<number>>;
+    return typeof parsed?.accessToken === "string"
+      ? parsed.accessToken.trim()
+      : "";
+  } catch {
+    return "";
+  }
+}
+
+/** 浏览器重开或本地状态失效时，静默通知后端注销残留旧会话，避免在在线用户表留下僵尸记录 */
+export function revokeStaleAccessToken(accessToken?: string): void {
+  const token = accessToken?.trim();
+  if (!token || typeof fetch !== "function") return;
+  void fetch("/api/v1/auth/sessions/current", {
+    method: "DELETE",
+    headers: {
+      Authorization: formatToken(token),
+      "X-Requested-With": "XMLHttpRequest",
+    },
+    credentials: "omit",
+    keepalive: true,
+  }).catch(() => {});
+}
+
 /**
  * 同步后端返回的最新角色、按钮权限、接口权限和默认首页，
  * 避免后台修改权限后前端长期保留陈旧状态。

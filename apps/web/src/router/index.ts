@@ -38,6 +38,8 @@ import {
   hasApiPerms,
   removeToken,
   multipleTabsKey,
+  getCookieAccessToken,
+  revokeStaleAccessToken,
 } from "@/utils/auth";
 
 /** 自动导入全部静态路由，无需再手动引入！匹配 src/router/modules 目录（任何嵌套级别）中具有 .ts 扩展名的所有文件，除了 remaining.ts 文件
@@ -139,7 +141,14 @@ router.beforeEach(async (to: ToRouteType, _from) => {
   const isLoggedIn = Boolean(Cookies.get(multipleTabsKey) && userInfo);
 
   if (!isLoggedIn) {
+    const staleAccessToken = getCookieAccessToken();
+    if (staleAccessToken) {
+      revokeStaleAccessToken(staleAccessToken);
+    }
     if (whiteList.includes(to.path)) {
+      if (staleAccessToken) {
+        removeToken();
+      }
       return true;
     }
     removeToken();

@@ -84,7 +84,7 @@ const onLogin = async (formEl: FormInstance | undefined) => {
         })
         .catch((err) => {
           if (loggedIn) {
-            useUserStoreHook().clearLoginState();
+            void useUserStoreHook().logOut();
           }
           message(err?.message || err || t("login.pureLoginFail"), {
             type: "error",
