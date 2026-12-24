@@ -4,6 +4,7 @@ import {
   LOG_MAX_BODY_BYTES,
   LOG_MAX_BODY_CHARS,
   LOG_SENSITIVE_FIELDS,
+  LOG_SKIP_DOC_PATHS,
 } from "../common/constants";
 
 export function formatLocalTimestamp(date = new Date()): string {
@@ -182,6 +183,38 @@ export async function requestLoggerMiddleware(c: Context, next: Next) {
   const requestId = /^[A-Za-z0-9._-]{1,64}$/.test(rawRequestId)
     ? rawRequestId
     : randomUUID().slice(0, 8);
+  const isSilentDocRead =
+    (method === "GET" || method === "HEAD") && LOG_SKIP_DOC_PATHS.has(pathname);
+
+  if (isSilentDocRead) {
+    try {
+      await next();
+    } catch (error) {
+      const duration = Date.now() - start;
+      const message = sanitizeLogText(
+        error instanceof Error ? error.message : String(error),
+      );
+      console.error(
+        `${formatLocalTimestamp()} [ERROR]: [${requestId} ${method} ${pathname}]<-[耗时:${duration}ms 异常:${message}]`,
+      );
+      throw error;
+    }
+
+    // 正常只读文档访问（2xx/3xx）保持静默；鉴权失败、限流或服务端错误（4xx/5xx）仍保留审计日志
+    const status = c.res.status;
+    if (status < 400) {
+      return;
+    }
+    const duration = Date.now() - start;
+    const level = getLogLevel(status);
+    const responseText = await readResponsePayload(c.res);
+    const logFn = status >= 500 ? console.error : console.warn;
+    logFn(
+      `${formatLocalTimestamp()} [${level}]: [${requestId} ${method} ${pathname}]<-[状态:${status} 耗时:${duration}ms 响应:${responseText}]`,
+    );
+    return;
+  }
+
   const paramsText = await readRequestParams(c, url);
 
   console.log(

@@ -10,6 +10,7 @@ import {
   CORS_ALLOW_METHODS,
   CORS_EXPOSE_HEADERS,
   HSTS_MAX_AGE_HEADER,
+  LLMS_PUBLIC_PATHS,
 } from "../common/constants";
 import { resolveCorsOrigins } from "../common/csrf";
 import { resolveDocsAuthConfig } from "../common/docs-auth";
@@ -33,6 +34,17 @@ const app = new OpenAPIHono().basePath(API_BASE_PATH);
 const auditDeleteOnly = (c: Context, next: Next) =>
   c.req.method === "DELETE" ? systemLogMiddleware(c, next) : next();
 
+const LLMS_PUBLIC_PATH_SET: ReadonlySet<string> = new Set(LLMS_PUBLIC_PATHS);
+
+// Public llms.txt endpoints allow cross-origin AI agent reads without credentials
+// Registered before secureHeaders so its post-next header override runs after secureHeaders sets same-origin.
+app.use("*", async (c, next) => {
+  await next();
+  if (LLMS_PUBLIC_PATH_SET.has(c.req.path)) {
+    c.res.headers.set("Cross-Origin-Resource-Policy", "cross-origin");
+  }
+});
+
 // Security headers
 app.use(
   "*",
@@ -52,20 +64,23 @@ app.use(
   }),
 );
 
-// CORS
-app.use(
-  "*",
-  cors({
-    origin: (origin) => {
-      const allowed = resolveCorsOrigins();
-      return allowed.includes(origin) ? origin : "";
-    },
-    credentials: true,
-    allowMethods: [...CORS_ALLOW_METHODS],
-    allowHeaders: [...CORS_ALLOW_HEADERS],
-    exposeHeaders: [...CORS_EXPOSE_HEADERS],
-  }),
-);
+// CORS (skip credentials-bound CORS for public llms.txt which sets Access-Control-Allow-Origin: *)
+const apiCorsMiddleware = cors({
+  origin: (origin) => {
+    const allowed = resolveCorsOrigins();
+    return allowed.includes(origin) ? origin : "";
+  },
+  credentials: true,
+  allowMethods: [...CORS_ALLOW_METHODS],
+  allowHeaders: [...CORS_ALLOW_HEADERS],
+  exposeHeaders: [...CORS_EXPOSE_HEADERS],
+});
+app.use("*", (c, next) => {
+  if (LLMS_PUBLIC_PATH_SET.has(c.req.path)) {
+    return next();
+  }
+  return apiCorsMiddleware(c, next);
+});
 
 // Request / response diagnostic log
 app.use("*", requestLoggerMiddleware);
