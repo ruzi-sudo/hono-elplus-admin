@@ -96,7 +96,7 @@ export const CreateRoleBodySchema = z
       .min(0)
       .max(1)
       .optional()
-      .openapi({ description: ROLE_STATUS_DESC, example: 1 }),
+      .openapi({ type: "integer", description: ROLE_STATUS_DESC, example: 1 }),
     remark: z
       .string()
       .max(255)
@@ -127,7 +127,7 @@ export const UpdateRoleBodySchema = z
       .min(0)
       .max(1)
       .optional()
-      .openapi({ description: ROLE_STATUS_DESC, example: 1 }),
+      .openapi({ type: "integer", description: ROLE_STATUS_DESC, example: 1 }),
     remark: z
       .string()
       .max(255)
@@ -226,14 +226,18 @@ export const CreateApiPermissionBodySchema = z
       .number()
       .int()
       .optional()
-      .openapi({ description: "模块内展示排序号", example: 10 }),
+      .openapi({ type: "integer", description: "模块内展示排序号", example: 10 }),
     status: z.coerce
       .number()
       .int()
       .min(0)
       .max(1)
       .optional()
-      .openapi({ description: API_PERM_STATUS_DESC, example: 1 }),
+      .openapi({
+        type: "integer",
+        description: API_PERM_STATUS_DESC,
+        example: 1,
+      }),
   })
   .openapi({ description: "新增接口权限定义请求体" });
 
@@ -278,14 +282,18 @@ export const UpdateApiPermissionBodySchema = z
       .number()
       .int()
       .optional()
-      .openapi({ description: "更新后的展示排序号", example: 15 }),
+      .openapi({ type: "integer", description: "更新后的展示排序号", example: 15 }),
     status: z.coerce
       .number()
       .int()
       .min(0)
       .max(1)
       .optional()
-      .openapi({ description: API_PERM_STATUS_DESC, example: 1 }),
+      .openapi({
+        type: "integer",
+        description: API_PERM_STATUS_DESC,
+        example: 1,
+      }),
   })
   .openapi({ description: "更新接口权限定义请求体" });
 

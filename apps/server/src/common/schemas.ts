@@ -100,7 +100,7 @@ export const PaginationQueryFields = {
           : value,
       z.coerce.number().int().min(1).default(DEFAULT_PAGE),
     )
-    .openapi({ description: "页码，从 1 开始", example: 1 }),
+    .openapi({ type: "integer", description: "页码，从 1 开始", example: 1 }),
   limit: z
     .preprocess(
       (value) =>
@@ -115,10 +115,36 @@ export const PaginationQueryFields = {
         .default(DEFAULT_PAGE_LIMIT),
     )
     .openapi({
+      type: "integer",
       description: `每页条数（1-${MAX_PAGE_LIMIT}，默认 ${DEFAULT_PAGE_LIMIT}）`,
       example: 20,
     }),
 };
+
+const EMAIL_FORMAT_SCHEMA = z.string().email();
+
+/**
+ * 可选邮箱字段：允许留空字符串清空邮箱，非空时严格校验邮箱格式与 128 位上限；
+ * OpenAPI 中导出为单一 string(email) 类型，避免 `.or(z.literal(""))` 生成多余的 anyOf 下拉选项。
+ */
+export function optionalEmailField(description: string, example: string) {
+  return z
+    .string()
+    .trim()
+    .max(128)
+    .refine(
+      (value) => value === "" || EMAIL_FORMAT_SCHEMA.safeParse(value).success,
+      "Invalid email",
+    )
+    .optional()
+    .openapi({
+      type: "string",
+      format: "email",
+      maxLength: 128,
+      description,
+      example,
+    });
+}
 
 export function optionalIntQuery(
   description: string,
@@ -136,6 +162,7 @@ export function optionalIntQuery(
       numSchema.optional(),
     )
     .openapi({
+      type: "integer",
       description,
       ...(options?.example !== undefined ? { example: options.example } : {}),
     });
@@ -160,7 +187,7 @@ export function optionalIsoDateQuery(
         )
         .optional(),
     )
-    .openapi({ description, example });
+    .openapi({ type: "string", format: "date-time", description, example });
 }
 
 export function positiveIntParam(description: string, example = 1) {

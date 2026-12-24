@@ -7,7 +7,10 @@ import {
   PASSWORD_POLICY_MESSAGE,
 } from "../../auth";
 import { toMarkdownEnumTable } from "../../common/openapi-helpers";
-import { createDataResponseSchema } from "../../common/schemas";
+import {
+  createDataResponseSchema,
+  optionalEmailField,
+} from "../../common/schemas";
 
 const PROFILE_STATUS_DESC = toMarkdownEnumTable("账号状态", [
   { value: 0, label: "停用" },
@@ -23,17 +26,10 @@ export const UpdateProfileBodySchema = z
       .max(64)
       .optional()
       .openapi({ description: "更新后的用户名", example: "operator" }),
-    email: z
-      .string()
-      .trim()
-      .email()
-      .max(128)
-      .or(z.literal(""))
-      .optional()
-      .openapi({
-        description: "更新后的联系邮箱（可置空）",
-        example: "operator@company.com",
-      }),
+    email: optionalEmailField(
+      "更新后的联系邮箱（可留空字符串清空）",
+      "operator@company.com",
+    ),
     remark: z
       .string()
       .max(255)

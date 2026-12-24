@@ -35,7 +35,7 @@ const optionalBinaryFlag = (description: string, example: 0 | 1 = 0) =>
       (value) => (typeof value === "boolean" ? (value ? 1 : 0) : value),
       z.coerce.number().int().min(0).max(1).optional(),
     )
-    .openapi({ description, example });
+    .openapi({ type: "integer", description, example });
 
 export const MenuIdParamSchema = positiveIntParam("目标菜单 ID", 8);
 
@@ -46,14 +46,18 @@ export const CreateMenuBodySchema = z
       .int()
       .min(0)
       .optional()
-      .openapi({ description: "上级菜单 ID（0 表示顶级菜单）", example: 5 }),
+      .openapi({
+        type: "integer",
+        description: "上级菜单 ID（0 表示顶级菜单）",
+        example: 5,
+      }),
     menuType: z.coerce
       .number()
       .int()
       .min(0)
       .max(1)
       .default(0)
-      .openapi({ description: MENU_TYPE_DESC, example: 0 }),
+      .openapi({ type: "integer", description: MENU_TYPE_DESC, example: 0 }),
     title: z.string().trim().min(1).max(128).openapi({
       description: "菜单标题或多语言 Key",
       example: "menus.pureSystemMenu",
@@ -95,7 +99,11 @@ export const CreateMenuBodySchema = z
       .number()
       .int()
       .optional()
-      .openapi({ description: "同级显示排序号（越小越靠前）", example: 3 }),
+      .openapi({
+        type: "integer",
+        description: "同级显示排序号（越小越靠前）",
+        example: 3,
+      }),
     redirect: z
       .string()
       .max(255)
@@ -176,7 +184,7 @@ export const UpdateMenuBodySchema = CreateMenuBodySchema.omit({
       .min(0)
       .max(1)
       .optional()
-      .openapi({ description: MENU_TYPE_DESC, example: 0 }),
+      .openapi({ type: "integer", description: MENU_TYPE_DESC, example: 0 }),
   })
   .openapi({ description: "局部更新菜单或按钮请求体" });
 
@@ -186,7 +194,11 @@ export const ReorderMenusBodySchema = z
       .number()
       .int()
       .min(0)
-      .openapi({ description: "所属父级菜单 ID（0 表示顶级菜单）", example: 5 }),
+      .openapi({
+        type: "integer",
+        description: "所属父级菜单 ID（0 表示顶级菜单）",
+        example: 5,
+      }),
     orderedIds: z
       .array(z.number().int().positive())
       .min(1)

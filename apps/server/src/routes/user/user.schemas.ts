@@ -11,6 +11,7 @@ import {
   createDataResponseSchema,
   createPaginatedResponseSchema,
   IdDataSchema,
+  optionalEmailField,
   optionalIntQuery,
   PaginationQueryFields,
   positiveIntParam,
@@ -89,28 +90,28 @@ export const CreateUserBodySchema = z
         description: "初始登录密码（8-128 位，至少包含两类字符）",
         example: "AlicePass#2026",
       }),
-    email: z
-      .string()
-      .trim()
-      .email()
-      .max(128)
-      .or(z.literal(""))
-      .optional()
-      .openapi({ description: "用户联系邮箱", example: "alice@company.com" }),
+    email: optionalEmailField(
+      "用户联系邮箱（可留空字符串）",
+      "alice@company.com",
+    ),
     status: z.coerce
       .number()
       .int()
       .min(0)
       .max(1)
       .optional()
-      .openapi({ description: ACCOUNT_STATUS_DESC, example: 1 }),
+      .openapi({ type: "integer", description: ACCOUNT_STATUS_DESC, example: 1 }),
     singleSession: z.coerce
       .number()
       .int()
       .min(0)
       .max(1)
       .optional()
-      .openapi({ description: SINGLE_SESSION_DESC, example: 0 }),
+      .openapi({
+        type: "integer",
+        description: SINGLE_SESSION_DESC,
+        example: 0,
+      }),
     roleId: z
       .number()
       .int()
@@ -135,31 +136,28 @@ export const UpdateUserBodySchema = z
       .max(64)
       .optional()
       .openapi({ description: "更新后的用户名", example: "alice_ops" }),
-    email: z
-      .string()
-      .trim()
-      .email()
-      .max(128)
-      .or(z.literal(""))
-      .optional()
-      .openapi({
-        description: "更新后的联系邮箱",
-        example: "alice.ops@company.com",
-      }),
+    email: optionalEmailField(
+      "更新后的联系邮箱（可留空字符串清空）",
+      "alice.ops@company.com",
+    ),
     status: z.coerce
       .number()
       .int()
       .min(0)
       .max(1)
       .optional()
-      .openapi({ description: ACCOUNT_STATUS_DESC, example: 1 }),
+      .openapi({ type: "integer", description: ACCOUNT_STATUS_DESC, example: 1 }),
     singleSession: z.coerce
       .number()
       .int()
       .min(0)
       .max(1)
       .optional()
-      .openapi({ description: SINGLE_SESSION_DESC, example: 1 }),
+      .openapi({
+        type: "integer",
+        description: SINGLE_SESSION_DESC,
+        example: 1,
+      }),
     roleId: z
       .number()
       .int()
