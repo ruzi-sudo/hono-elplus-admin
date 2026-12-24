@@ -43,6 +43,7 @@ export {
   getOnlineUserIdByAccessToken,
   getUserCredentialByOnlineUserId,
   getUserOnlineUserIds,
+  getOnlineSessionStates,
   getActiveOnlineUserIds,
   getRevokedTokenReason,
   removeUserCredentialByOnlineUserId,
@@ -52,6 +53,7 @@ export {
   type CredentialRevocationReason,
   type CredentialStore,
   type CredentialStoreOptions,
+  type OnlineSessionState,
   type RemoveCredentialOptions,
   type UserCredential,
 } from './credential.js';

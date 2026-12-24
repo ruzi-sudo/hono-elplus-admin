@@ -3,6 +3,7 @@ import { defaultRedisManager, type RedisClientManager } from './client.js';
 import { resolveTokenTtlConfig, type TokenTtlConfigInput } from './config.js';
 
 export type CredentialRevocationReason = 'replaced' | 'forced_offline';
+export type OnlineSessionState = 'active' | 'idle';
 
 export interface RemoveCredentialOptions {
   reason?: CredentialRevocationReason;
@@ -35,6 +36,9 @@ export interface CredentialStore {
   getOnlineUserIdByAccessToken: (token: string) => Promise<number | null>;
   getUserCredentialByOnlineUserId: (onlineUserId: number) => Promise<UserCredential | null>;
   getUserOnlineUserIds: (userId: number) => Promise<number[]>;
+  getOnlineSessionStates: (
+    onlineUserIds: number[],
+  ) => Promise<Map<number, OnlineSessionState> | null>;
   getActiveOnlineUserIds: (onlineUserIds: number[]) => Promise<Set<number> | null>;
   getRevokedTokenReason: (token: string) => Promise<CredentialRevocationReason | null>;
   removeUserCredentialByOnlineUserId: (
@@ -273,11 +277,11 @@ export function createCredentialStore(options: CredentialStoreOptions = {}): Cre
     }
   }
 
-  async function getActiveOnlineUserIds(
+  async function getOnlineSessionStates(
     onlineUserIds: number[],
-  ): Promise<Set<number> | null> {
+  ): Promise<Map<number, OnlineSessionState> | null> {
     const uniqueIds = [...new Set(onlineUserIds.filter((id) => Number.isSafeInteger(id) && id > 0))];
-    if (uniqueIds.length === 0) return new Set();
+    if (uniqueIds.length === 0) return new Map();
 
     try {
       const redis = await manager.getClient();
@@ -306,31 +310,50 @@ export function createCredentialStore(options: CredentialStoreOptions = {}): Cre
         }
       }
 
-      if (candidates.length === 0) return new Set();
+      if (candidates.length === 0) return new Map();
 
       const lookupKeys: string[] = [];
-      const keyOwners: Array<{ id: number; index: number }> = [];
+      const keyOwners: Array<{
+        id: number;
+        index: number;
+        kind: 'credential' | 'refresh';
+      }> = [];
       for (const candidate of candidates) {
         if (candidate.credentialKey) {
-          keyOwners.push({ id: candidate.id, index: lookupKeys.length });
+          keyOwners.push({ id: candidate.id, index: lookupKeys.length, kind: 'credential' });
           lookupKeys.push(candidate.credentialKey);
         }
-      }
-
-      if (lookupKeys.length === 0) return new Set();
-
-      const payloads = await redis.mGet(lookupKeys);
-      const activeIds = new Set<number>();
-      for (const owner of keyOwners) {
-        if (payloads[owner.index]) {
-          activeIds.add(owner.id);
+        if (candidate.refreshTokenKey) {
+          keyOwners.push({ id: candidate.id, index: lookupKeys.length, kind: 'refresh' });
+          lookupKeys.push(candidate.refreshTokenKey);
         }
       }
-      return activeIds;
+
+      if (lookupKeys.length === 0) return new Map();
+
+      const payloads = await redis.mGet(lookupKeys);
+      const states = new Map<number, OnlineSessionState>();
+      for (const owner of keyOwners) {
+        if (!payloads[owner.index]) continue;
+        if (owner.kind === 'credential') {
+          states.set(owner.id, 'active');
+        } else if (!states.has(owner.id)) {
+          states.set(owner.id, 'idle');
+        }
+      }
+      return states;
     } catch (err) {
       console.error('[Redis] Failed to verify active online user ids:', err);
       return null;
     }
+  }
+
+  async function getActiveOnlineUserIds(
+    onlineUserIds: number[],
+  ): Promise<Set<number> | null> {
+    const states = await getOnlineSessionStates(onlineUserIds);
+    if (states === null) return null;
+    return new Set(states.keys());
   }
 
   async function getRevokedTokenReason(
@@ -427,7 +450,7 @@ export function createCredentialStore(options: CredentialStoreOptions = {}): Cre
     onExpired: CredentialExpiredHandler,
   ): Promise<void> {
     await manager.subscribeExpiredKeys(async (key) => {
-      const onlineUserId = parseOnlineUserIdFromCredentialKey(key, prefix);
+      const onlineUserId = parseOnlineUserIdFromOnlineKey(key, prefix);
       if (!onlineUserId) return;
 
       try {
@@ -447,6 +470,7 @@ export function createCredentialStore(options: CredentialStoreOptions = {}): Cre
     getOnlineUserIdByAccessToken,
     getUserCredentialByOnlineUserId,
     getUserOnlineUserIds,
+    getOnlineSessionStates,
     getActiveOnlineUserIds,
     getRevokedTokenReason,
     removeUserCredentialByOnlineUserId,
@@ -470,6 +494,7 @@ export const getOnlineUserIdByAccessToken = defaultCredentialStore.getOnlineUser
 export const getUserCredentialByOnlineUserId =
   defaultCredentialStore.getUserCredentialByOnlineUserId;
 export const getUserOnlineUserIds = defaultCredentialStore.getUserOnlineUserIds;
+export const getOnlineSessionStates = defaultCredentialStore.getOnlineSessionStates;
 export const getActiveOnlineUserIds = defaultCredentialStore.getActiveOnlineUserIds;
 export const getRevokedTokenReason = defaultCredentialStore.getRevokedTokenReason;
 export const removeUserCredentialByOnlineUserId =
