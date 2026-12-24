@@ -622,25 +622,32 @@ export async function updateUser(
 
       let keepSessionId = keptOnlineRow?.sessionId ?? null;
       if (linkedAuthUser) {
-        if (!keepSessionId) {
-          const [latestSession] = await tx
-            .select({ id: authSessions.id })
-            .from(authSessions)
-            .where(eq(authSessions.userId, linkedAuthUser.id))
-            .orderBy(desc(authSessions.createdAt), desc(authSessions.id))
-            .limit(1);
-          keepSessionId = latestSession?.id ?? null;
-        }
-
-        if (keepSessionId) {
+        if (!keptOnlineRow) {
+          // No active online session exists to keep: revoke all auth_sessions so DB aligns with Redis
           await tx
             .delete(authSessions)
-            .where(
-              and(
-                eq(authSessions.userId, linkedAuthUser.id),
-                ne(authSessions.id, keepSessionId),
-              ),
-            );
+            .where(eq(authSessions.userId, linkedAuthUser.id));
+        } else {
+          if (!keepSessionId) {
+            const [latestSession] = await tx
+              .select({ id: authSessions.id })
+              .from(authSessions)
+              .where(eq(authSessions.userId, linkedAuthUser.id))
+              .orderBy(desc(authSessions.createdAt), desc(authSessions.id))
+              .limit(1);
+            keepSessionId = latestSession?.id ?? null;
+          }
+
+          if (keepSessionId) {
+            await tx
+              .delete(authSessions)
+              .where(
+                and(
+                  eq(authSessions.userId, linkedAuthUser.id),
+                  ne(authSessions.id, keepSessionId),
+                ),
+              );
+          }
         }
       }
 

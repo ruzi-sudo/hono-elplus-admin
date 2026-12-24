@@ -60,6 +60,7 @@ app.use(
       "Authorization",
       "X-Client-Public-IP",
       "X-Request-Id",
+      "X-Requested-With",
     ],
     exposeHeaders: [
       "Location",

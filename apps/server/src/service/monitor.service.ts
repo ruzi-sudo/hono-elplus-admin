@@ -32,6 +32,7 @@ import {
 } from "../middlewares/systemLog";
 import {
   getActiveOnlineUserIds,
+  getOnlineSessionStates,
   getOnlineUserIdByAccessToken,
   getUserCredentialByOnlineUserId,
   getUserOnlineUserIds,
@@ -178,6 +179,10 @@ export async function listOnlineUsers(
         .limit(limit)
         .offset(offset);
 
+  const sessionStates = await getOnlineSessionStates(
+    rows.map((r) => r.id),
+  );
+
   const items = rows.map((r) => ({
     id: r.id,
     userId: r.userId ?? 0,
@@ -187,6 +192,7 @@ export async function listOnlineUsers(
     system: r.system || "",
     browser: r.browser || "",
     loginTime: toIsoTimestamp(r.loginTime),
+    sessionState: sessionStates?.get(r.id) ?? ("active" as const),
   }));
 
   return { items, pagination: buildPagination(page, limit, total) };

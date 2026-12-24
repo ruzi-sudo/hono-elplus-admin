@@ -95,6 +95,17 @@ export const route = new OpenAPIHono({
   defaultHook: (result, c) => validatorParamsHook(result, c),
 });
 
+route.use("/auth/sessions", async (c, next) => {
+  if (c.req.method === "POST") {
+    assertValidCookieRequest(c, {
+      requireJsonContentType: true,
+      allowedOrigins: resolveCorsOrigins(),
+      allowSameSite: true,
+    });
+  }
+  await next();
+});
+
 route.openapi(routes.createSession, async (c) => {
   const body = c.req.valid("json");
   const rateLimitIp = getRateLimitIp(c);

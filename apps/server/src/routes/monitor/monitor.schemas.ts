@@ -61,7 +61,7 @@ export const BatchDeleteLogsBodySchema = z.object({
     .describe("Log record IDs to delete"),
 });
 
-export const OnlineUserItemSchema = z.object({
+const SessionAuditBaseSchema = z.object({
   id: z.number().int().positive().describe("Online session record ID"),
   userId: z.number().int().min(0).describe("User ID"),
   username: z.string().describe("Account username"),
@@ -72,7 +72,13 @@ export const OnlineUserItemSchema = z.object({
   loginTime: z.string().describe("Sign-in ISO 8601 UTC timestamp"),
 });
 
-export const LoginLogItemSchema = OnlineUserItemSchema.extend({
+export const OnlineUserItemSchema = SessionAuditBaseSchema.extend({
+  sessionState: z
+    .enum(["active", "idle"])
+    .describe("Session state (active or idle)"),
+});
+
+export const LoginLogItemSchema = SessionAuditBaseSchema.extend({
   status: z.number().int().describe("Login status (0 failed, 1 succeeded)"),
   behavior: z.string().describe("Login outcome summary"),
 });
