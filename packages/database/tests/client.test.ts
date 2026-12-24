@@ -18,7 +18,7 @@ test('resolveDatabaseConfig uses defaults when env is empty', () => {
     connectionLimit: 10,
     queueLimit: 0,
     charset: 'utf8mb4',
-    logger: true,
+    logger: false,
   });
 });
 
@@ -26,6 +26,7 @@ test('resolveDatabaseConfig parses env values, DB_LOG, and applies overrides', (
   const config = resolveDatabaseConfig(
     { host: 'db.internal', connectionLimit: 20 },
     {
+      NODE_ENV: 'development',
       DB_HOST: 'localhost',
       DB_PORT: '3308',
       DB_USER: 'admin',
@@ -33,7 +34,7 @@ test('resolveDatabaseConfig parses env values, DB_LOG, and applies overrides', (
       DB_NAME: 'hono_elplus_admin',
       DB_QUEUE_LIMIT: '5',
       DB_CHARSET: 'utf8mb4',
-      DB_LOG: 'false',
+      DB_LOG: 'true',
     },
   );
   assert.deepEqual(config, {
@@ -46,8 +47,17 @@ test('resolveDatabaseConfig parses env values, DB_LOG, and applies overrides', (
     connectionLimit: 20,
     queueLimit: 5,
     charset: 'utf8mb4',
-    logger: false,
+    logger: true,
   });
+
+  const prodConfig = resolveDatabaseConfig(
+    {},
+    {
+      NODE_ENV: 'production',
+      DB_LOG: 'true',
+    },
+  );
+  assert.equal(prodConfig.logger, false);
 });
 
 test('resolveDatabaseConfig falls back safely on invalid numeric env values', () => {
@@ -62,7 +72,7 @@ test('resolveDatabaseConfig falls back safely on invalid numeric env values', ()
   assert.equal(config.port, 3306);
   assert.equal(config.connectionLimit, 10);
   assert.equal(config.queueLimit, 0);
-  assert.equal(config.logger, true);
+  assert.equal(config.logger, false);
 });
 
 test('createDatabaseClient lazily creates, reuses, and closes pool cleanly', async () => {

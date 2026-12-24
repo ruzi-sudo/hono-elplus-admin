@@ -151,8 +151,9 @@ pnpm db:studio:dev      # 启动 Drizzle Studio
 
 常用调试与安全开关：
 
-- `DB_LOG`：默认开启 Drizzle SQL 日志打印；设为 `false` 可关闭。
+- `DB_LOG`：默认关闭 Drizzle SQL 日志打印；非生产环境如需调试 SQL 可显式设为 `true`（生产环境强制关闭，避免打印会话令牌等绑定参数）。
 - `ENABLE_DOCS`：OpenAPI 文档在非生产环境默认开启，生产环境默认关闭；生产环境如需开启，显式配置 `ENABLE_DOCS=true`。
+- `TRUST_PROXY` / `TRUST_PROXY_HOPS`：生产环境部署在 Nginx / 负载均衡 / CDN 反向代理之后时，必须设置 `TRUST_PROXY=true` 并按实际代理层数设置 `TRUST_PROXY_HOPS`（默认 `1`），服务端才会安全提取真实客户端公网 IP、归属地与 HTTPS 协议；直连公网部署时保持 `TRUST_PROXY=false` 即可直接使用连接源 IP。
 
 本地开发时需要确认 MySQL 和 Redis 配置与 `docker/docker-compose.yml` 保持一致（Docker 默认端口映射为 MySQL `3308:3306`、Redis `6381:6379`，数据库名默认 `hono_elplus_admin`）。
 
