@@ -39,6 +39,10 @@ import {
 
 const PROTECTED_ROLE_CODES = new Set(["admin", "common"]);
 
+function isProtectedRoleCode(code: string): boolean {
+  return PROTECTED_ROLE_CODES.has(code.trim().toLowerCase());
+}
+
 export interface RoleDto {
   id: number;
   name: string;
@@ -70,7 +74,7 @@ function mapRole(row: {
 }
 
 function assertMutableRole(code: string): void {
-  if (PROTECTED_ROLE_CODES.has(code)) {
+  if (isProtectedRoleCode(code)) {
     throw new ForbiddenException(
       "Built-in system roles cannot be modified or deleted",
     );
@@ -195,8 +199,13 @@ export async function assertRoleAssignableTx(
   if (isSystemAdmin(user)) return;
   if (existingRoleId !== undefined && roleId === existingRoleId) return;
 
-  if (PROTECTED_ROLE_CODES.has(role.code)) {
+  if (isProtectedRoleCode(role.code)) {
     throw new ForbiddenException("Cannot assign built-in system roles");
+  }
+  if (user.roleCode === role.code) {
+    throw new ForbiddenException(
+      "Cannot assign a role assigned to your own account",
+    );
   }
 
   await assertRoleGrantsAssignable(db, user.userId, role.id);
@@ -211,11 +220,43 @@ export async function assertRoleAssignable(
   await assertRoleAssignableTx(db, user, roleId, existingRoleId);
 }
 
+export function isRoleGrantsStrictlyLower(
+  targetPageIds: readonly number[],
+  targetApiPermissionIds: readonly number[],
+  actorPageIds: ReadonlySet<number>,
+  actorApiPermissionIds: ReadonlySet<number>,
+): boolean {
+  if (targetPageIds.some((pageId) => !actorPageIds.has(pageId))) {
+    return false;
+  }
+  if (
+    targetApiPermissionIds.some(
+      (apiPermissionId) => !actorApiPermissionIds.has(apiPermissionId),
+    )
+  ) {
+    return false;
+  }
+  const targetPageSet = new Set(targetPageIds);
+  const targetApiSet = new Set(targetApiPermissionIds);
+  const actorHasStrictlyMorePages = [...actorPageIds].some(
+    (pageId) => !targetPageSet.has(pageId),
+  );
+  const actorHasStrictlyMoreApis = [...actorApiPermissionIds].some(
+    (apiId) => !targetApiSet.has(apiId),
+  );
+  return actorHasStrictlyMorePages || actorHasStrictlyMoreApis;
+}
+
 async function assertRoleGrantsAssignable(
   db: PermissionQueries,
   userId: number,
   roleId: number,
-) {
+): Promise<{
+  targetPageIds: number[];
+  targetApiPermissionIds: number[];
+  allowedPageIds: Set<number>;
+  allowedApiPermissionIds: Set<number>;
+}> {
   const [
     targetPageRows,
     allowedPageIds,
@@ -234,21 +275,46 @@ async function assertRoleGrantsAssignable(
     getUserApiPermissionIds(db, userId),
   ]);
 
-  if (targetPageRows.some((row) => !allowedPageIds.has(row.pageId))) {
+  const targetPageIds = targetPageRows.map((row) => row.pageId);
+  const targetApiPermissionIds = targetApiPermissionRows.map(
+    (row) => row.apiPermissionId,
+  );
+
+  if (targetPageIds.some((pageId) => !allowedPageIds.has(pageId))) {
     throw new ForbiddenException(
       "Cannot manage or assign a role with broader menu permissions",
     );
   }
 
   if (
-    targetApiPermissionRows.some(
-      (row) => !allowedApiPermissionIds.has(row.apiPermissionId),
+    targetApiPermissionIds.some(
+      (apiPermissionId) => !allowedApiPermissionIds.has(apiPermissionId),
     )
   ) {
     throw new ForbiddenException(
       "Cannot manage or assign a role with broader API permissions",
     );
   }
+
+  if (
+    !isRoleGrantsStrictlyLower(
+      targetPageIds,
+      targetApiPermissionIds,
+      allowedPageIds,
+      allowedApiPermissionIds,
+    )
+  ) {
+    throw new ForbiddenException(
+      "Cannot manage or assign a role with equal or broader permissions",
+    );
+  }
+
+  return {
+    targetPageIds,
+    targetApiPermissionIds,
+    allowedPageIds,
+    allowedApiPermissionIds,
+  };
 }
 
 export function filterAssignableRoleOptions(
@@ -257,17 +323,20 @@ export function filterAssignableRoleOptions(
   actorApiPermissionIds: ReadonlySet<number>,
   rolePageIdsByRole: ReadonlyMap<number, ReadonlyArray<number>>,
   roleApiPermissionIdsByRole: ReadonlyMap<number, ReadonlyArray<number>>,
+  actorRoleCode?: string | null,
 ): Array<{ id: number; name: string }> {
   return roles
     .filter((role) => {
-      if (PROTECTED_ROLE_CODES.has(role.code)) return false;
+      if (isProtectedRoleCode(role.code)) return false;
+      if (actorRoleCode && role.code === actorRoleCode) return false;
       const rolePages = rolePageIdsByRole.get(role.id) ?? [];
-      if (rolePages.some((pageId) => !actorPageIds.has(pageId))) return false;
       const roleApis = roleApiPermissionIdsByRole.get(role.id) ?? [];
-      if (roleApis.some((apiId) => !actorApiPermissionIds.has(apiId))) {
-        return false;
-      }
-      return true;
+      return isRoleGrantsStrictlyLower(
+        rolePages,
+        roleApis,
+        actorPageIds,
+        actorApiPermissionIds,
+      );
     })
     .map(({ id, name }) => ({ id, name }));
 }
@@ -283,9 +352,10 @@ export async function listAllRoles(user?: AuthenticatedUser) {
     return roles.map(({ id, name }) => ({ id, name }));
   }
 
-  const candidateIds = roles
-    .filter((role) => !PROTECTED_ROLE_CODES.has(role.code))
-    .map((role) => role.id);
+  const candidateRoles = roles.filter(
+    (role) => !isProtectedRoleCode(role.code) && role.code !== user.roleCode,
+  );
+  const candidateIds = candidateRoles.map((role) => role.id);
   if (candidateIds.length === 0) return [];
 
   const [
@@ -324,11 +394,12 @@ export async function listAllRoles(user?: AuthenticatedUser) {
   }
 
   return filterAssignableRoleOptions(
-    roles,
+    candidateRoles,
     actorPageIds,
     actorApiPermissionIds,
     rolePageMap,
     roleApiMap,
+    user.roleCode,
   );
 }
 
@@ -349,7 +420,7 @@ export async function listApiPermissionRoles(user?: AuthenticatedUser) {
   }
 
   const candidateRoles = mapped.filter(
-    (role) => !PROTECTED_ROLE_CODES.has(role.code) && role.code !== user.roleCode,
+    (role) => !isProtectedRoleCode(role.code) && role.code !== user.roleCode,
   );
   const candidateIds = candidateRoles.map((role) => role.id);
   if (candidateIds.length === 0) return [];
@@ -396,6 +467,7 @@ export async function listApiPermissionRoles(user?: AuthenticatedUser) {
       actorApiPermissionIds,
       rolePageMap,
       roleApiMap,
+      user.roleCode,
     ).map((role) => role.id),
   );
   return candidateRoles.filter((role) => assignableIds.has(role.id));
@@ -572,9 +644,14 @@ export async function getRoleMenuIds(
   }
 
   if (user && !isSystemAdmin(user)) {
-    if (PROTECTED_ROLE_CODES.has(role.code)) {
+    if (isProtectedRoleCode(role.code)) {
       throw new ForbiddenException(
         "Cannot inspect built-in system role permissions",
+      );
+    }
+    if (user.roleCode === role.code) {
+      throw new ForbiddenException(
+        "Cannot inspect a role assigned to your own account",
       );
     }
     await assertRoleGrantsAssignable(db, user.userId, roleId);
@@ -606,9 +683,14 @@ export async function getRoleApiPermissionIds(
   }
 
   if (user && !isSystemAdmin(user)) {
-    if (PROTECTED_ROLE_CODES.has(role.code)) {
+    if (isProtectedRoleCode(role.code)) {
       throw new ForbiddenException(
         "Cannot inspect built-in system role permissions",
+      );
+    }
+    if (user.roleCode === role.code) {
+      throw new ForbiddenException(
+        "Cannot inspect a role assigned to your own account",
       );
     }
     await assertRoleGrantsAssignable(db, user.userId, roleId);
@@ -646,8 +728,13 @@ export async function getRoleById(
   }
 
   if (user && !isSystemAdmin(user)) {
-    if (PROTECTED_ROLE_CODES.has(row.code)) {
+    if (isProtectedRoleCode(row.code)) {
       throw new ForbiddenException("Cannot inspect built-in system roles");
+    }
+    if (user.roleCode === row.code) {
+      throw new ForbiddenException(
+        "Cannot inspect a role assigned to your own account",
+      );
     }
     await assertRoleGrantsAssignable(db, user.userId, id);
   }
@@ -655,18 +742,32 @@ export async function getRoleById(
   return mapRole(row);
 }
 
-export async function listRoles(params: {
-  name?: string;
-  status?: number;
-  code?: string;
-  page: number;
-  limit: number;
-  sort?: string;
-}) {
+export async function listRoles(
+  params: {
+    name?: string;
+    status?: number;
+    code?: string;
+    page: number;
+    limit: number;
+    sort?: string;
+  },
+  user?: AuthenticatedUser,
+) {
   const db = await getDb();
   const { page, limit } = params;
 
   const conditions: SQL[] = [];
+  if (user && !isSystemAdmin(user)) {
+    const manageableRoles = await listApiPermissionRoles(user);
+    const manageableRoleIds = manageableRoles.map((role) => role.id);
+    if (manageableRoleIds.length === 0) {
+      return {
+        items: [],
+        pagination: buildPagination(page, limit, 0),
+      };
+    }
+    conditions.push(inArray(sysRoles.id, manageableRoleIds));
+  }
   if (params.name) conditions.push(like(sysRoles.name, `%${params.name}%`));
   if (params.status !== undefined && params.status !== null) {
     conditions.push(eq(sysRoles.status, params.status));
@@ -729,7 +830,7 @@ export async function createRole(params: {
 }) {
   const db = await getDb();
 
-  if (PROTECTED_ROLE_CODES.has(params.code)) {
+  if (isProtectedRoleCode(params.code)) {
     throw new BadRequestException("Role code is reserved by the system");
   }
 
@@ -776,7 +877,7 @@ export async function updateRole(
     assertMutableRole(existing.code);
 
     if (changes.code !== undefined && changes.code !== existing.code) {
-      if (PROTECTED_ROLE_CODES.has(changes.code)) {
+      if (isProtectedRoleCode(changes.code)) {
         throw new BadRequestException("Role code is reserved by the system");
       }
       const [sameCode] = await tx
@@ -894,7 +995,7 @@ export async function saveRoleMenu(
   user: AuthenticatedUser,
 ) {
   const db = await getDb();
-  await db.transaction(async (tx) => {
+  const revokedOnlineSessions = await db.transaction(async (tx) => {
     const [role] = await tx
       .select({ code: sysRoles.code, homePageId: sysRoles.homePageId })
       .from(sysRoles)
@@ -905,23 +1006,27 @@ export async function saveRoleMenu(
     }
     assertMutableRole(role.code);
 
+    let actorScope: Awaited<
+      ReturnType<typeof assertRoleGrantsAssignable>
+    > | null = null;
     if (!isSystemAdmin(user)) {
       if (user.roleCode === role.code) {
         throw new ForbiddenException(
           "Cannot modify permissions of a role assigned to your own account",
         );
       }
-      await assertRoleGrantsAssignable(tx, user.userId, id);
+      actorScope = await assertRoleGrantsAssignable(tx, user.userId, id);
     }
 
-    const rows = await tx
-      .select({ pageId: sysRolePages.pageId })
-      .from(sysRolePages)
-      .where(eq(sysRolePages.roleId, id));
-    const existingIds = rows.map((row) => row.pageId);
-    const editableIds = isSystemAdmin(user)
-      ? undefined
-      : await getUserPageIds(tx, user.userId);
+    const existingIds = actorScope
+      ? actorScope.targetPageIds
+      : (
+          await tx
+            .select({ pageId: sysRolePages.pageId })
+            .from(sysRolePages)
+            .where(eq(sysRolePages.roleId, id))
+        ).map((row) => row.pageId);
+    const editableIds = actorScope ? actorScope.allowedPageIds : undefined;
     const { added, removed } = resolveGrantChanges(
       existingIds,
       menuIds,
@@ -937,6 +1042,24 @@ export async function saveRoleMenu(
       if (pages.length !== added.length) {
         throw new BadRequestException("Menu grants contain non-existent page IDs");
       }
+    }
+
+    const finalIds = new Set(existingIds);
+    for (const pageId of removed) finalIds.delete(pageId);
+    for (const pageId of added) finalIds.add(pageId);
+
+    if (
+      actorScope &&
+      !isRoleGrantsStrictlyLower(
+        [...finalIds],
+        actorScope.targetApiPermissionIds,
+        actorScope.allowedPageIds,
+        actorScope.allowedApiPermissionIds,
+      )
+    ) {
+      throw new ForbiddenException(
+        "Cannot grant a role permissions equal to or broader than your own",
+      );
     }
 
     if (homePageId === null) {
@@ -957,9 +1080,6 @@ export async function saveRoleMenu(
           );
         }
       } else {
-        const finalIds = new Set(existingIds);
-        for (const pageId of removed) finalIds.delete(pageId);
-        for (const pageId of added) finalIds.add(pageId);
         await assertValidHomePage(tx, [...finalIds], homePageId);
       }
     }
@@ -978,7 +1098,22 @@ export async function saveRoleMenu(
       .update(sysRoles)
       .set({ homePageId, updatedAt: new Date() })
       .where(eq(sysRoles.id, id));
+
+    if (removed.length > 0) {
+      const affectedUsers = await tx
+        .select({ id: sysUsers.id })
+        .from(sysUsers)
+        .where(eq(sysUsers.roleId, id));
+      return revokeUserSessionsTx(
+        tx,
+        affectedUsers.map((row) => row.id),
+      );
+    }
+
+    return [] as RevokedOnlineSession[];
   });
+
+  await clearRevokedOnlineCredentials(revokedOnlineSessions);
 }
 
 export async function saveRoleApiPermissions(
@@ -987,7 +1122,7 @@ export async function saveRoleApiPermissions(
   user: AuthenticatedUser,
 ) {
   const db = await getDb();
-  await db.transaction(async (tx) => {
+  const revokedOnlineSessions = await db.transaction(async (tx) => {
     const [role] = await tx
       .select({ code: sysRoles.code })
       .from(sysRoles)
@@ -1001,18 +1136,21 @@ export async function saveRoleApiPermissions(
         "Built-in administrator role always holds all API permissions",
       );
     }
-    if (PROTECTED_ROLE_CODES.has(role.code) && !isSystemAdmin(user)) {
+    if (isProtectedRoleCode(role.code) && !isSystemAdmin(user)) {
       throw new ForbiddenException(
         "Only administrators can update built-in role API permissions",
       );
     }
+    let actorScope: Awaited<
+      ReturnType<typeof assertRoleGrantsAssignable>
+    > | null = null;
     if (!isSystemAdmin(user)) {
       if (user.roleCode === role.code) {
         throw new ForbiddenException(
           "Cannot modify permissions of a role assigned to your own account",
         );
       }
-      await assertRoleGrantsAssignable(tx, user.userId, id);
+      actorScope = await assertRoleGrantsAssignable(tx, user.userId, id);
     }
 
     const requestedIds = [...new Set(apiPermissionIds)];
@@ -1024,15 +1162,19 @@ export async function saveRoleApiPermissions(
             .where(inArray(sysApiPermissions.id, requestedIds))
             .for("share")
         : [];
-    const rows = await tx
-      .select({ apiPermissionId: sysRoleApiPermissions.apiPermissionId })
-      .from(sysRoleApiPermissions)
-      .where(eq(sysRoleApiPermissions.roleId, id));
-    const editableIds = isSystemAdmin(user)
-      ? undefined
-      : await getUserApiPermissionIds(tx, user.userId);
+    const existingApiIds = actorScope
+      ? actorScope.targetApiPermissionIds
+      : (
+          await tx
+            .select({ apiPermissionId: sysRoleApiPermissions.apiPermissionId })
+            .from(sysRoleApiPermissions)
+            .where(eq(sysRoleApiPermissions.roleId, id))
+        ).map((row) => row.apiPermissionId);
+    const editableIds = actorScope
+      ? actorScope.allowedApiPermissionIds
+      : undefined;
     const { added, removed } = resolveGrantChanges(
-      rows.map((row) => row.apiPermissionId),
+      existingApiIds,
       requestedIds,
       editableIds,
       "Cannot grant API permissions outside your own scope",
@@ -1040,6 +1182,24 @@ export async function saveRoleApiPermissions(
     if (definitions.length !== requestedIds.length) {
       throw new BadRequestException(
         "API permissions contain non-existent permission IDs",
+      );
+    }
+
+    const finalApiIds = new Set(existingApiIds);
+    for (const apiId of removed) finalApiIds.delete(apiId);
+    for (const apiId of added) finalApiIds.add(apiId);
+
+    if (
+      actorScope &&
+      !isRoleGrantsStrictlyLower(
+        actorScope.targetPageIds,
+        [...finalApiIds],
+        actorScope.allowedPageIds,
+        actorScope.allowedApiPermissionIds,
+      )
+    ) {
+      throw new ForbiddenException(
+        "Cannot grant a role permissions equal to or broader than your own",
       );
     }
 
@@ -1056,5 +1216,20 @@ export async function saveRoleApiPermissions(
         added.map((apiPermissionId) => ({ roleId: id, apiPermissionId })),
       );
     }
+
+    if (removed.length > 0) {
+      const affectedUsers = await tx
+        .select({ id: sysUsers.id })
+        .from(sysUsers)
+        .where(eq(sysUsers.roleId, id));
+      return revokeUserSessionsTx(
+        tx,
+        affectedUsers.map((row) => row.id),
+      );
+    }
+
+    return [] as RevokedOnlineSession[];
   });
+
+  await clearRevokedOnlineCredentials(revokedOnlineSessions);
 }

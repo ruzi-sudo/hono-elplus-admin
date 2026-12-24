@@ -14,14 +14,18 @@ export const route = new OpenAPIHono({
 
 route.openapi(routes.listRoles, async (c) => {
   const query = c.req.valid("query");
-  const { items, pagination } = await roleService.listRoles({
-    name: query.name,
-    status: query.status,
-    code: query.code,
-    sort: query.sort,
-    page: query.page,
-    limit: query.limit,
-  });
+  const user = getAuthenticatedUser(c);
+  const { items, pagination } = await roleService.listRoles(
+    {
+      name: query.name,
+      status: query.status,
+      code: query.code,
+      sort: query.sort,
+      page: query.page,
+      limit: query.limit,
+    },
+    user,
+  );
   return c.json({ data: items, pagination }, 200);
 });
 
