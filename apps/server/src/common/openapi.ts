@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import type { OpenAPIHono } from "@hono/zod-openapi";
-import type { Context } from "hono";
+import type { Context, Next } from "hono";
 import { getCookie } from "hono/cookie";
 import { checkRateLimit } from "@hono-elplus-admin/redis";
 import { Scalar } from "@scalar/hono-api-reference";
@@ -18,6 +18,7 @@ import { assertValidCookieRequest, resolveCorsOrigins } from "./csrf";
 import {
   clearDocsSessionCookie,
   DOCS_SESSION_COOKIE_NAME,
+  isApiDocsEnabled,
   renderDocsLoginPage,
   resolveDocsAuthConfig,
   setDocsSessionCookie,
@@ -382,6 +383,17 @@ export function setupOpenapi(
 ) {
   registerOpenapiMetadata(app);
   const fullTitle = `${title} · ${API_DOC_SUFFIX}`;
+
+  // 运行时实时校验 ENABLE_DOCS，关闭时统一返回标准 404，彻底隐藏内部 API 文档及 llms.txt 入口
+  const ensureDocsEnabled = async (c: Context, next: Next) => {
+    if (!isApiDocsEnabled()) {
+      return c.json({ code: 404, message: "Not found" }, 404);
+    }
+    await next();
+  };
+  app.use("/docs", ensureDocsEnabled);
+  app.use("/docs/*", ensureDocsEnabled);
+  app.use("/llms.txt", ensureDocsEnabled);
 
   // 公开给 AI Agent 免密码访问的 llms.txt 入口（受 ENABLE_DOCS 开关控制）
   const serveLlmsTxt = (c: Context) => {

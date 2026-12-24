@@ -20,13 +20,45 @@ export interface DocsAuthConfig {
   password: string;
 }
 
+const TRUTHY_ENV_VALUES: ReadonlySet<string> = new Set([
+  "true",
+  "1",
+  "yes",
+  "on",
+]);
+const FALSY_ENV_VALUES: ReadonlySet<string> = new Set([
+  "false",
+  "0",
+  "no",
+  "off",
+]);
+
+/**
+ * 解析环境变量 ENABLE_DOCS：
+ * - 支持 true/1/yes/on 开启、false/0/no/off 关闭（忽略首尾空白与大小写）；
+ * - 未配置时非生产环境默认开启、生产环境默认关闭；
+ * - 无法识别的非法值按 fail-closed 原则默认关闭，防止拼写错误意外暴露内部 API 文档。
+ */
+export function isApiDocsEnabled(
+  env: NodeJS.ProcessEnv = process.env,
+): boolean {
+  const raw = env.ENABLE_DOCS?.trim().toLowerCase();
+  if (!raw) {
+    return env.NODE_ENV !== "production";
+  }
+  if (TRUTHY_ENV_VALUES.has(raw)) {
+    return true;
+  }
+  if (FALSY_ENV_VALUES.has(raw)) {
+    return false;
+  }
+  return false;
+}
+
 export function resolveDocsAuthConfig(
   env: NodeJS.ProcessEnv = process.env,
 ): DocsAuthConfig {
-  const isProduction = env.NODE_ENV === "production";
-  const enabled = isProduction
-    ? env.ENABLE_DOCS === "true"
-    : env.ENABLE_DOCS !== "false";
+  const enabled = isApiDocsEnabled(env);
   const password = env.DOCS_PASSWORD?.trim() || "";
   return { enabled, password };
 }

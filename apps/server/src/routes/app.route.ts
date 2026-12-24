@@ -13,7 +13,7 @@ import {
   LLMS_PUBLIC_PATHS,
 } from "../common/constants";
 import { resolveCorsOrigins } from "../common/csrf";
-import { resolveDocsAuthConfig } from "../common/docs-auth";
+import { isApiDocsEnabled } from "../common/docs-auth";
 import { setupOpenapi } from "../common/openapi";
 import { authMiddleware } from "../middlewares/auth";
 import { errorHandler } from "../middlewares/error";
@@ -40,7 +40,7 @@ const LLMS_PUBLIC_PATH_SET: ReadonlySet<string> = new Set(LLMS_PUBLIC_PATHS);
 // Registered before secureHeaders so its post-next header override runs after secureHeaders sets same-origin.
 app.use("*", async (c, next) => {
   await next();
-  if (LLMS_PUBLIC_PATH_SET.has(c.req.path)) {
+  if (isApiDocsEnabled() && LLMS_PUBLIC_PATH_SET.has(c.req.path)) {
     c.res.headers.set("Cross-Origin-Resource-Policy", "cross-origin");
   }
 });
@@ -76,7 +76,7 @@ const apiCorsMiddleware = cors({
   exposeHeaders: [...CORS_EXPOSE_HEADERS],
 });
 app.use("*", (c, next) => {
-  if (LLMS_PUBLIC_PATH_SET.has(c.req.path)) {
+  if (isApiDocsEnabled() && LLMS_PUBLIC_PATH_SET.has(c.req.path)) {
     return next();
   }
   return apiCorsMiddleware(c, next);
@@ -169,9 +169,7 @@ app.notFound((c) =>
 // Global error handler
 app.onError(errorHandler);
 
-// OpenAPI docs (password-protected; disabled by default in production unless ENABLE_DOCS=true)
-if (resolveDocsAuthConfig().enabled) {
-  setupOpenapi(app, API_DOC_TITLE, API_DOC_VERSION);
-}
+// OpenAPI docs (password-protected; runtime-gated by ENABLE_DOCS, disabled by default in production)
+setupOpenapi(app, API_DOC_TITLE, API_DOC_VERSION);
 
 export { app };
