@@ -29,6 +29,7 @@ const ruleFormRef = ref();
 const { switchStyle } = usePublicHooks();
 const newFormInline = ref(props.formInline);
 const roleOptions = ref<{ id: number; name: string }[]>([]);
+const initialUsername = newFormInline.value.username ?? "";
 const initialRoleId = newFormInline.value.roleId ?? null;
 const initialRoleName = newFormInline.value.roleName ?? "";
 const displayRoleOptions = computed(() => {
@@ -52,7 +53,7 @@ const isEditingSelfAsNonAdmin = computed(
     newFormInline.value.title === "edit" &&
     userStore.role !== "admin" &&
     Boolean(userStore.username) &&
-    newFormInline.value.username === userStore.username,
+    initialUsername === userStore.username,
 );
 
 onMounted(async () => {

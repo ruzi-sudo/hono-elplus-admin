@@ -267,12 +267,14 @@ function updateHistory() {
   }
 }
 
+function getAllowedPaths() {
+  return new Set(flatTree(menusData.value).map((menu) => menu.path));
+}
+
 /** 获取本地历史记录（仅保留当前账号有权限访问的菜单路径） */
 function getHistory() {
   const { historyKey, collectKey } = searchStorageKeys.value;
-  const allowedPaths = new Set(
-    flatTree(menusData.value).map((menu) => menu.path),
-  );
+  const allowedPaths = getAllowedPaths();
   const searchHistoryList = getStorageItem(historyKey).filter((item) =>
     allowedPaths.has(item.path),
   );
@@ -285,15 +287,16 @@ function getHistory() {
 
 /** 拖拽改变收藏顺序 */
 function handleDrag(item: dragItem) {
-  const { historyKey, collectKey } = searchStorageKeys.value;
-  const searchCollectList = getStorageItem(collectKey);
+  const { collectKey } = searchStorageKeys.value;
+  const allowedPaths = getAllowedPaths();
+  const searchCollectList = getStorageItem(collectKey).filter((entry) =>
+    allowedPaths.has(entry.path),
+  );
   const [reorderedItem] = searchCollectList.splice(item.oldIndex, 1);
+  if (!reorderedItem) return;
   searchCollectList.splice(item.newIndex, 0, reorderedItem);
   storageLocal().setItem(collectKey, searchCollectList);
-  historyOptions.value = [
-    ...getStorageItem(historyKey),
-    ...getStorageItem(collectKey),
-  ];
+  getHistory();
   historyPath.value = reorderedItem.path;
 }
 

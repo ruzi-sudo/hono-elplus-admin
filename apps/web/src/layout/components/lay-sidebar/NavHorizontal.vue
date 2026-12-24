@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { emitter } from "@/utils/mitt";
+import { hasApiPerms } from "@/utils/auth";
 import { useNav } from "@/layout/hooks/useNav";
 import LaySearch from "../lay-search/index.vue";
 import { responsiveStorageNameSpace } from "@/config";
@@ -42,6 +43,7 @@ const {
 const defaultActive = computed(() =>
   !isAllEmpty(route.meta?.activePath) ? route.meta.activePath : route.path,
 );
+const canOpenAccountSettings = computed(() => hasApiPerms("api:mine:get"));
 
 nextTick(() => {
   menuRef.value?.handleResize();
@@ -137,7 +139,10 @@ onMounted(() => {
         </span>
         <template #dropdown>
           <el-dropdown-menu class="logout">
-            <el-dropdown-item @click="toAccountSettings">
+            <el-dropdown-item
+              v-if="canOpenAccountSettings"
+              @click="toAccountSettings"
+            >
               <IconifyIconOffline
                 :icon="AccountSettingsIcon"
                 style="margin: 5px"

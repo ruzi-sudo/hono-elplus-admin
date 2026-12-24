@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { isAllEmpty } from "@pureadmin/utils";
+import { hasApiPerms } from "@/utils/auth";
 import { useNav } from "@/layout/hooks/useNav";
 import { transformI18n } from "@/plugins/i18n";
 import LaySearch from "../lay-search/index.vue";
-import { ref, toRaw, watch, onMounted, nextTick } from "vue";
+import { ref, toRaw, watch, computed, onMounted, nextTick } from "vue";
 import { useRenderIcon } from "@/components/ReIcon/src/hooks";
 import { getParentPaths, findRouteByPath } from "@/router/utils";
 import { useTranslationLang } from "../../hooks/useTranslationLang";
@@ -19,6 +20,7 @@ import Check from "~icons/ep/check";
 
 const menuRef = ref();
 const defaultActive = ref(null);
+const canOpenAccountSettings = computed(() => hasApiPerms("api:mine:get"));
 
 const { t, route, locale, translationCh, translationTw, translationEn } =
   useTranslationLang(menuRef);
@@ -158,7 +160,10 @@ watch(
         </span>
         <template #dropdown>
           <el-dropdown-menu class="logout">
-            <el-dropdown-item @click="toAccountSettings">
+            <el-dropdown-item
+              v-if="canOpenAccountSettings"
+              @click="toAccountSettings"
+            >
               <IconifyIconOffline
                 :icon="AccountSettingsIcon"
                 style="margin: 5px"
