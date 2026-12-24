@@ -16,7 +16,7 @@
     "build": "tsc",
     "typecheck": "tsc --noEmit --skipLibCheck",
     "lint": "oxlint --config ../../.oxlintrc.json src",
-    "test": "bun run build && node --experimental-strip-types --test tests/*.test.ts",
+    "test": "bun run build && node --experimental-strip-types --test \"../../test/packages/database/**/*.test.ts\"",
     "clean": "rimraf dist"
   },
   "dependencies": {

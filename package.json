@@ -16,6 +16,7 @@
     "test": "node --import tsx --test \"test/**/*.test.ts\"",
     "test:server": "node --import tsx --test \"test/server/**/*.test.ts\"",
     "test:web": "node --import tsx --test \"test/web/**/*.test.ts\"",
+    "test:packages": "node --import tsx --test \"test/packages/**/*.test.ts\"",
     "typecheck": "turbo run typecheck",
     "db:check:dev": "bun --filter @hono-elplus-admin/server db:check",
     "db:generate:dev": "bun --filter @hono-elplus-admin/server db:generate",

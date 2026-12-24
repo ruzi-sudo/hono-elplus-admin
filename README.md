@@ -58,7 +58,7 @@ hono-elplus-admin/
 │   ├── config/                       # 共享 ESLint / TypeScript 配置
 │   ├── database/                     # 共享 MySQL / Drizzle 数据库连接封装
 │   └── redis/                        # 共享 Redis 连接、在线会话状态/凭证与限流封装
-├── test/                             # 单元测试（test/server、test/web）
+├── test/                             # 单元测试（test/server、test/web、test/packages）
 ├── docker/
 │   ├── Dockerfile                    # 集成 MySQL + Redis 的开发容器镜像
 │   ├── docker-compose.yml            # 本地基础服务编排（MySQL 3308 / Redis 6381）
@@ -140,9 +140,10 @@ bun dev
 ```bash
 bun dev                                           # 同时启动前后端开发服务
 bun run build                                     # 构建所有工作区包
-bun run test                                      # 运行 test/ 下的服务端与前端测试
+bun run test                                      # 运行 test/ 下的服务端、前端与共享包测试
 bun run test:server                               # 仅运行服务端测试
 bun run test:web                                  # 仅运行前端测试
+bun run test:packages                             # 仅运行共享包测试
 bun --filter @hono-elplus-admin/redis test        # 构建并运行 Redis 包单元测试
 bun run typecheck                                 # 全仓库 TypeScript / vue-tsc 类型检查
 bun run lint                                      # Oxlint / ESLint / Stylelint 检查
