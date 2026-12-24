@@ -44,12 +44,12 @@ export function useUser(tableRef: Ref) {
   const userStore = useUserStoreHook();
   const canAssignRoles = computed(() => hasPerms("system-user:assign-role"));
   const canEditUsers = computed(() => hasPerms("system-user:edit"));
-  const isAdmin = computed(() => userStore.roles.includes("admin"));
+  const isAdmin = computed(() => userStore.role === "admin");
   const currentUsername = computed(() => userStore.username);
 
-  function isProtectedUserRow(row?: { username?: string; roles?: string[] }) {
+  function isProtectedUserRow(row?: { username?: string; roleCode?: string }) {
     if (!row) return false;
-    if (!isAdmin.value && row.roles?.includes("admin")) return true;
+    if (!isAdmin.value && row.roleCode === "admin") return true;
     return false;
   }
 
@@ -57,14 +57,14 @@ export function useUser(tableRef: Ref) {
     return Boolean(row?.username && row.username === currentUsername.value);
   }
 
-  function canDeleteRow(row?: { username?: string; roles?: string[] }) {
+  function canDeleteRow(row?: { username?: string; roleCode?: string }) {
     if (!row) return false;
-    if (row.roles?.includes("admin")) return false;
+    if (row.roleCode === "admin") return false;
     if (isCurrentUserRow(row)) return false;
     return true;
   }
 
-  function canResetRowPassword(row?: { username?: string; roles?: string[] }) {
+  function canResetRowPassword(row?: { username?: string; roleCode?: string }) {
     if (!row) return false;
     if (isCurrentUserRow(row)) return false;
     if (isProtectedUserRow(row)) return false;
@@ -117,32 +117,17 @@ export function useUser(tableRef: Ref) {
     },
     {
       label: $t("systemUser.role"),
-      prop: "roles",
+      prop: "roleCode",
       minWidth: 120,
       cellRenderer: ({ row }) => {
-        const roles = row.roles || [];
-        if (!roles.length)
+        const label = row.roleName || row.roleCode;
+        if (!label)
           return (
             <el-tag type="info" size="small">
               {t("systemUser.unassigned")}
             </el-tag>
           );
-        const visible = roles.slice(0, 2);
-        const rest = roles.slice(2);
-        return (
-          <span>
-            {visible.map((r) => (
-              <el-tag class="mr-1" size="small">
-                {r}
-              </el-tag>
-            ))}
-            {rest.length > 0 && (
-              <el-tooltip content={rest.join(", ")} placement="top">
-                <el-tag size="small">+{rest.length}</el-tag>
-              </el-tooltip>
-            )}
-          </span>
-        );
+        return <el-tag size="small">{label}</el-tag>;
       },
     },
     {
@@ -359,14 +344,8 @@ export function useUser(tableRef: Ref) {
     onSearch();
   };
 
-  function sameRoleSet(left?: number[], right?: number[]) {
-    const a = [...new Set(left ?? [])].sort((x, y) => x - y);
-    const b = [...new Set(right ?? [])].sort((x, y) => x - y);
-    return a.length === b.length && a.every((val, idx) => val === b[idx]);
-  }
-
   function openDialog(mode: "add" | "edit" = "add", row?: FormItemProps) {
-    const initialRoleIds = row?.roleIds ? [...row.roleIds] : undefined;
+    const initialRoleId = row?.roleId ?? null;
     const isAdd = mode === "add";
     addDialog({
       title: isAdd
@@ -379,9 +358,14 @@ export function useUser(tableRef: Ref) {
           username: row?.username ?? "",
           password: row?.password ?? "",
           email: row?.email ?? "",
-          roleIds: canAssignRoles.value
-            ? (initialRoleIds ?? (isAdd ? (isAdmin.value ? [2] : []) : []))
+          roleId: canAssignRoles.value
+            ? isAdd
+              ? isAdmin.value
+                ? 2
+                : null
+              : initialRoleId
             : undefined,
+          roleName: row?.roleName || (row as any)?.roleCode || "",
           status: row?.status ?? 1,
           singleSession: row?.singleSession ?? 0,
           remark: row?.remark ?? "",
@@ -399,6 +383,8 @@ export function useUser(tableRef: Ref) {
         FormRef.validate(async (valid) => {
           if (valid) {
             try {
+              const normalizedRoleId =
+                typeof curData.roleId === "number" ? curData.roleId : null;
               if (isAdd) {
                 await createUser({
                   username: curData.username,
@@ -407,9 +393,7 @@ export function useUser(tableRef: Ref) {
                   status: curData.status,
                   singleSession: curData.singleSession ?? 0,
                   remark: curData.remark,
-                  ...(canAssignRoles.value && Array.isArray(curData.roleIds)
-                    ? { roleIds: curData.roleIds }
-                    : {}),
+                  ...(canAssignRoles.value ? { roleId: normalizedRoleId } : {}),
                 });
                 message(
                   t("systemUser.createdUser", { username: curData.username }),
@@ -418,11 +402,10 @@ export function useUser(tableRef: Ref) {
               } else {
                 const editingSelfAsNonAdmin =
                   !isAdmin.value && isCurrentUserRow(row as any);
-                const rolesChanged =
+                const roleChanged =
                   !editingSelfAsNonAdmin &&
                   canAssignRoles.value &&
-                  Array.isArray(curData.roleIds) &&
-                  !sameRoleSet(curData.roleIds, initialRoleIds);
+                  normalizedRoleId !== initialRoleId;
                 await updateUser({
                   id: curData.id,
                   username: curData.username,
@@ -431,7 +414,7 @@ export function useUser(tableRef: Ref) {
                     ? {}
                     : { singleSession: curData.singleSession ?? 0 }),
                   remark: curData.remark,
-                  ...(rolesChanged ? { roleIds: curData.roleIds } : {}),
+                  ...(roleChanged ? { roleId: normalizedRoleId } : {}),
                 });
                 message(
                   t("systemUser.updatedUser", { username: curData.username }),

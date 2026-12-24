@@ -25,7 +25,7 @@ export type Result<T> = {
 export type AsyncRoutesData = {
   routes: AsyncRoute[];
   forbiddenPaths: string[];
-  roles?: string[];
+  role?: string;
   permissions?: string[];
   apiPermissions?: string[];
   homePath?: string;

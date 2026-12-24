@@ -36,8 +36,9 @@ export type UserListItem = {
   email: string;
   status: number;
   singleSession: number;
-  roleIds: number[];
-  roles: string[];
+  roleId: number | null;
+  roleCode: string;
+  roleName: string;
   remark: string;
   createdAt: string;
 };
@@ -48,7 +49,7 @@ export type CreateUserRequest = {
   email: string;
   status?: number;
   singleSession?: number;
-  roleIds?: number[];
+  roleId?: number | null;
   remark?: string;
 };
 
@@ -58,7 +59,7 @@ export type UpdateUserRequest = {
   email?: string;
   status?: number;
   singleSession?: number;
-  roleIds?: number[];
+  roleId?: number | null;
   remark?: string;
 };
 
@@ -67,7 +68,6 @@ export type BatchUserRequest = { ids: number[] };
 export type ResetUserPasswordRequest = { id: number; password: string };
 
 export type RoleOption = { id: number; name: string };
-export type UserRoleIdsRequest = { userId: number };
 
 export type RoleListQuery = {
   name?: string;

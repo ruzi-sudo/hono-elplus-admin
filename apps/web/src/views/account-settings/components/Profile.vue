@@ -28,9 +28,9 @@ const userInfos = reactive({
   id: null as number | null,
   username: "",
   email: "",
-  roleIds: [] as number[],
-  roles: [] as string[],
-  roleNames: [] as string[],
+  roleId: null as number | null,
+  roleCode: "",
+  roleName: "",
   status: 1,
   remark: "",
   description: "",
@@ -214,8 +214,11 @@ onMounted(async () => {
         />
       </el-form-item>
       <el-form-item :label="t('accountSettings.role')">
-        <el-tag v-for="role in userInfos.roleNames" :key="role" class="mr-2!">
-          {{ role }}
+        <el-tag v-if="userInfos.roleName || userInfos.roleCode">
+          {{ userInfos.roleName || userInfos.roleCode }}
+        </el-tag>
+        <el-tag v-else type="info">
+          {{ t("systemUser.unassigned") }}
         </el-tag>
       </el-form-item>
       <el-form-item :label="t('accountSettings.status')">

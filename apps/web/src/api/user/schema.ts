@@ -22,7 +22,7 @@ export type RefreshTokenRequest = {
 
 export type LoginResult = {
   username: string;
-  roles: string[];
+  role: string;
   permissions: string[];
   apiPermissions: string[];
   homePath: string;
@@ -35,7 +35,7 @@ export type UserResult = Result<LoginResult>;
 
 export type RefreshTokenResult = Result<{
   username: string;
-  roles: string[];
+  role: string;
   permissions: string[];
   apiPermissions: string[];
   homePath: string;
@@ -49,9 +49,9 @@ export type UserInfo = {
   username: string;
   email: string;
   status: number;
-  roleIds: number[];
-  roles: string[];
-  roleNames: string[];
+  roleId: number | null;
+  roleCode: string;
+  roleName: string;
   remark: string;
   description: string;
 };

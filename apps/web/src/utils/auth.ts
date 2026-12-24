@@ -15,8 +15,8 @@ export interface DataInfo<T> {
   username?: string;
   /** 昵称 */
   nickname?: string;
-  /** 当前登录用户的角色 */
-  roles?: Array<string>;
+  /** 当前登录用户的角色标识 */
+  role?: string;
   /** 当前登录用户的按钮级别权限 */
   permissions?: Array<string>;
   /** 当前登录用户的接口级别权限 */
@@ -77,7 +77,7 @@ export function getToken(): DataInfo<number> {
 export function syncUserAuthState(data: {
   username?: string;
   nickname?: string;
-  roles?: Array<string>;
+  role?: string;
   permissions?: Array<string>;
   apiPermissions?: Array<string>;
   homePath?: string;
@@ -85,9 +85,8 @@ export function syncUserAuthState(data: {
   const storedUser = storageLocal().getItem<DataInfo<number>>(userKey);
   const username = data.username ?? storedUser?.username ?? "";
   const nickname = data.nickname ?? storedUser?.nickname ?? "";
-  const roles = Array.isArray(data.roles)
-    ? data.roles
-    : (storedUser?.roles ?? []);
+  const role =
+    typeof data.role === "string" ? data.role : (storedUser?.role ?? "");
   const permissions = Array.isArray(data.permissions)
     ? data.permissions
     : (storedUser?.permissions ?? []);
@@ -101,7 +100,7 @@ export function syncUserAuthState(data: {
 
   useUserStoreHook().SET_USERNAME(username);
   useUserStoreHook().SET_NICKNAME(nickname);
-  useUserStoreHook().SET_ROLES(roles);
+  useUserStoreHook().SET_ROLE(role);
   useUserStoreHook().SET_PERMS(permissions);
   useUserStoreHook().SET_API_PERMS(apiPermissions);
   useUserStoreHook().SET_HOME_PATH(homePath);
@@ -111,7 +110,7 @@ export function syncUserAuthState(data: {
       expires: storedUser.expires,
       username,
       nickname,
-      roles,
+      role,
       permissions,
       apiPermissions,
       homePath,
@@ -155,7 +154,7 @@ export function setToken(data: DataInfo<Date | string>) {
   function setUserKey({
     username,
     nickname,
-    roles,
+    role,
     permissions,
     apiPermissions,
     homePath,
@@ -166,7 +165,7 @@ export function setToken(data: DataInfo<Date | string>) {
     }
     useUserStoreHook().SET_USERNAME(username);
     useUserStoreHook().SET_NICKNAME(nickname);
-    useUserStoreHook().SET_ROLES(roles);
+    useUserStoreHook().SET_ROLE(role);
     useUserStoreHook().SET_PERMS(permissions);
     useUserStoreHook().SET_API_PERMS(apiPermissions);
     useUserStoreHook().SET_HOME_PATH(homePath);
@@ -174,19 +173,19 @@ export function setToken(data: DataInfo<Date | string>) {
       expires,
       username,
       nickname,
-      roles,
+      role,
       permissions,
       apiPermissions,
       homePath,
     });
   }
 
-  if (data.username && data.roles) {
-    const { username, roles } = data;
+  if (data.username && typeof data.role === "string") {
+    const { username, role } = data;
     setUserKey({
       username,
       nickname: data?.nickname ?? "",
-      roles,
+      role,
       permissions: data?.permissions ?? [],
       apiPermissions: data?.apiPermissions ?? [],
       homePath: data?.homePath ?? "",
@@ -195,14 +194,14 @@ export function setToken(data: DataInfo<Date | string>) {
     const storedUser = storageLocal().getItem<DataInfo<number>>(userKey);
     const username = storedUser?.username ?? "";
     const nickname = storedUser?.nickname ?? "";
-    const roles = storedUser?.roles ?? [];
+    const role = storedUser?.role ?? "";
     const permissions = storedUser?.permissions ?? [];
     const apiPermissions = storedUser?.apiPermissions ?? [];
     const homePath = data?.homePath ?? storedUser?.homePath ?? "";
     setUserKey({
       username,
       nickname,
-      roles,
+      role,
       permissions,
       apiPermissions,
       homePath,
@@ -245,8 +244,8 @@ export const hasAnyPerms = (values: Array<string>): boolean => {
 /** 是否有接口级别权限（支持超级管理员 `*` 通配） */
 export const hasApiPerms = (value: string | Array<string>): boolean => {
   if (!value) return false;
-  const { apiPermissions, roles } = useUserStoreHook();
-  if (roles?.includes("admin")) return true;
+  const { apiPermissions, role } = useUserStoreHook();
+  if (role === "admin") return true;
   if (!apiPermissions || apiPermissions.length === 0) return false;
   if (apiPermissions.includes("*")) return true;
   return isString(value)

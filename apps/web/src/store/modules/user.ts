@@ -23,8 +23,8 @@ export const useUserStore = defineStore("pure-user", {
     username: storageLocal().getItem<DataInfo<number>>(userKey)?.username ?? "",
     // 昵称
     nickname: storageLocal().getItem<DataInfo<number>>(userKey)?.nickname ?? "",
-    // 页面级别权限
-    roles: storageLocal().getItem<DataInfo<number>>(userKey)?.roles ?? [],
+    // 页面级别权限（单角色）
+    role: storageLocal().getItem<DataInfo<number>>(userKey)?.role ?? "",
     // 按钮级别权限
     permissions:
       storageLocal().getItem<DataInfo<number>>(userKey)?.permissions ?? [],
@@ -52,8 +52,8 @@ export const useUserStore = defineStore("pure-user", {
       this.nickname = nickname;
     },
     /** 存储角色 */
-    SET_ROLES(roles: Array<string>) {
-      this.roles = roles;
+    SET_ROLE(role: string) {
+      this.role = role;
     },
     /** 存储按钮级别权限 */
     SET_PERMS(permissions: Array<string>) {
@@ -112,7 +112,7 @@ export const useUserStore = defineStore("pure-user", {
     /** 清理本地登录状态并回到登录页 */
     clearLoginState() {
       this.username = "";
-      this.roles = [];
+      this.role = "";
       this.permissions = [];
       this.apiPermissions = [];
       this.homePath = "";

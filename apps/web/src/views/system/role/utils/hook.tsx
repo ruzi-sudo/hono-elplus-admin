@@ -38,12 +38,12 @@ export function useRole(treeRef: Ref) {
   const { t } = useI18n();
   const userStore = useUserStoreHook();
   const canEditRoles = computed(() => hasPerms("system-role:edit"));
-  const isAdmin = computed(() => userStore.roles.includes("admin"));
+  const isAdmin = computed(() => userStore.role === "admin");
 
   function isRoleLockedForActor(row?: { code?: string } | null) {
     if (!row?.code) return true;
     if (row.code === "admin" || row.code === "common") return true;
-    if (!isAdmin.value && userStore.roles.includes(row.code)) return true;
+    if (!isAdmin.value && userStore.role === row.code) return true;
     return false;
   }
 
@@ -51,7 +51,7 @@ export function useRole(treeRef: Ref) {
     if (!row?.code) return false;
     if (isAdmin.value) return true;
     if (row.code === "admin" || row.code === "common") return false;
-    if (userStore.roles.includes(row.code)) return false;
+    if (userStore.role === row.code) return false;
     return true;
   }
   const form = reactive({

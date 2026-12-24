@@ -16,7 +16,7 @@ defineOptions({
 });
 
 const { t } = useI18n();
-const isAdmin = computed(() => useUserStoreHook().roles.includes("admin"));
+const isAdmin = computed(() => useUserStoreHook().role === "admin");
 const formRef = ref();
 const tableRef = ref();
 const pickerShortcuts = computed(() => getPickerShortcuts());

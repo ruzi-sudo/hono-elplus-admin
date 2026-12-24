@@ -27,9 +27,7 @@ import EditIcon from "~icons/ri/edit-line";
 defineOptions({ name: "SystemApiPermission" });
 
 const { t } = useI18n();
-const canEditCatalog = computed(() =>
-  useUserStoreHook().roles.includes("admin"),
-);
+const canEditCatalog = computed(() => useUserStoreHook().role === "admin");
 const roles = shallowRef<ApiPermissionRole[]>([]);
 const catalog = shallowRef<ApiPermission[]>([]);
 const rolesLoading = shallowRef(true);

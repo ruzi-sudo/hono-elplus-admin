@@ -448,7 +448,6 @@ systemUser:
   statusClosed: 已關閉
   userStatus: 使用者狀態
   singleSession: 單點登入
-  singleSessionTip: 開啟後僅允許單端登入，新裝置登入將登出舊裝置
   singleSessionEnabled: 開啟
   singleSessionDisabled: 關閉
   resetPassword: 重設密碼
@@ -473,8 +472,6 @@ systemUser:
   pwdNormal: 一般
   pwdStrong: 強
   pwdVeryStrong: 非常強
-  nickname: 使用者暱稱
-  roleList: 角色列表
 systemRole:
   title: 角色管理
   addRole: 新增角色
@@ -493,7 +490,7 @@ systemRole:
   statusLabel: 狀態：
   statusPlaceholder: 請選擇狀態
   permission: 權限
-  permissionConfigTitle: 權限設定（頁面與按鈕）
+  permissionConfigTitle: 權限設定
   savePermissionConfig: 儲存權限設定
   builtInReadOnlyNotice: 內建系統角色的頁面與按鈕權限僅支援檢視，不可修改。
   pageAndButtonTab: 頁面與按鈕權限

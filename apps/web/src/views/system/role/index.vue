@@ -288,17 +288,8 @@ onMounted(() => {
           </div>
           <p class="font-bold truncate">
             {{ t("systemRole.permissionConfigTitle") }}
-            {{ curRow?.name ? ` (${curRow.name})` : "" }}
           </p>
         </div>
-        <el-alert
-          v-if="curRow?.code === 'admin' || curRow?.code === 'common'"
-          :title="t('systemRole.builtInReadOnlyNotice')"
-          type="info"
-          show-icon
-          :closable="false"
-          class="mb-2"
-        />
         <el-alert v-if="menuError" :title="menuError" type="error" show-icon>
           <el-button link type="primary" @click="handleMenu(curRow)">
             {{ t("common.retry") }}

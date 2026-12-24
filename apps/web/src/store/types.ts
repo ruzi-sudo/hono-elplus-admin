@@ -39,7 +39,7 @@ export type setType = {
 export type userType = {
   username?: string;
   nickname?: string;
-  roles?: Array<string>;
+  role?: string;
   permissions?: Array<string>;
   apiPermissions?: Array<string>;
   homePath?: string;

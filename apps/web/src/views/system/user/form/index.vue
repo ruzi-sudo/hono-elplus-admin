@@ -15,7 +15,8 @@ const props = withDefaults(defineProps<FormProps>(), {
     username: "",
     password: "",
     email: "",
-    roleIds: [2],
+    roleId: 2,
+    roleName: "",
     status: 1,
     singleSession: 0,
     remark: "",
@@ -28,11 +29,28 @@ const ruleFormRef = ref();
 const { switchStyle } = usePublicHooks();
 const newFormInline = ref(props.formInline);
 const roleOptions = ref<{ id: number; name: string }[]>([]);
+const initialRoleId = newFormInline.value.roleId ?? null;
+const initialRoleName = newFormInline.value.roleName ?? "";
+const displayRoleOptions = computed(() => {
+  const options: Array<{ id: number; name: string; disabled?: boolean }> =
+    roleOptions.value.map((role) => ({ ...role }));
+  if (
+    initialRoleId !== null &&
+    !options.some((role) => role.id === initialRoleId)
+  ) {
+    options.unshift({
+      id: initialRoleId,
+      name: initialRoleName || `#${initialRoleId}`,
+      disabled: true,
+    });
+  }
+  return options;
+});
 const canAssignRoles = computed(() => hasPerms("system-user:assign-role"));
 const isEditingSelfAsNonAdmin = computed(
   () =>
     newFormInline.value.title === "edit" &&
-    !userStore.roles.includes("admin") &&
+    userStore.role !== "admin" &&
     Boolean(userStore.username) &&
     newFormInline.value.username === userStore.username,
 );
@@ -98,20 +116,21 @@ defineExpose({ getRef });
         </el-form-item>
       </re-col>
       <re-col v-if="canAssignRoles" :value="12" :xs="24" :sm="24">
-        <el-form-item :label="t('systemUser.selectRoles')" prop="roleIds">
+        <el-form-item :label="t('systemUser.selectRoles')" prop="roleId">
           <el-select
-            v-model="newFormInline.roleIds"
+            v-model="newFormInline.roleId"
             :placeholder="t('systemUser.selectRolesPlaceholder')"
             :disabled="isEditingSelfAsNonAdmin"
+            :value-on-clear="null"
+            clearable
             class="w-full"
-            multiple
-            collapse-tags
           >
             <el-option
-              v-for="role in roleOptions"
+              v-for="role in displayRoleOptions"
               :key="role.id"
               :label="role.name"
               :value="role.id"
+              :disabled="role.disabled"
             />
           </el-select>
         </el-form-item>
@@ -138,21 +157,16 @@ defineExpose({ getRef });
 
       <re-col :value="12" :xs="24" :sm="24">
         <el-form-item :label="t('systemUser.singleSession')">
-          <div class="flex items-center gap-2">
-            <el-switch
-              v-model="newFormInline.singleSession"
-              inline-prompt
-              :disabled="isEditingSelfAsNonAdmin"
-              :active-value="1"
-              :inactive-value="0"
-              :active-text="t('systemUser.singleSessionEnabled')"
-              :inactive-text="t('systemUser.singleSessionDisabled')"
-              :style="switchStyle"
-            />
-            <span class="text-xs text-(--el-text-color-secondary)">
-              {{ t("systemUser.singleSessionTip") }}
-            </span>
-          </div>
+          <el-switch
+            v-model="newFormInline.singleSession"
+            inline-prompt
+            :disabled="isEditingSelfAsNonAdmin"
+            :active-value="1"
+            :inactive-value="0"
+            :active-text="t('systemUser.singleSessionEnabled')"
+            :inactive-text="t('systemUser.singleSessionDisabled')"
+            :style="switchStyle"
+          />
         </el-form-item>
       </re-col>
 

@@ -439,16 +439,15 @@ systemUser:
   emailLabel: "Email:"
   emailRequired: Email is required
   emailInvalid: Please enter a valid email address
-  role: Roles
-  selectRoles: Roles
-  selectRolesPlaceholder: Please select roles
+  role: Role
+  selectRoles: Role
+  selectRolesPlaceholder: Please select a role
   unassigned: Unassigned
   statusLabel: "Status:"
   statusOpen: Enabled
   statusClosed: Disabled
   userStatus: Status
   singleSession: Single-Device Login
-  singleSessionTip: Only one active device allowed; new sign-ins sign out previous devices
   singleSessionEnabled: "On"
   singleSessionDisabled: "Off"
   resetPassword: Reset Password
@@ -473,8 +472,6 @@ systemUser:
   pwdNormal: Fair
   pwdStrong: Strong
   pwdVeryStrong: Very Strong
-  nickname: Nickname
-  roleList: Role List
 systemRole:
   title: Role Management
   addRole: Add Role
@@ -493,7 +490,7 @@ systemRole:
   statusLabel: "Status:"
   statusPlaceholder: Please select status
   permission: Permissions
-  permissionConfigTitle: Permissions (Pages & Buttons)
+  permissionConfigTitle: Permissions
   savePermissionConfig: Save Permissions
   builtInReadOnlyNotice: Built-in system role page and button permissions are read-only.
   pageAndButtonTab: Pages & Buttons

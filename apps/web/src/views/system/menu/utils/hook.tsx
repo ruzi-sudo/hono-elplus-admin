@@ -98,9 +98,7 @@ function buildMenuPayload(curData: FormItemProps): CreateMenuRequest {
 export function useMenu() {
   const { t } = useI18n();
   const canEditMenus = computed(
-    () =>
-      useUserStoreHook().roles.includes("admin") &&
-      hasPerms("system-menu:edit"),
+    () => useUserStoreHook().role === "admin" && hasPerms("system-menu:edit"),
   );
   const form = reactive({
     title: "",

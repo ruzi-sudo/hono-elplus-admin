@@ -31,7 +31,6 @@ import type {
   UserIdRequest,
   UserListItem,
   UserListQuery,
-  UserRoleIdsRequest,
 } from "./schema";
 
 function compactQueryParams(
@@ -99,11 +98,6 @@ export const resetPassword = ({ id, password }: ResetUserPasswordRequest) => {
 /** 系统管理-用户管理-获取所有角色选项 */
 export const getAllRoleList = () => {
   return http.request<Result<RoleOption[]>>("get", "/api/v1/roles/options");
-};
-
-/** 系统管理-用户管理-根据 userId 获取对应角色 ID 列表 */
-export const getRoleIds = ({ userId }: UserRoleIdsRequest) => {
-  return http.request<Result<number[]>>("get", `/api/v1/users/${userId}/roles`);
 };
 
 /** 获取系统管理-角色管理列表 */
