@@ -5,6 +5,7 @@ import {
   ForbiddenResponse,
   InternalErrorResponse,
   NotFoundResponse,
+  TooManyRequestsResponse,
   UnauthorizedResponse,
   ValidationErrorResponse,
 } from "../../common/schemas";
@@ -106,6 +107,7 @@ export const changeProfilePassword = createRoute({
     403: ForbiddenResponse,
     404: NotFoundResponse,
     422: ValidationErrorResponse,
+    429: TooManyRequestsResponse,
     500: InternalErrorResponse,
   },
 });

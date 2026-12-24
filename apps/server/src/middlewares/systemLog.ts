@@ -99,6 +99,9 @@ async function getSafeRequestBody(c: Context): Promise<string | null> {
   try {
     const raw = await c.req.raw.clone().text();
     if (!raw) return null;
+    if (Buffer.byteLength(raw, "utf8") > MAX_LOGGED_JSON_BODY_BYTES) {
+      return "[JSON request body omitted because it exceeds the log limit]";
+    }
     return JSON.stringify(redactSensitiveFields(JSON.parse(raw)));
   } catch {
     return "[invalid JSON request body omitted]";

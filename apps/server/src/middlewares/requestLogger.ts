@@ -110,7 +110,10 @@ async function readRequestParams(c: Context, url: URL): Promise<string> {
         try {
           const raw = await c.req.raw.clone().text();
           if (raw) {
-            if (contentType.includes("application/json")) {
+            const rawBytes = Buffer.byteLength(raw, "utf8");
+            if (rawBytes > MAX_READ_BODY_BYTES) {
+              bodyValue = `[body omitted, ${rawBytes} bytes]`;
+            } else if (contentType.includes("application/json")) {
               bodyValue = redactSensitiveData(JSON.parse(raw));
             } else if (contentType.includes("x-www-form-urlencoded")) {
               bodyValue = redactFormEncoded(raw);
@@ -160,6 +163,10 @@ async function readResponsePayload(res: Response): Promise<string> {
 
   try {
     const raw = await res.clone().text();
+    const rawBytes = Buffer.byteLength(raw, "utf8");
+    if (rawBytes > MAX_READ_BODY_BYTES) {
+      return `[response omitted, ${rawBytes} bytes]`;
+    }
     return formatPayloadText(raw, contentType);
   } catch {
     return "[unreadable response]";
