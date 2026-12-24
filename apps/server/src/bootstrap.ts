@@ -12,6 +12,7 @@ import {
   SERVER_IDLE_TIMEOUT_SECONDS,
   SERVER_MAX_REQUEST_BODY_BYTES,
 } from "./common/constants";
+import { isApiDocsEnabled } from "./common/docs-auth";
 import { closePool, getDb } from "./db";
 import { sysOnlineUsers } from "./db/schema";
 import { app } from "./routes/app.route";
@@ -20,9 +21,13 @@ import { pruneExpiredOnlineUsers } from "./service/monitor.service";
 const PORT = Number(process.env.PORT) || DEFAULT_SERVER_PORT;
 
 console.log("[Server] Starting PureAdmin API server...");
-console.log(
-  `[Server] OpenAPI docs: http://localhost:${PORT}${API_BASE_PATH}/docs`,
-);
+if (isApiDocsEnabled()) {
+  console.log(
+    `[Server] OpenAPI docs: http://localhost:${PORT}${API_BASE_PATH}/docs`,
+  );
+} else {
+  console.log("[Server] OpenAPI docs: disabled (ENABLE_DOCS)");
+}
 console.log(`[Server] API base: http://localhost:${PORT}${API_BASE_PATH}`);
 
 void pruneExpiredOnlineUsers().catch((err) => {

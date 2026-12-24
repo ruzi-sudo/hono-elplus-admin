@@ -179,7 +179,7 @@ bun run db:studio:dev                             # 启动 Drizzle Studio
 | `BETTER_AUTH_SECRET` / `BETTER_AUTH_URL` | 至少 32 位随机串 / `http://127.0.0.1:${PORT}` | Better Auth 会话签名密钥与基础地址 |
 | `CORS_ORIGINS` | 开发态默认 `localhost`/`127.0.0.1` 的 `8848` 与 `VITE_PORT` | 允许跨域与 Cookie CSRF 校验的前端 Origin 白名单（逗号分隔）；生产环境默认空 |
 | `ALLOW_PUBLIC_REGISTRATION` | 开发态 `true`，生产态 `false` | 是否允许公开自助注册 |
-| `ENABLE_DOCS` / `DOCS_PASSWORD` | 开发态开启，生产态关闭 | 控制 Scalar / OpenAPI 文档开关与访问密码（开启时必须配置 `DOCS_PASSWORD`） |
+| `ENABLE_DOCS` / `DOCS_PASSWORD` | 开发态开启，生产态关闭 | 控制内部 Scalar / OpenAPI / `llms.txt` 文档总开关（支持 `true`/`1`/`yes`/`on` 开启、`false`/`0`/`no`/`off` 关闭，非法值按关闭处理；关闭后全部文档入口返回 `404`）与访问密码 |
 | `TRUST_PROXY` / `TRUST_PROXY_HOPS` | `false` / `1` | 反向代理（Nginx / LB / CDN）部署时设为 `true` 并指定代理层数，用于安全提取真实客户端 IP、归属地与 HTTPS 协议 |
 
 ### 服务端配置常量
@@ -231,7 +231,7 @@ mysql -h 127.0.0.1 -P 3308 -u root -p hono_elplus_admin \
 
 ## API 文档
 
-非生产环境默认开启（生产环境需显式配置 `ENABLE_DOCS=true`）。Scalar 交互文档与 OpenAPI JSON 需配置 `DOCS_PASSWORD` 才能访问；面向 AI Agent 的 `llms.txt` 在开启文档后公开免密码访问：
+通过环境变量 `ENABLE_DOCS` 统一控制内部 API 文档开关（支持 `true`/`1`/`yes`/`on` 开启、`false`/`0`/`no`/`off` 关闭，大小写不敏感；未配置时非生产环境默认开启、生产环境默认关闭；无法识别的非法值默认按关闭处理）。关闭后 `/api/v1/docs`、`/api/v1/docs/login`、`/api/v1/docs/openapi.json`、`/api/v1/docs/llms.txt` 与 `/api/v1/llms.txt` 全部返回 `404`。开启状态下，Scalar 交互文档与 OpenAPI JSON 需配置 `DOCS_PASSWORD` 才能访问；面向 AI Agent 的 `llms.txt` 公开免密码访问：
 
 ```text
 登录入口：      http://localhost:8080/api/v1/docs/login
