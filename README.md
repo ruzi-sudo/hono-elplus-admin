@@ -36,7 +36,7 @@
 
 ### 工程化
 
-- pnpm Workspace / Turborepo
+- Bun Workspaces / Turborepo
 - ESLint / Prettier / Stylelint
 - Node.js 原生测试运行器（`node --test` + `tsx`）
 
@@ -87,13 +87,13 @@ hono-elplus-admin/
 ### 环境要求
 
 - Node.js `>= 22.22.1`
-- pnpm `>= 11`
+- Bun `>= 1.4.0`
 - Docker / Docker Compose
 
 ### 安装依赖
 
 ```bash
-pnpm install
+bun install
 ```
 
 ### 准备环境变量
@@ -124,7 +124,7 @@ docker compose -f docker/docker-compose.yml up -d
 ### 启动开发环境
 
 ```bash
-pnpm dev
+bun dev
 ```
 
 等待终端同时输出 Vite 访问地址和后端 `[Server] Running on ...` 后再打开页面。
@@ -138,18 +138,18 @@ pnpm dev
 ### 常用命令
 
 ```bash
-pnpm dev                                         # 同时启动前后端开发服务
-pnpm build                                       # 构建所有工作区包
-pnpm test                                        # 运行 test/ 下的服务端与前端测试
-pnpm test:server                                 # 仅运行服务端测试
-pnpm test:web                                    # 仅运行前端测试
-pnpm --filter @hono-elplus-admin/redis test      # 构建并运行 Redis 包单元测试
-pnpm typecheck                                   # 全仓库 TypeScript / vue-tsc 类型检查
-pnpm lint                                        # ESLint / Prettier / Stylelint 检查
-pnpm db:check:dev                                # Drizzle Schema 检查
-pnpm db:generate:dev                             # 生成 Drizzle 迁移
-pnpm db:migrate:dev                              # 执行 Drizzle 迁移
-pnpm db:studio:dev                               # 启动 Drizzle Studio
+bun dev                                           # 同时启动前后端开发服务
+bun run build                                     # 构建所有工作区包
+bun run test                                      # 运行 test/ 下的服务端与前端测试
+bun run test:server                               # 仅运行服务端测试
+bun run test:web                                  # 仅运行前端测试
+bun --filter @hono-elplus-admin/redis test        # 构建并运行 Redis 包单元测试
+bun run typecheck                                 # 全仓库 TypeScript / vue-tsc 类型检查
+bun run lint                                      # ESLint / Prettier / Stylelint 检查
+bun run db:check:dev                              # Drizzle Schema 检查
+bun run db:generate:dev                           # 生成 Drizzle 迁移
+bun run db:migrate:dev                            # 执行 Drizzle 迁移
+bun run db:studio:dev                             # 启动 Drizzle Studio
 ```
 
 ## 默认账号
@@ -194,7 +194,7 @@ pnpm db:studio:dev                               # 启动 Drizzle Studio
 
 首次启动空数据卷时，Docker 会自动执行 `docker/init.sql` 创建表结构并导入基础账号、菜单、按钮和接口权限。
 
-已有数据库升级时，表结构变更可通过 `pnpm db:migrate:dev` 执行 `apps/server/drizzle/0000~0004_*.sql`（Drizzle 迁移），完整种子/权限增量脚本请**按文件名时间顺序**执行 `docker/migrations/*.sql`，切勿删除数据卷重建：
+已有数据库升级时，表结构变更可通过 `bun run db:migrate:dev` 执行 `apps/server/drizzle/0000~0004_*.sql`（Drizzle 迁移），完整种子/权限增量脚本请**按文件名时间顺序**执行 `docker/migrations/*.sql`，切勿删除数据卷重建：
 
 | 迁移脚本 | 变更内容 |
 | :-- | :-- |
