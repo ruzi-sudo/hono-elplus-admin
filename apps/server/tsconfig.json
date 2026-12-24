@@ -22,7 +22,7 @@
       "@web/*": ["../web/src/*"]
     },
     "lib": ["ESNext", "DOM"],
-    "types": ["node"]
+    "types": ["bun", "node"]
   },
   "include": ["src/**/*.ts"],
   "exclude": ["dist", "node_modules"]

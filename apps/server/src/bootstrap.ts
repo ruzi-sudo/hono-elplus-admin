@@ -1,7 +1,7 @@
 import "./env";
-import { serve } from "@hono/node-server";
 import { eq } from "drizzle-orm";
 import {
+  closeRedisClient,
   getActiveOnlineUserIds,
   startCredentialExpirationListener,
 } from "@hono-elplus-admin/redis";
@@ -9,8 +9,10 @@ import {
   API_BASE_PATH,
   DEFAULT_SERVER_PORT,
   ONLINE_SWEEP_INTERVAL_MS,
+  SERVER_IDLE_TIMEOUT_SECONDS,
+  SERVER_MAX_REQUEST_BODY_BYTES,
 } from "./common/constants";
-import { getDb } from "./db";
+import { closePool, getDb } from "./db";
 import { sysOnlineUsers } from "./db/schema";
 import { app } from "./routes/app.route";
 import { pruneExpiredOnlineUsers } from "./service/monitor.service";
@@ -41,12 +43,34 @@ const onlineSweepTimer = setInterval(() => {
 }, ONLINE_SWEEP_INTERVAL_MS);
 onlineSweepTimer.unref();
 
-serve(
-  {
-    fetch: app.fetch,
-    port: PORT,
+const server = Bun.serve({
+  port: PORT,
+  development: false,
+  idleTimeout: SERVER_IDLE_TIMEOUT_SECONDS,
+  maxRequestBodySize: SERVER_MAX_REQUEST_BODY_BYTES,
+  fetch(request, bunServer) {
+    return app.fetch(request, bunServer);
   },
-  (info) => {
-    console.log(`[Server] Running on http://localhost:${info.port}`);
-  },
+});
+
+console.log(
+  `[Server] Running on http://localhost:${server.port} (Bun ${Bun.version})`,
 );
+
+let shuttingDown = false;
+async function shutdown(signal: string): Promise<void> {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`[Server] Received ${signal}, shutting down gracefully...`);
+  clearInterval(onlineSweepTimer);
+  await server.stop();
+  await Promise.allSettled([closeRedisClient(), closePool()]);
+  process.exit(0);
+}
+
+process.on("SIGINT", () => {
+  void shutdown("SIGINT");
+});
+process.on("SIGTERM", () => {
+  void shutdown("SIGTERM");
+});

@@ -12,6 +12,10 @@
 export const APP_NAME = "HonoElplusAdmin";
 /** 后端 HTTP 服务默认监听端口（未配置 PORT 环境变量时生效） */
 export const DEFAULT_SERVER_PORT = 8080;
+/** HTTP 服务空闲连接超时时间（秒），平衡慢查询兼容性与 Slowloris DoS 防护 */
+export const SERVER_IDLE_TIMEOUT_SECONDS = 30;
+/** HTTP 单次请求体最大允许字节数（4 MiB，收紧 Bun 默认 128 MiB 上限防内存耗尽 DoS） */
+export const SERVER_MAX_REQUEST_BODY_BYTES = 4 * 1024 * 1024;
 /** 定期清理过期在线用户记录的巡检间隔（毫秒，默认 60 秒） */
 export const ONLINE_SWEEP_INTERVAL_MS = 60_000;
 

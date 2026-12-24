@@ -11,9 +11,26 @@ import {
 
 const addressCache = new Map<string, { address: string; expiresAt: number }>();
 
+type BunServerBindings = {
+  requestIP?: (request: Request) => { address?: string } | null;
+};
+
 type IncomingBindings = {
   incoming?: { socket?: { remoteAddress?: string } };
 };
+
+function resolveRemoteAddress(c: Context): string {
+  const env = c.env as (BunServerBindings & IncomingBindings) | undefined;
+  if (typeof env?.requestIP === "function") {
+    try {
+      const bunIp = normalizeIp(env.requestIP(c.req.raw)?.address);
+      if (bunIp) return bunIp;
+    } catch {
+      /* fallback safely */
+    }
+  }
+  return normalizeIp(env?.incoming?.socket?.remoteAddress);
+}
 
 function normalizeIp(value: string | undefined): string {
   if (!value) return "";
@@ -116,13 +133,12 @@ function resolveTrustedProxyIp(c: Context, trustedHops: number): string {
  * 获取用于限流等安全决策的请求方 IP。
  *
  * 绝不信任客户端自报的 X-Client-Public-IP；仅在显式配置 TRUST_PROXY=true 时
- * 按 TRUST_PROXY_HOPS 从 X-Forwarded-For 右侧读取真实客户端 IP，否则严格使用 socket.remoteAddress。
+ * 按 TRUST_PROXY_HOPS 从 X-Forwarded-For 右侧读取真实客户端 IP，否则严格使用对端连接 IP
+ * （Bun 运行时通过 server.requestIP 读取，兼容 Node 测试环境的 socket.remoteAddress）。
  */
 export function getRateLimitIp(c: Context): string {
   const trustedHops = resolveTrustedProxyHops();
-  const remoteIp = normalizeIp(
-    (c.env as IncomingBindings | undefined)?.incoming?.socket?.remoteAddress,
-  );
+  const remoteIp = resolveRemoteAddress(c);
 
   if (trustedHops > 0) {
     const proxyIp = resolveTrustedProxyIp(c, trustedHops);
@@ -141,9 +157,7 @@ export function getRateLimitIp(c: Context): string {
  */
 export function getClientIp(c: Context): string {
   const trustedHops = resolveTrustedProxyHops();
-  const remoteIp = normalizeIp(
-    (c.env as IncomingBindings | undefined)?.incoming?.socket?.remoteAddress,
-  );
+  const remoteIp = resolveRemoteAddress(c);
 
   if (trustedHops > 0) {
     const proxyIp = resolveTrustedProxyIp(c, trustedHops);

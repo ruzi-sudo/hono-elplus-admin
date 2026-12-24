@@ -39,6 +39,7 @@
   "license": "MIT",
   "description": "AI Customer Service Admin Dashboard - Monorepo",
   "devDependencies": {
+    "tsx": "^4.7.0",
     "turbo": "^2.5.0"
   },
   "packageManager": "bun@1.4.5"

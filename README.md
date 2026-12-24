@@ -27,7 +27,7 @@
 
 ### 后端
 
-- Hono / TypeScript
+- Hono on Bun / TypeScript
 - `@hono/zod-openapi` / Zod
 - Drizzle ORM / MySQL
 - Redis（在线会话凭证、过期监听、多维限流）
