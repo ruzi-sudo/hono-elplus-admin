@@ -1,9 +1,12 @@
 import { inArray } from "drizzle-orm";
-import { removeUserCredentialByOnlineUserId } from "@hono-elplus-admin/redis";
+import {
+  getUserOnlineUserIds,
+  removeUserCredentialByOnlineUserId,
+} from "@hono-elplus-admin/redis";
 import { authSessions, authUsers, sysOnlineUsers } from "../db/schema";
 
 export interface RevokedOnlineSession {
-  id: number;
+  id: number | null;
   userId: number;
 }
 
@@ -32,21 +35,63 @@ export async function revokeUserSessionsTx(
   await tx
     .delete(sysOnlineUsers)
     .where(inArray(sysOnlineUsers.userId, uniqueUserIds));
-  return onlineUsers.map((row: { id: number; userId: number | null }) => ({
-    id: row.id,
-    userId: row.userId ?? 0,
-  }));
+
+  const seenUserIds = new Set<number>();
+  const result: RevokedOnlineSession[] = onlineUsers.map(
+    (row: { id: number; userId: number | null }) => {
+      const uid = row.userId ?? 0;
+      if (uid > 0) seenUserIds.add(uid);
+      return {
+        id: row.id,
+        userId: uid,
+      };
+    },
+  );
+  for (const uid of uniqueUserIds) {
+    if (uid > 0 && !seenUserIds.has(uid)) {
+      result.push({ id: null, userId: uid });
+    }
+  }
+  return result;
 }
 
 export async function clearRevokedOnlineCredentials(
   sessions: readonly RevokedOnlineSession[],
 ): Promise<void> {
   if (sessions.length === 0) return;
+
+  const userIdByOnlineId = new Map<number, number>();
+  const userIds = new Set<number>();
+  for (const session of sessions) {
+    if (session.userId > 0) userIds.add(session.userId);
+    if (session.id !== null && session.id > 0) {
+      userIdByOnlineId.set(session.id, session.userId);
+    }
+  }
+
+  if (userIds.size > 0) {
+    const redisLists = await Promise.all(
+      [...userIds].map(async (uid) => ({
+        uid,
+        onlineIds: await getUserOnlineUserIds(uid),
+      })),
+    );
+    for (const { uid, onlineIds } of redisLists) {
+      for (const onlineId of onlineIds) {
+        if (!userIdByOnlineId.has(onlineId)) {
+          userIdByOnlineId.set(onlineId, uid);
+        }
+      }
+    }
+  }
+
+  if (userIdByOnlineId.size === 0) return;
+
   await Promise.all(
-    sessions.map((session) =>
+    [...userIdByOnlineId.entries()].map(([onlineId, userId]) =>
       removeUserCredentialByOnlineUserId(
-        session.id,
-        session.userId > 0 ? { userId: session.userId } : undefined,
+        onlineId,
+        userId > 0 ? { userId } : undefined,
       ),
     ),
   );

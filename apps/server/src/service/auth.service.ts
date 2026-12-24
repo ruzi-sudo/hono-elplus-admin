@@ -32,7 +32,9 @@ import {
 } from "../db/schema";
 import {
   getAccessTokenTtlSeconds,
+  getOnlineUserIdByAccessToken,
   getRevokedTokenReason,
+  getUserCredentialByOnlineUserId,
   getUserCredentialByRefreshToken,
   getUserOnlineUserIds,
   removeUserCredentialByOnlineUserId,
@@ -41,7 +43,11 @@ import {
 } from "@hono-elplus-admin/redis";
 import { isPublicIp, lookupIpAddress } from "./ip.service";
 import { resolveUserHomePath } from "./home-page";
-import { resolveRevokedSessionMessage } from "./online-session";
+import {
+  resolveRevokedSessionMessage,
+  selectSupersededBrowserSessions,
+  type SupersededBrowserSession,
+} from "./online-session";
 
 const DUMMY_PASSWORD_HASH =
   "$2a$10$dvAenDGUE2prXBAKMuhpj.ALgUIIZP59GeeMp/QXqh5QonPgYsZMK";
@@ -290,8 +296,11 @@ async function persistPasswordAndRevokeSessions(
     return onlineUsers.map((onlineUser) => onlineUser.id);
   });
 
+  const redisOnlineIds = await getUserOnlineUserIds(userId);
+  const allOnlineIds = [...new Set([...onlineUserIds, ...redisOnlineIds])];
+
   await Promise.all(
-    onlineUserIds.map((onlineUserId) =>
+    allOnlineIds.map((onlineUserId) =>
       removeUserCredentialByOnlineUserId(onlineUserId, { userId }),
     ),
   );
@@ -419,11 +428,52 @@ async function issueBetterAuthSession(
   };
 }
 
+async function resolveSupersededBrowserSessions(clientInfo?: {
+  priorRefreshToken?: string;
+  priorAccessToken?: string;
+}): Promise<SupersededBrowserSession[]> {
+  const candidates: Array<SupersededBrowserSession | null> = [];
+  if (clientInfo?.priorRefreshToken) {
+    const refreshCred = await getUserCredentialByRefreshToken(
+      clientInfo.priorRefreshToken,
+    );
+    if (refreshCred) {
+      candidates.push({
+        onlineUserId: refreshCred.onlineUserId,
+        sessionId: refreshCred.sessionId,
+        userId: refreshCred.userId,
+      });
+    }
+  }
+  if (clientInfo?.priorAccessToken) {
+    const onlineId = await getOnlineUserIdByAccessToken(
+      clientInfo.priorAccessToken,
+    );
+    if (onlineId) {
+      const accessCred = await getUserCredentialByOnlineUserId(onlineId);
+      candidates.push({
+        onlineUserId: onlineId,
+        sessionId: accessCred?.sessionId,
+        userId: accessCred?.userId,
+      });
+    }
+  }
+  return selectSupersededBrowserSessions(candidates, {
+    onlineUserId: null,
+    sessionId: "",
+  });
+}
+
 export async function login(
   username: string,
   password: string,
   request: Request,
-  clientInfo?: { ip?: string; ua?: string },
+  clientInfo?: {
+    ip?: string;
+    ua?: string;
+    priorRefreshToken?: string;
+    priorAccessToken?: string;
+  },
 ) {
   const db = await getDb();
 
@@ -463,6 +513,9 @@ export async function login(
     password,
     request,
   );
+  const supersededCandidates = await resolveSupersededBrowserSessions(
+    clientInfo,
+  ).catch(() => []);
   const refreshToken = generateOpaqueToken();
   let credentialStored = false;
   let onlineUserId: number | null = null;
@@ -541,18 +594,62 @@ export async function login(
       });
     }
 
-    if (credentialStored && enforceSingleSession) {
-      const redisOnlineIds = await getUserOnlineUserIds(user.id);
-      const idsToEvict = [
-        ...new Set([...evictedOnlineIds, ...redisOnlineIds]),
-      ].filter((id) => id !== onlineUserId);
-      if (idsToEvict.length > 0) {
+    if (credentialStored) {
+      const sameBrowserSessions = selectSupersededBrowserSessions(
+        supersededCandidates,
+        { onlineUserId, sessionId },
+      );
+      const sameBrowserOnlineIds = new Set(
+        sameBrowserSessions.map((item) => item.onlineUserId),
+      );
+
+      if (enforceSingleSession) {
+        const redisOnlineIds = await getUserOnlineUserIds(user.id);
+        const otherDeviceIds = [
+          ...new Set([...evictedOnlineIds, ...redisOnlineIds]),
+        ].filter(
+          (id) => id !== onlineUserId && !sameBrowserOnlineIds.has(id),
+        );
+        if (otherDeviceIds.length > 0) {
+          await Promise.all(
+            otherDeviceIds.map((oldId) =>
+              removeUserCredentialByOnlineUserId(oldId, {
+                reason: "replaced",
+                userId: user.id,
+              }),
+            ),
+          );
+        }
+      }
+
+      if (sameBrowserSessions.length > 0) {
+        const oldOnlineIds = sameBrowserSessions.map(
+          (item) => item.onlineUserId,
+        );
+        const oldSessionIds = sameBrowserSessions
+          .map((item) => item.sessionId)
+          .filter(
+            (id): id is string => Boolean(id) && id !== sessionId,
+          );
+        await db
+          .transaction(async (tx) => {
+            if (oldSessionIds.length > 0) {
+              await tx
+                .delete(authSessions)
+                .where(inArray(authSessions.id, oldSessionIds));
+            }
+            await tx
+              .delete(sysOnlineUsers)
+              .where(inArray(sysOnlineUsers.id, oldOnlineIds));
+          })
+          .catch(() => {});
+
         await Promise.all(
-          idsToEvict.map((oldId) =>
-            removeUserCredentialByOnlineUserId(oldId, {
-              reason: "replaced",
-              userId: user.id,
-            }),
+          sameBrowserSessions.map((item) =>
+            removeUserCredentialByOnlineUserId(
+              item.onlineUserId,
+              item.userId ? { userId: item.userId } : undefined,
+            ),
           ),
         );
       }

@@ -33,7 +33,8 @@ const REFRESH_RATE_LIMIT = 60;
 const REFRESH_RATE_WINDOW_SECONDS = 5 * 60;
 
 export const REFRESH_TOKEN_COOKIE_NAME = "pureadmin_refresh_token";
-const REFRESH_TOKEN_COOKIE_PATH = "/api/v1/auth/tokens";
+export const REFRESH_TOKEN_COOKIE_PATH = "/api/v1/auth";
+export const LEGACY_REFRESH_TOKEN_COOKIE_PATH = "/api/v1/auth/tokens";
 
 export function isPublicRegistrationAllowed(
   env: NodeJS.ProcessEnv = process.env,
@@ -47,12 +48,13 @@ export function isPublicRegistrationAllowed(
 function buildRefreshTokenCookieOptions(
   c: Context,
   env: NodeJS.ProcessEnv = process.env,
+  path: string = REFRESH_TOKEN_COOKIE_PATH,
 ) {
   return {
     httpOnly: true,
     sameSite: "Strict" as const,
     secure: isHttpsRequest(c, env) || env.NODE_ENV === "production",
-    path: REFRESH_TOKEN_COOKIE_PATH,
+    path,
   };
 }
 
@@ -61,8 +63,14 @@ export function setRefreshTokenCookie(
   refreshToken: string,
   env: NodeJS.ProcessEnv = process.env,
 ): void {
+  // Expire any legacy cookie scoped to /api/v1/auth/tokens so it cannot shadow /api/v1/auth
+  deleteCookie(
+    c,
+    REFRESH_TOKEN_COOKIE_NAME,
+    buildRefreshTokenCookieOptions(c, env, LEGACY_REFRESH_TOKEN_COOKIE_PATH),
+  );
   setCookie(c, REFRESH_TOKEN_COOKIE_NAME, refreshToken, {
-    ...buildRefreshTokenCookieOptions(c, env),
+    ...buildRefreshTokenCookieOptions(c, env, REFRESH_TOKEN_COOKIE_PATH),
     maxAge: getRefreshTokenTtlSeconds(),
   });
 }
@@ -74,7 +82,12 @@ export function clearRefreshTokenCookie(
   deleteCookie(
     c,
     REFRESH_TOKEN_COOKIE_NAME,
-    buildRefreshTokenCookieOptions(c, env),
+    buildRefreshTokenCookieOptions(c, env, REFRESH_TOKEN_COOKIE_PATH),
+  );
+  deleteCookie(
+    c,
+    REFRESH_TOKEN_COOKIE_NAME,
+    buildRefreshTokenCookieOptions(c, env, LEGACY_REFRESH_TOKEN_COOKIE_PATH),
   );
 }
 
@@ -137,6 +150,13 @@ route.openapi(routes.createSession, async (c) => {
     );
   }
 
+  const authHeader = c.req.header("Authorization") || "";
+  const priorAccessToken = authHeader.startsWith("Bearer ")
+    ? authHeader.slice(7).trim() || undefined
+    : undefined;
+  const priorRefreshToken =
+    getCookie(c, REFRESH_TOKEN_COOKIE_NAME)?.trim() || undefined;
+
   const data = await authService.login(
     body.username,
     body.password,
@@ -144,6 +164,8 @@ route.openapi(routes.createSession, async (c) => {
     {
       ip: clientIp,
       ua: c.req.header("user-agent") || "",
+      priorRefreshToken,
+      priorAccessToken,
     },
   );
   setRefreshTokenCookie(c, data.refreshToken);

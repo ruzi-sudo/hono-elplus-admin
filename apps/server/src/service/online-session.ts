@@ -55,3 +55,36 @@ export function selectSessionsToEvictOnSingleSessionEnable(
   });
   return sorted.slice(1).map(({ id, sessionId }) => ({ id, sessionId }));
 }
+
+export interface SupersededBrowserSession {
+  onlineUserId: number;
+  sessionId?: string;
+  userId?: number;
+}
+
+export function selectSupersededBrowserSessions(
+  candidates: ReadonlyArray<SupersededBrowserSession | null | undefined>,
+  current: { onlineUserId: number | null; sessionId: string },
+): SupersededBrowserSession[] {
+  const byOnlineId = new Map<number, SupersededBrowserSession>();
+  for (const candidate of candidates) {
+    if (!candidate) continue;
+    if (
+      !Number.isSafeInteger(candidate.onlineUserId) ||
+      candidate.onlineUserId <= 0
+    ) {
+      continue;
+    }
+    if (
+      (current.onlineUserId !== null &&
+        candidate.onlineUserId === current.onlineUserId) ||
+      (candidate.sessionId && candidate.sessionId === current.sessionId)
+    ) {
+      continue;
+    }
+    if (!byOnlineId.has(candidate.onlineUserId)) {
+      byOnlineId.set(candidate.onlineUserId, candidate);
+    }
+  }
+  return [...byOnlineId.values()];
+}

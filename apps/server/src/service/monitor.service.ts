@@ -34,6 +34,7 @@ import {
   getActiveOnlineUserIds,
   getOnlineUserIdByAccessToken,
   getUserCredentialByOnlineUserId,
+  getUserOnlineUserIds,
   removeUserCredentialByOnlineUserId,
 } from "@hono-elplus-admin/redis";
 import { parseSort } from "./list-sort";
@@ -464,9 +465,31 @@ export async function forceOfflineByUsername(username: string) {
       .where(eq(sysOnlineUsers.username, username));
   });
 
+  const redisOnlineLists = await Promise.all(
+    userIds.map(async (uid) => ({
+      uid,
+      ids: await getUserOnlineUserIds(uid),
+    })),
+  );
+  const userIdByOnlineId = new Map<number, number | undefined>();
   for (const user of onlineUsers) {
-    await removeUserCredentialByOnlineUserId(user.id);
+    userIdByOnlineId.set(user.id, user.userId ?? undefined);
   }
+  for (const { uid, ids } of redisOnlineLists) {
+    for (const id of ids) {
+      if (!userIdByOnlineId.has(id)) {
+        userIdByOnlineId.set(id, uid);
+      }
+    }
+  }
+  await Promise.all(
+    [...userIdByOnlineId.entries()].map(([onlineId, uid]) =>
+      removeUserCredentialByOnlineUserId(
+        onlineId,
+        uid ? { userId: uid } : undefined,
+      ),
+    ),
+  );
 }
 
 export async function forceOfflineByUserId(userId: number) {
@@ -490,9 +513,15 @@ export async function forceOfflineByUserId(userId: number) {
     await tx.delete(sysOnlineUsers).where(eq(sysOnlineUsers.userId, userId));
   });
 
-  for (const user of onlineUsers) {
-    await removeUserCredentialByOnlineUserId(user.id);
-  }
+  const redisOnlineIds = await getUserOnlineUserIds(userId);
+  const allOnlineIds = [
+    ...new Set([...onlineUsers.map((user) => user.id), ...redisOnlineIds]),
+  ];
+  await Promise.all(
+    allOnlineIds.map((onlineId) =>
+      removeUserCredentialByOnlineUserId(onlineId, { userId }),
+    ),
+  );
 }
 
 export async function deleteSystemLogs(ids: number[], actor?: AuthenticatedUser) {

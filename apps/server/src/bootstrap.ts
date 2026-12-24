@@ -1,7 +1,10 @@
 import "./env";
 import { serve } from "@hono/node-server";
 import { eq } from "drizzle-orm";
-import { startCredentialExpirationListener } from "@hono-elplus-admin/redis";
+import {
+  getActiveOnlineUserIds,
+  startCredentialExpirationListener,
+} from "@hono-elplus-admin/redis";
 import { getDb } from "./db";
 import { sysOnlineUsers } from "./db/schema";
 import { app } from "./routes/app.route";
@@ -19,6 +22,8 @@ void pruneExpiredOnlineUsers().catch((err) => {
 });
 
 void startCredentialExpirationListener(async (onlineUserId) => {
+  const activeIds = await getActiveOnlineUserIds([onlineUserId]);
+  if (activeIds === null || activeIds.has(onlineUserId)) return;
   const db = await getDb();
   await db.delete(sysOnlineUsers).where(eq(sysOnlineUsers.id, onlineUserId));
 });
