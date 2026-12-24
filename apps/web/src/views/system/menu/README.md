@@ -2,28 +2,34 @@
 
 ## 字段含义
 
-| 字段              | 说明                                                         |
-| :---------------- | :----------------------------------------------------------- |
-| `menuType`        | 菜单类型（`0`代表菜单、`1`代表`iframe`、`2`代表外链、`3`代表按钮） |
-| `parentId`        |                                                              |
-| `title`           | 菜单名称（兼容国际化、非国际化，如果用国际化的写法就必须在根目录的`locales`文件夹下对应添加） |
-| `name`            | 路由名称（必须唯一并且和当前路由`component`字段对应的页面里用`defineOptions`包起来的`name`保持一致） |
-| `path`            | 路由路径                                                     |
-| `component`       | 组件路径（传`component`组件路径，那么`path`可以随便写，如果不传，`component`组件路径会跟`path`保持一致） |
-| `rank`            | 菜单排序（平台规定只有`home`路由的`rank`才能为`0`，所以后端在返回`rank`的时候需要从非`0`开始 [点击查看更多](https://pure-admin.cn/pages/routerMenu/#%E8%8F%9C%E5%8D%95%E6%8E%92%E5%BA%8F-rank)） |
-| `redirect`        | 路由重定向                                                   |
-| `icon`            | 菜单图标                                                     |
-| `extraIcon`       | 右侧图标                                                     |
-| `enterTransition` | 进场动画（页面加载动画）                                     |
-| `leaveTransition` | 离场动画（页面加载动画）                                     |
-| `activePath`      | 菜单激活（将某个菜单激活，主要用于通过`query`或`params`传参的路由，当它们通过配置`showLink: false`后不在菜单中显示，就不会有任何菜单高亮，而通过设置`activePath`指定激活菜单即可获得高亮，`activePath`为指定激活菜单的`path`） |
-| `auths`           | 权限标识（按钮级别权限设置）                                 |
-| `frameSrc`        | 链接地址（需要内嵌的`iframe`链接地址）                       |
-| `frameLoading`    | 加载动画（内嵌的`iframe`页面是否开启首次加载动画）           |
-| `keepAlive`       | 缓存页面（是否缓存该路由页面，开启后会保存该页面的整体状态，刷新后会清空状态） |
-| `hiddenTag`       | 标签页（当前菜单名称或自定义信息禁止添加到标签页）           |
-| `fixedTag`        | 固定标签页（当前菜单名称是否固定显示在标签页且不可关闭）           |
-| `showLink`        | 菜单（是否显示该菜单）                                       |
-| `showParent`      | 父级菜单（是否显示父级菜单 [点击查看更多](https://pure-admin.cn/pages/routerMenu/#%E7%AC%AC%E4%B8%80%E7%A7%8D-%E8%AF%A5%E6%A8%A1%E5%BC%8F%E9%92%88%E5%AF%B9%E7%88%B6%E7%BA%A7%E8%8F%9C%E5%8D%95%E4%B8%8B%E5%8F%AA%E6%9C%89%E4%B8%80%E4%B8%AA%E5%AD%90%E8%8F%9C%E5%8D%95%E7%9A%84%E6%83%85%E5%86%B5-%E5%9C%A8%E5%AD%90%E8%8F%9C%E5%8D%95%E7%9A%84-meta-%E5%B1%9E%E6%80%A7%E4%B8%AD%E5%8A%A0%E4%B8%8A-showparent-true-%E5%8D%B3%E5%8F%AF)） |
+| 字段 | 说明 |
+| :-- | :-- |
+| `menuType` | 菜单类型（`0` 代表菜单页面/目录，`1` 代表按钮权限） |
+| `parentId` | 上级菜单 ID（`0` 表示顶级菜单；不可指向自身、后代或按钮节点） |
+| `title` | 菜单或按钮名称（支持多语言 i18n Key，例如 `menus.pureSystemMenu`，需在 `apps/web/locales/{zh-CN,zh-TW,en}.yaml` 同步维护） |
+| `name` | 唯一路由名称（须以字母开头，仅含字母/数字/`_`/`-`，并与对应组件 `defineOptions({ name })` 保持一致；未填写时后端自动推导） |
+| `path` | 站内路由路径（必须以 `/` 开头，禁止外部 URL、`javascript:` 或路径穿越） |
+| `component` | 前端视图组件路径（须以 `layout/` 或 `views/` 开头并以 `.vue` 或 `.tsx` 结尾；目录节点可留空） |
+| `rank` | 同级显示顺序（数值越小越靠前；顶级菜单从 `0` 起，子菜单从 `1` 起，支持表格同级拖拽/键盘排序自动重排） |
+| `redirect` | 路由重定向目标路径（站内路径，须以 `/` 开头） |
+| `icon` | 菜单图标标识（Iconify 名称或 `IF-` 图标标识，禁止 HTML/URL） |
+| `extraIcon` | 菜单右侧附加图标标识 |
+| `enterTransition` | 页面进场动画名称 |
+| `leaveTransition` | 页面离场动画名称 |
+| `activePath` | 侧边栏高亮激活路径（当页面 `showLink` 为隐藏时，用于指定高亮的父/关联菜单站内路径） |
+| `auths` | 按钮级权限标识（如 `system-menu:edit`，按钮类型菜单必填） |
+| `keepAlive` | 是否缓存页面状态（`0` 否，`1` 是） |
+| `hiddenTag` | 是否禁止添加到标签页（`0` 否，`1` 是） |
+| `fixedTag` | 是否固定在标签页且不可关闭（`0` 否，`1` 是） |
+| `showLink` | 是否在侧边栏菜单中显示（`0` 隐藏，`1` 显示） |
+| `showParent` | 仅存在单个子菜单时是否始终展示父级目录（`0` 否，`1` 是） |
+| `status` | 启用状态（`0` 停用，`1` 启用；被角色设为默认首页的页面不可停用或删除） |
+
+## 拖拽排序约束
+
+- **仅超级管理员且具备 `system-menu:edit` 权限**时可拖拽调整菜单顺序（调用 `PUT /api/v1/menus/order` 并实时刷新侧边栏）。
+- **严格同级隔离**：顶级父菜单只能在顶级父菜单之间排序；子菜单只能在所属父菜单内部排序，无法拖出到其他父级。
+- **按钮不可拖拽**：`menuType === 1` 的按钮行不显示拖拽句柄，不支持拖拽或作为落点目标。
+- **支持键盘操作**：聚焦拖拽句柄后，可用 `Space`/`Enter` 抓取并用 `↑`/`↓` 调整、`Esc` 取消，或直接按 `Alt + ↑/↓` 快速移动；搜索筛选生效期间自动禁用拖拽。
 
 <!-- prettier-ignore-end -->
