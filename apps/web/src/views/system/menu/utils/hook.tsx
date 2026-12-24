@@ -3,15 +3,18 @@ import { handleTree } from "@/utils/tree";
 import { message } from "@/utils/message";
 import {
   type CreateMenuRequest,
+  type MenuItem,
   getMenuList,
   createMenu,
   updateMenu,
+  reorderMenus,
   deleteMenu,
 } from "@/api/system";
 import { $t, transformI18n } from "@/plugins/i18n";
+import { refreshSidebarMenus } from "@/router/utils";
 import { addDialog } from "@/components/ReDialog";
 import { ElMessageBox } from "element-plus";
-import { computed, reactive, ref, onMounted, h } from "vue";
+import { type Ref, computed, reactive, ref, onMounted, h } from "vue";
 import { useI18n } from "vue-i18n";
 import type { FormItemProps } from "../utils/types";
 import { useRenderIcon } from "@/components/ReIcon/src/hooks";
@@ -19,6 +22,9 @@ import { cloneDeep, isAllEmpty, deviceDetection } from "@pureadmin/utils";
 import { useUserStoreHook } from "@/store/modules/user";
 import { hasPerms } from "@/utils/auth";
 import { usePublicHooks } from "../../hooks";
+import DragIcon from "@/assets/table-bar/drag.svg?component";
+import { applySiblingReorder } from "./drag-sort";
+import { useMenuDragSort } from "./useMenuDragSort";
 
 async function handleMenuOperationError(
   error: any,
@@ -95,7 +101,7 @@ function buildMenuPayload(curData: FormItemProps): CreateMenuRequest {
   };
 }
 
-export function useMenu() {
+export function useMenu(tableRef: Ref<any>) {
   const { t } = useI18n();
   const canEditMenus = computed(
     () => useUserStoreHook().role === "admin" && hasPerms("system-menu:edit"),
@@ -103,13 +109,90 @@ export function useMenu() {
   const form = reactive({
     title: "",
   });
+  const appliedFilterKeyword = ref("");
+  const isFiltered = computed(
+    () =>
+      !isAllEmpty(appliedFilterKeyword.value) ||
+      !isAllEmpty(form.title?.trim()),
+  );
 
   const formRef = ref();
-  const dataList = ref<any[]>([]);
-  const flatMenuList = ref<any[]>([]);
+  const dataList = ref<MenuItem[]>([]);
+  const flatMenuList = ref<MenuItem[]>([]);
   const loading = ref(true);
   const switchLoadMap = ref<Record<number, { loading: boolean }>>({});
   const { switchStyle } = usePublicHooks();
+
+  function rebuildTableTree(source: MenuItem[]) {
+    let nextData = cloneDeep(source);
+    if (!isAllEmpty(appliedFilterKeyword.value)) {
+      nextData = filterMenusWithAncestors(nextData, appliedFilterKeyword.value);
+    }
+    dataList.value = handleTree(nextData);
+  }
+
+  function previewSiblingOrder(parentId: number, orderedIds: number[]) {
+    const nextFlat = applySiblingReorder(
+      flatMenuList.value,
+      parentId,
+      orderedIds,
+    );
+    flatMenuList.value = nextFlat;
+    rebuildTableTree(nextFlat);
+  }
+
+  function restoreMenuOrder(snapshot: MenuItem[]) {
+    flatMenuList.value = snapshot;
+    rebuildTableTree(snapshot);
+  }
+
+  async function commitSiblingOrder(
+    parentId: number,
+    orderedIds: number[],
+    previousSnapshot: MenuItem[],
+  ): Promise<boolean> {
+    previewSiblingOrder(parentId, orderedIds);
+    try {
+      await reorderMenus({ parentId, orderedIds });
+      message(t("systemMenu.reorderSuccess"), { type: "success" });
+      void refreshSidebarMenus().catch(() => {});
+      return true;
+    } catch (error: any) {
+      restoreMenuOrder(previousSnapshot);
+      message(error?.message || t("systemMenu.reorderFailed"), {
+        type: "error",
+      });
+      if (error?.code === 409) {
+        void onSearch();
+      }
+      return false;
+    }
+  }
+
+  const {
+    keyboardGrabbedId,
+    isReordering,
+    dropMarker,
+    dropMarkerCssVars,
+    liveAnnouncement,
+    canDragRow,
+    getDragDisabledReason,
+    getRowClassName,
+    onHandlePointerDown,
+    onTablePointerDown,
+    onHandleKeyDown,
+    onHandleBlur,
+  } = useMenuDragSort({
+    tableRef,
+    flatMenuList,
+    canEditMenus,
+    isFiltered,
+    onPreviewOrder: previewSiblingOrder,
+    onCommitOrder: commitSiblingOrder,
+    onRestoreOrder: restoreMenuOrder,
+    translate: (key, params) => (params ? t(key, params) : t(key)),
+    formatTitle: (title) => transformI18n(title),
+  });
 
   const getMenuType = (type, text = false) => {
     switch (type) {
@@ -125,16 +208,59 @@ export function useMenu() {
       label: $t("systemMenu.menuName"),
       prop: "title",
       align: "left",
-      cellRenderer: ({ row }) => (
-        <>
-          <span class="inline-block mr-1">
-            {h(useRenderIcon(row.icon), {
-              style: { paddingTop: "1px" },
-            })}
+      cellRenderer: ({ row }) => {
+        const localizedTitle = transformI18n(row.title);
+        const showHandle = canEditMenus.value && row.menuType === 0;
+        const draggable = showHandle && canDragRow(row);
+        const grabbed = keyboardGrabbedId.value === row.id;
+        return (
+          <span
+            class="menu-name-cell inline-flex items-center align-middle"
+            data-menu-id={row.id}
+            data-parent-id={row.parentId ?? 0}
+            data-menu-type={row.menuType ?? 0}
+          >
+            {showHandle ? (
+              <button
+                type="button"
+                class={[
+                  "menu-drag-handle",
+                  draggable ? "is-draggable" : "is-disabled",
+                  grabbed ? "is-grabbed" : "",
+                ]}
+                data-drag-handle-id={row.id}
+                disabled={!draggable}
+                aria-label={t("systemMenu.dragHandleLabel", {
+                  title: localizedTitle,
+                })}
+                aria-pressed={grabbed}
+                title={
+                  draggable
+                    ? t("systemMenu.dragHandleLabel", {
+                        title: localizedTitle,
+                      })
+                    : getDragDisabledReason(row)
+                }
+                onPointerdown={(event: PointerEvent) =>
+                  onHandlePointerDown(event, row)
+                }
+                onKeydown={(event: KeyboardEvent) =>
+                  onHandleKeyDown(event, row)
+                }
+                onBlur={() => onHandleBlur(row)}
+              >
+                <DragIcon class="size-3.5" />
+              </button>
+            ) : null}
+            <span class="inline-block mr-1">
+              {h(useRenderIcon(row.icon), {
+                style: { paddingTop: "1px" },
+              })}
+            </span>
+            <span>{localizedTitle}</span>
           </span>
-          <span>{transformI18n(row.title)}</span>
-        </>
-      ),
+        );
+      },
     },
     {
       label: $t("systemMenu.menuType"),
@@ -217,20 +343,18 @@ export function useMenu() {
   function resetForm(formEl) {
     if (!formEl) return;
     formEl.resetFields();
+    appliedFilterKeyword.value = "";
     onSearch();
   }
 
   async function onSearch() {
     loading.value = true;
+    appliedFilterKeyword.value = form.title?.trim() ?? "";
     try {
       const { data } = await getMenuList(); // 这里是返回一维数组结构，前端自行处理成树结构，返回格式要求：唯一id加父节点parentId，parentId取父节点id
       const menuData = Array.isArray(data) ? data : [];
       flatMenuList.value = menuData;
-      let newData = menuData;
-      if (!isAllEmpty(form.title)) {
-        newData = filterMenusWithAncestors(newData, form.title);
-      }
-      dataList.value = handleTree(newData);
+      rebuildTableTree(menuData);
     } catch (error: any) {
       message(error?.message || t("systemMenu.queryFailed"), { type: "error" });
     } finally {
@@ -391,6 +515,10 @@ export function useMenu() {
     try {
       await updateMenu({ id: row.id, status: newStatus });
       row.status = newStatus;
+      const flatItem = flatMenuList.value.find((item) => item.id === row.id);
+      if (flatItem) {
+        flatItem.status = newStatus;
+      }
       message(
         newStatus === 1
           ? t("common.statusEnabled")
@@ -420,6 +548,13 @@ export function useMenu() {
     loading,
     columns,
     dataList,
+    canEditMenus,
+    isReordering,
+    dropMarker,
+    dropMarkerCssVars,
+    liveAnnouncement,
+    getRowClassName,
+    onTablePointerDown,
     /** 搜索 */
     onSearch,
     /** 重置 */

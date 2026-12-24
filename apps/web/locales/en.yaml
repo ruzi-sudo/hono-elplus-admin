@@ -585,6 +585,15 @@ systemMenu:
   deletedMenu: Deleted menu {title}
   cannotDisableTitle: Cannot Disable Menu
   cannotDeleteTitle: Cannot Delete Menu
+  dragHandleLabel: Drag to reorder {title}
+  dragFilteredTip: Clear the search filter to reorder menus
+  dragSingleTip: Only one menu in this level
+  dragReorderHint: Drag handle to reorder within the same level; buttons cannot be dragged
+  reorderSuccess: Menu order updated
+  reorderFailed: Failed to save menu order
+  reorderGrabbed: Grabbed {title}. Use Up and Down arrow keys to reorder, Space or Enter to drop, Escape to cancel.
+  reorderMoved: Moved {title} to position {position} of {total}.
+  reorderCancelled: Cancelled reordering {title}.
 systemApiPermission:
   roleList: Roles
   searchRolePlaceholder: Search role name or code

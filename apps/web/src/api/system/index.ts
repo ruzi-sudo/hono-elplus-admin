@@ -12,6 +12,7 @@ import type {
   MenuItem,
   MonitorListQuery,
   OnlineUser,
+  ReorderMenusRequest,
   ResetUserPasswordRequest,
   Result,
   ResultTable,
@@ -204,6 +205,11 @@ export const updateMenu = ({ id, ...data }: UpdateMenuRequest) => {
   return http.request<Result<MenuItem>>("patch", `/api/v1/menus/${id}`, {
     data,
   });
+};
+
+/** 同级菜单排序 */
+export const reorderMenus = (data: ReorderMenusRequest) => {
+  return http.request<void>("put", "/api/v1/menus/order", { data });
 };
 
 /** 删除菜单 */

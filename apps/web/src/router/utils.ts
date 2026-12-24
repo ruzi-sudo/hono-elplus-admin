@@ -281,6 +281,25 @@ function initRouter() {
   return initRouterPromise;
 }
 
+/** 重新拉取动态路由并就地刷新侧边栏菜单顺序，避免重建路由实例造成页面闪烁 */
+async function refreshSidebarMenus() {
+  const { data } = await getAsyncRoutes();
+  syncUserAuthState(data ?? {});
+  const routes = Array.isArray(data?.routes) ? data.routes : [];
+  const forbiddenPaths = Array.isArray(data?.forbiddenPaths)
+    ? data.forbiddenPaths
+    : [];
+  const username = storageLocal().getItem<DataInfo<number>>(userKey)?.username;
+  if (getConfig()?.CachingAsyncRoutes && username) {
+    storageLocal().setItem(getAsyncRoutesCacheKey(username), {
+      routes,
+      forbiddenPaths,
+    });
+  }
+  const preparedRoutes = addAsyncRoutes(cloneDeep(routes)) ?? [];
+  usePermissionStoreHook().handleWholeMenus(preparedRoutes);
+}
+
 /**
  * 将多级嵌套路由处理成一维数组
  * @param routesList 传入路由
@@ -460,6 +479,7 @@ export {
   ascending,
   filterTree,
   initRouter,
+  refreshSidebarMenus,
   isRoutesInitialized,
   resetRoutesInitialized,
   getTopMenu,

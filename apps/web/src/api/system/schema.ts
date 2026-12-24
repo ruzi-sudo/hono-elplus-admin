@@ -217,6 +217,11 @@ export type CreateMenuRequest = {
 
 export type UpdateMenuRequest = Partial<CreateMenuRequest> & { id: number };
 
+export type ReorderMenusRequest = {
+  parentId: number;
+  orderedIds: number[];
+};
+
 export type MonitorListQuery = {
   username?: string;
   status?: number | string;

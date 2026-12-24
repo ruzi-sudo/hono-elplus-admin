@@ -585,6 +585,15 @@ systemMenu:
   deletedMenu: 已删除菜单 {title}
   cannotDisableTitle: 无法停用菜单
   cannotDeleteTitle: 无法删除菜单
+  dragHandleLabel: 拖拽调整 {title} 的排序
+  dragFilteredTip: 清空菜单名称筛选后可拖拽排序
+  dragSingleTip: 当前层级仅有一个菜单，无需排序
+  dragReorderHint: 仅支持同级菜单拖拽排序，按钮不可拖拽
+  reorderSuccess: 菜单排序已更新
+  reorderFailed: 菜单排序保存失败
+  reorderGrabbed: 已选中 {title}，使用上下方向键调整顺序，按空格或回车确认，按 Esc 取消
+  reorderMoved: "{title} 已移动到第 {position} 位（共 {total} 项）"
+  reorderCancelled: 已取消 {title} 的排序调整
 systemApiPermission:
   roleList: 角色列表
   searchRolePlaceholder: 搜索角色名称或标识

@@ -585,6 +585,15 @@ systemMenu:
   deletedMenu: 已刪除選單 {title}
   cannotDisableTitle: 無法停用選單
   cannotDeleteTitle: 無法刪除選單
+  dragHandleLabel: 拖曳調整 {title} 的排序
+  dragFilteredTip: 清除選單名稱篩選後可拖曳排序
+  dragSingleTip: 目前層級僅有一個選單，無需排序
+  dragReorderHint: 僅支援同級選單拖曳排序，按鈕不可拖曳
+  reorderSuccess: 選單排序已更新
+  reorderFailed: 選單排序儲存失敗
+  reorderGrabbed: 已選取 {title}，使用上下方向鍵調整順序，按空白鍵或 Enter 確認，按 Esc 取消
+  reorderMoved: "{title} 已移動到第 {position} 位（共 {total} 項）"
+  reorderCancelled: 已取消 {title} 的排序調整
 systemApiPermission:
   roleList: 角色列表
   searchRolePlaceholder: 搜尋角色名稱或識別碼
