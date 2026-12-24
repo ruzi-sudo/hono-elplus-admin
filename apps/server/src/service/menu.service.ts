@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from "../common/exception";
 import { getDb } from "../db";
-import { sysPages, sysRoles, sysRolePages, sysUserRoles } from "../db/schema";
+import { sysPages, sysRoles, sysRolePages } from "../db/schema";
 import type { AuthenticatedUser } from "../middlewares/auth";
 import { assertSystemAdmin, isSystemAdmin } from "../middlewares/rbac";
 import { isReachableHomePage } from "./home-page";
@@ -100,20 +100,18 @@ export async function getRoleMenuTree(user?: AuthenticatedUser) {
 
   let assignableIds: Set<number> | null = null;
   if (user && !isSystemAdmin(user)) {
-    const grantedRows = await db
-      .selectDistinct({ pageId: sysRolePages.pageId })
-      .from(sysRolePages)
-      .innerJoin(sysUserRoles, eq(sysRolePages.roleId, sysUserRoles.roleId))
-      .innerJoin(sysRoles, eq(sysRolePages.roleId, sysRoles.id))
-      .innerJoin(sysPages, eq(sysRolePages.pageId, sysPages.id))
-      .where(
-        and(
-          eq(sysUserRoles.userId, user.userId),
-          eq(sysRoles.status, 1),
-          eq(sysPages.status, 1),
-        ),
-      );
-    assignableIds = new Set(grantedRows.map((row) => row.pageId));
+    if (!user.roleId) {
+      assignableIds = new Set<number>();
+    } else {
+      const grantedRows = await db
+        .select({ pageId: sysRolePages.pageId })
+        .from(sysRolePages)
+        .innerJoin(sysPages, eq(sysRolePages.pageId, sysPages.id))
+        .where(
+          and(eq(sysRolePages.roleId, user.roleId), eq(sysPages.status, 1)),
+        );
+      assignableIds = new Set(grantedRows.map((row) => row.pageId));
+    }
   }
 
   return rows.map((r) => ({
@@ -160,9 +158,9 @@ export function collectForbiddenPaths(
   return [...paths].sort();
 }
 
-export async function getAsyncRoutesWithForbidden(roles: string[]) {
+export async function getAsyncRoutesWithForbidden(roleCode: string | null) {
   const db = await getDb();
-  const isAdmin = roles.includes("admin");
+  const isAdmin = roleCode === "admin";
 
   const allActivePages = await db
     .select()
@@ -178,16 +176,20 @@ export async function getAsyncRoutesWithForbidden(roles: string[]) {
     };
   }
 
-  const roleRows =
-    roles.length > 0
-      ? await db
-          .select({ id: sysRoles.id })
-          .from(sysRoles)
-          .where(and(inArray(sysRoles.code, roles), eq(sysRoles.status, 1)))
-      : [];
+  if (!roleCode) {
+    return {
+      routes: [],
+      forbiddenPaths: collectForbiddenPaths(allActivePages, new Set()),
+    };
+  }
 
-  const roleIds = roleRows.map((r) => r.id);
-  if (roleIds.length === 0) {
+  const [roleRow] = await db
+    .select({ id: sysRoles.id })
+    .from(sysRoles)
+    .where(and(eq(sysRoles.code, roleCode), eq(sysRoles.status, 1)))
+    .limit(1);
+
+  if (!roleRow) {
     return {
       routes: [],
       forbiddenPaths: collectForbiddenPaths(allActivePages, new Set()),
@@ -195,12 +197,12 @@ export async function getAsyncRoutesWithForbidden(roles: string[]) {
   }
 
   const pageRows = await db
-    .selectDistinct({ id: sysPages.id })
+    .select({ id: sysPages.id })
     .from(sysPages)
     .innerJoin(sysRolePages, eq(sysPages.id, sysRolePages.pageId))
     .where(
       and(
-        inArray(sysRolePages.roleId, roleIds),
+        eq(sysRolePages.roleId, roleRow.id),
         ne(sysPages.menuType, 1),
         eq(sysPages.status, 1),
       ),
@@ -218,8 +220,8 @@ export async function getAsyncRoutesWithForbidden(roles: string[]) {
   };
 }
 
-export async function getAsyncRoutes(roles: string[]) {
-  const { routes } = await getAsyncRoutesWithForbidden(roles);
+export async function getAsyncRoutes(roleCode: string | null) {
+  const { routes } = await getAsyncRoutesWithForbidden(roleCode);
   return routes;
 }
 

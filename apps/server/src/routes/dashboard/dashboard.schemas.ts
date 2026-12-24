@@ -68,9 +68,9 @@ export const ProfileSchema = z.object({
   email: z.string().describe("User email address"),
   status: z.number().int().describe("Account status (0 disabled, 1 enabled)"),
   remark: z.string().describe("Profile remark"),
-  roleIds: z.array(z.number().int().positive()).describe("Assigned role IDs"),
-  roles: z.array(z.string()).describe("Assigned role codes"),
-  roleNames: z.array(z.string()).describe("Assigned role display names"),
+  roleId: z.number().int().positive().nullable().describe("Assigned role ID"),
+  roleCode: z.string().describe("Assigned role code"),
+  roleName: z.string().describe("Assigned role display name"),
   description: z.string().describe("Profile description"),
 });
 

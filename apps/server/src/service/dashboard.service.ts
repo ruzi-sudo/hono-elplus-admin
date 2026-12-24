@@ -2,7 +2,7 @@ import { faker } from "@faker-js/faker";
 import { and, eq } from "drizzle-orm";
 import { NotFoundException } from "../common/exception";
 import { getDb } from "../db";
-import { sysRoles, sysUserRoles, sysUsers } from "../db/schema";
+import { sysRoles, sysUsers } from "../db/schema";
 
 const CARD_CATALOG = [
   {
@@ -67,8 +67,15 @@ export async function getProfile(userId: number) {
       email: sysUsers.email,
       status: sysUsers.status,
       remark: sysUsers.remark,
+      roleId: sysRoles.id,
+      roleCode: sysRoles.code,
+      roleName: sysRoles.name,
     })
     .from(sysUsers)
+    .leftJoin(
+      sysRoles,
+      and(eq(sysUsers.roleId, sysRoles.id), eq(sysRoles.status, 1)),
+    )
     .where(eq(sysUsers.id, userId))
     .limit(1);
 
@@ -76,25 +83,15 @@ export async function getProfile(userId: number) {
     throw new NotFoundException("User profile not found");
   }
 
-  const roles = await db
-    .select({
-      id: sysRoles.id,
-      code: sysRoles.code,
-      name: sysRoles.name,
-    })
-    .from(sysUserRoles)
-    .innerJoin(sysRoles, eq(sysUserRoles.roleId, sysRoles.id))
-    .where(and(eq(sysUserRoles.userId, user.id), eq(sysRoles.status, 1)));
-
   return {
     id: user.id,
     username: user.username,
     email: user.email || "",
     status: user.status ?? 1,
     remark: user.remark || "",
-    roleIds: roles.map((role) => role.id),
-    roles: roles.map((role) => role.code),
-    roleNames: roles.map((role) => role.name),
+    roleId: user.roleId ?? null,
+    roleCode: user.roleCode || "",
+    roleName: user.roleName || "",
     description: user.remark || "",
   };
 }

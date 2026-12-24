@@ -9,7 +9,7 @@ import {
   sysRoleApiPermissions,
   sysRolePages,
   sysRoles,
-  sysUserRoles,
+  sysUsers,
 } from "../db/schema";
 import { getAuthenticatedUser, type AuthenticatedUser } from "./auth";
 
@@ -43,7 +43,7 @@ export function hasMatchedNonWildcardRoute(c: Context): boolean {
 }
 
 export function isSystemAdmin(user: AuthenticatedUser): boolean {
-  return user.roles.includes("admin");
+  return user.roleCode === "admin";
 }
 
 export function assertSystemAdmin(user: AuthenticatedUser): void {
@@ -59,17 +59,17 @@ export async function hasButtonPermission(
   const db = await getDb();
   const [row] = await db
     .select({ id: sysPages.id })
-    .from(sysPages)
-    .innerJoin(sysRolePages, eq(sysPages.id, sysRolePages.pageId))
-    .innerJoin(sysUserRoles, eq(sysRolePages.roleId, sysUserRoles.roleId))
-    .innerJoin(sysRoles, eq(sysRolePages.roleId, sysRoles.id))
+    .from(sysUsers)
+    .innerJoin(sysRoles, eq(sysUsers.roleId, sysRoles.id))
+    .innerJoin(sysRolePages, eq(sysRoles.id, sysRolePages.roleId))
+    .innerJoin(sysPages, eq(sysRolePages.pageId, sysPages.id))
     .where(
       and(
-        eq(sysUserRoles.userId, userId),
+        eq(sysUsers.id, userId),
+        eq(sysRoles.status, 1),
         eq(sysPages.auths, permission),
         eq(sysPages.menuType, 1),
         eq(sysPages.status, 1),
-        eq(sysRoles.status, 1),
       ),
     )
     .limit(1);
@@ -85,23 +85,23 @@ export async function hasApiPermission(
   const db = await getDb();
   const [row] = await db
     .select({ id: sysApiPermissions.id })
-    .from(sysApiPermissions)
+    .from(sysUsers)
+    .innerJoin(sysRoles, eq(sysUsers.roleId, sysRoles.id))
     .innerJoin(
       sysRoleApiPermissions,
-      eq(sysApiPermissions.id, sysRoleApiPermissions.apiPermissionId),
+      eq(sysRoles.id, sysRoleApiPermissions.roleId),
     )
     .innerJoin(
-      sysUserRoles,
-      eq(sysRoleApiPermissions.roleId, sysUserRoles.roleId),
+      sysApiPermissions,
+      eq(sysRoleApiPermissions.apiPermissionId, sysApiPermissions.id),
     )
-    .innerJoin(sysRoles, eq(sysRoleApiPermissions.roleId, sysRoles.id))
     .where(
       and(
-        eq(sysUserRoles.userId, userId),
+        eq(sysUsers.id, userId),
+        eq(sysRoles.status, 1),
         eq(sysApiPermissions.method, method),
         eq(sysApiPermissions.path, path),
         eq(sysApiPermissions.status, 1),
-        eq(sysRoles.status, 1),
       ),
     )
     .limit(1);

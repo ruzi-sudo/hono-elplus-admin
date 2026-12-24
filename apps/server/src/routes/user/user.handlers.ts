@@ -3,7 +3,6 @@ import { validatorParamsHook } from "../../common/validator";
 import { getAuthenticatedUser } from "../../middlewares/auth";
 import { assertButtonPermission } from "../../middlewares/rbac";
 import * as authService from "../../service/auth.service";
-import * as roleService from "../../service/role.service";
 import * as userService from "../../service/user.service";
 import * as routes from "./user.routes";
 
@@ -40,7 +39,7 @@ route.openapi(routes.createUser, async (c) => {
   const body = c.req.valid("json");
   const user = getAuthenticatedUser(c);
   await assertButtonPermission(user, "system-user:add");
-  if (body.roleIds !== undefined) {
+  if (body.roleId !== undefined) {
     await assertButtonPermission(user, "system-user:assign-role");
   }
   const data = await userService.createUser(body, user);
@@ -59,10 +58,10 @@ route.openapi(routes.updateUser, async (c) => {
     body.singleSession !== undefined ||
     body.remark !== undefined;
 
-  if (hasProfileFieldChanges || body.roleIds === undefined) {
+  if (hasProfileFieldChanges || body.roleId === undefined) {
     await assertButtonPermission(user, "system-user:edit");
   }
-  if (body.roleIds !== undefined) {
+  if (body.roleId !== undefined) {
     await assertButtonPermission(user, "system-user:assign-role");
   }
 
@@ -94,13 +93,4 @@ route.openapi(routes.resetUserPassword, async (c) => {
   await userService.assertCanManageUser(user, id, "reset-password");
   await authService.resetUserPassword(id, body.password);
   return c.body(null, 204);
-});
-
-route.openapi(routes.listUserRoleIds, async (c) => {
-  const { id } = c.req.valid("param");
-  const user = getAuthenticatedUser(c);
-  await assertButtonPermission(user, "system-user:assign-role");
-  await userService.getUserById(id, user);
-  const data = await roleService.getRoleIdsByUserId(id);
-  return c.json({ data }, 200);
 });

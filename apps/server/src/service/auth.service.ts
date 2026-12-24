@@ -1,6 +1,6 @@
 import bcrypt from "bcryptjs";
 import { randomBytes, randomUUID } from "node:crypto";
-import { eq, and, ne, isNotNull, sql, asc, inArray } from "drizzle-orm";
+import { eq, and, ne, isNotNull, sql, inArray } from "drizzle-orm";
 import {
   getAuth,
   getAuthEmail,
@@ -23,7 +23,6 @@ import {
   authUsers,
   sysUsers,
   sysRoles,
-  sysUserRoles,
   sysApiPermissions,
   sysRoleApiPermissions,
   sysPages,
@@ -121,7 +120,7 @@ function assertPasswordPolicy(password: string): void {
 }
 
 export interface UserAuthorizationProfile {
-  roles: string[];
+  role: string;
   permissions: string[];
   apiPermissions: string[];
   homePath: string;
@@ -132,23 +131,28 @@ export async function loadUserAuthorizationProfile(
   dbOrTx?: Awaited<ReturnType<typeof getDb>>,
 ): Promise<UserAuthorizationProfile> {
   const db = dbOrTx ?? (await getDb());
-  const roles = await db
+  const [roleRow] = await db
     .select({
       id: sysRoles.id,
       code: sysRoles.code,
       homePageId: sysRoles.homePageId,
     })
-    .from(sysRoles)
-    .innerJoin(sysUserRoles, eq(sysRoles.id, sysUserRoles.roleId))
-    .where(and(eq(sysUserRoles.userId, userId), eq(sysRoles.status, 1)))
-    .orderBy(asc(sysRoles.id));
+    .from(sysUsers)
+    .innerJoin(sysRoles, eq(sysUsers.roleId, sysRoles.id))
+    .where(and(eq(sysUsers.id, userId), eq(sysRoles.status, 1)))
+    .limit(1);
 
-  const roleCodes = roles.map((r) => r.code);
-  const roleIds = roles.map((role) => role.id);
+  if (!roleRow) {
+    return {
+      role: "",
+      permissions: [],
+      apiPermissions: [],
+      homePath: "",
+    };
+  }
 
   let homePath = "";
-  const rolesWithHome = roles.filter((role) => role.homePageId !== null);
-  if (rolesWithHome.length > 0) {
+  if (roleRow.homePageId !== null) {
     const [allPages, rolePageGrants] = await Promise.all([
       db
         .select({
@@ -161,34 +165,28 @@ export async function loadUserAuthorizationProfile(
           showLink: sysPages.showLink,
         })
         .from(sysPages),
-      db
-        .select({
-          roleId: sysRolePages.roleId,
-          pageId: sysRolePages.pageId,
-        })
-        .from(sysRolePages)
-        .where(
-          inArray(
-            sysRolePages.roleId,
-            rolesWithHome.map((role) => role.id),
-          ),
-        ),
+      roleRow.code === "admin"
+        ? Promise.resolve([])
+        : db
+            .select({ pageId: sysRolePages.pageId })
+            .from(sysRolePages)
+            .where(eq(sysRolePages.roleId, roleRow.id)),
     ]);
 
     homePath = resolveUserHomePath(
-      rolesWithHome.map((role) => ({
-        roleId: role.id,
-        code: role.code,
-        homePageId: role.homePageId,
-      })),
+      {
+        roleId: roleRow.id,
+        code: roleRow.code,
+        homePageId: roleRow.homePageId,
+      },
       allPages,
-      rolePageGrants,
+      rolePageGrants.map((grant) => grant.pageId),
     );
   }
 
-  if (roleCodes.includes("admin")) {
+  if (roleRow.code === "admin") {
     return {
-      roles: roleCodes,
+      role: roleRow.code,
       permissions: ["*:*:*"],
       apiPermissions: ["*"],
       homePath,
@@ -197,40 +195,35 @@ export async function loadUserAuthorizationProfile(
 
   const [buttonPerms, apiPerms] = await Promise.all([
     db
-      .selectDistinct({ auths: sysPages.auths })
-      .from(sysPages)
-      .innerJoin(sysRolePages, eq(sysPages.id, sysRolePages.pageId))
-      .innerJoin(sysUserRoles, eq(sysRolePages.roleId, sysUserRoles.roleId))
-      .innerJoin(sysRoles, eq(sysUserRoles.roleId, sysRoles.id))
+      .select({ auths: sysPages.auths })
+      .from(sysRolePages)
+      .innerJoin(sysPages, eq(sysRolePages.pageId, sysPages.id))
       .where(
         and(
-          eq(sysUserRoles.userId, userId),
-          eq(sysRoles.status, 1),
+          eq(sysRolePages.roleId, roleRow.id),
           eq(sysPages.menuType, 1),
           eq(sysPages.status, 1),
           isNotNull(sysPages.auths),
           sql`${sysPages.auths} != ''`,
         ),
       ),
-    roleIds.length
-      ? db
-          .selectDistinct({ code: sysApiPermissions.code })
-          .from(sysRoleApiPermissions)
-          .innerJoin(
-            sysApiPermissions,
-            eq(sysRoleApiPermissions.apiPermissionId, sysApiPermissions.id),
-          )
-          .where(
-            and(
-              inArray(sysRoleApiPermissions.roleId, roleIds),
-              eq(sysApiPermissions.status, 1),
-            ),
-          )
-      : Promise.resolve([]),
+    db
+      .select({ code: sysApiPermissions.code })
+      .from(sysRoleApiPermissions)
+      .innerJoin(
+        sysApiPermissions,
+        eq(sysRoleApiPermissions.apiPermissionId, sysApiPermissions.id),
+      )
+      .where(
+        and(
+          eq(sysRoleApiPermissions.roleId, roleRow.id),
+          eq(sysApiPermissions.status, 1),
+        ),
+      ),
   ]);
 
   return {
-    roles: roleCodes,
+    role: roleRow.code,
     permissions: buttonPerms.map((p) => p.auths!).filter(Boolean),
     apiPermissions: apiPerms.map((p) => p.code),
     homePath,
@@ -635,7 +628,7 @@ export async function login(
 
   return {
     username: user.username,
-    roles: authProfile.roles,
+    role: authProfile.role,
     permissions: authProfile.permissions,
     apiPermissions: authProfile.apiPermissions,
     homePath: authProfile.homePath,
@@ -671,24 +664,21 @@ export async function register(
       throw new ConflictException("Username already exists");
     }
 
-    const [result] = await tx.insert(sysUsers).values({
-      username,
-      email,
-      password: hashedPassword,
-      status: 1,
-    } as typeof sysUsers.$inferInsert);
-
-    const userId = Number(result.insertId);
     const [commonRole] = await tx
       .select({ id: sysRoles.id })
       .from(sysRoles)
       .where(eq(sysRoles.code, "common"))
       .limit(1);
 
-    if (commonRole) {
-      await tx.insert(sysUserRoles).values({ userId, roleId: commonRole.id });
-    }
+    const [result] = await tx.insert(sysUsers).values({
+      username,
+      email,
+      password: hashedPassword,
+      status: 1,
+      roleId: commonRole?.id ?? null,
+    } as typeof sysUsers.$inferInsert);
 
+    const userId = Number(result.insertId);
     return { id: userId };
   });
 }
@@ -931,7 +921,7 @@ export async function refreshToken(
 
   return {
     username: businessUser.username,
-    roles: authProfile.roles,
+    role: authProfile.role,
     permissions: authProfile.permissions,
     apiPermissions: authProfile.apiPermissions,
     homePath: authProfile.homePath,

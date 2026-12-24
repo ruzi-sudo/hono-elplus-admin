@@ -33,7 +33,8 @@ route.openapi(routes.listRoleOptions, async (c) => {
 
 route.openapi(routes.getRole, async (c) => {
   const { id } = c.req.valid("param");
-  const data = await roleService.getRoleById(id);
+  const user = getAuthenticatedUser(c);
+  const data = await roleService.getRoleById(id, user);
   return c.json({ data }, 200);
 });
 

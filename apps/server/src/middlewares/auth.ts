@@ -1,14 +1,9 @@
 import type { Context, Next } from "hono";
-import { and, asc, eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { getAuth } from "../auth";
 import { UnauthorizedException } from "../common/exception";
 import { getDb } from "../db";
-import {
-  sysOnlineUsers,
-  sysRoles,
-  sysUserRoles,
-  sysUsers,
-} from "../db/schema";
+import { sysOnlineUsers, sysRoles, sysUsers } from "../db/schema";
 import {
   getOnlineUserIdByAccessToken,
   getRevokedTokenReason,
@@ -20,7 +15,8 @@ import { resolveRevokedSessionMessage } from "../service/online-session";
 export interface AuthenticatedUser {
   userId: number;
   username: string;
-  roles: string[];
+  roleId: number | null;
+  roleCode: string | null;
   authUserId: string;
   sessionId: string;
 }
@@ -85,8 +81,14 @@ export async function authMiddleware(c: Context, next: Next) {
         id: sysUsers.id,
         username: sysUsers.username,
         status: sysUsers.status,
+        roleId: sysRoles.id,
+        roleCode: sysRoles.code,
       })
       .from(sysUsers)
+      .leftJoin(
+        sysRoles,
+        and(eq(sysUsers.roleId, sysRoles.id), eq(sysRoles.status, 1)),
+      )
       .where(eq(sysUsers.id, legacyUserId))
       .limit(1);
 
@@ -95,19 +97,11 @@ export async function authMiddleware(c: Context, next: Next) {
       throw new UnauthorizedException("Account does not exist or is disabled");
     }
 
-    const roleRows = await db
-      .select({ code: sysRoles.code })
-      .from(sysRoles)
-      .innerJoin(sysUserRoles, eq(sysRoles.id, sysUserRoles.roleId))
-      .where(
-        and(eq(sysUserRoles.userId, businessUser.id), eq(sysRoles.status, 1)),
-      )
-      .orderBy(asc(sysRoles.id));
-
     const user: AuthenticatedUser = {
       userId: businessUser.id,
       username: businessUser.username,
-      roles: roleRows.map((role) => role.code),
+      roleId: businessUser.roleId ?? null,
+      roleCode: businessUser.roleCode ?? null,
       authUserId: authSession.user.id,
       sessionId: authSession.session.id,
     };

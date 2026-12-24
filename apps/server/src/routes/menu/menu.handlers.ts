@@ -69,14 +69,14 @@ route.openapi(routes.deleteMenu, async (c) => {
 route.openapi(routes.listAsyncRoutes, async (c) => {
   const user = getAuthenticatedUser(c);
   const [routeData, authProfile] = await Promise.all([
-    menuService.getAsyncRoutesWithForbidden(user.roles),
+    menuService.getAsyncRoutesWithForbidden(user.roleCode),
     authService.loadUserAuthorizationProfile(user.userId),
   ]);
   return c.json(
     {
       data: {
         ...routeData,
-        roles: authProfile.roles,
+        role: authProfile.role,
         permissions: authProfile.permissions,
         apiPermissions: authProfile.apiPermissions,
         homePath: authProfile.homePath,

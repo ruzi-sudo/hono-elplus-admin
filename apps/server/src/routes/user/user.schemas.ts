@@ -68,11 +68,13 @@ export const CreateUserBodySchema = z.object({
     .max(1)
     .optional()
     .describe("Single-device login (0 disabled, 1 enabled)"),
-  roleIds: z
-    .array(z.number().int().positive())
-    .max(100)
+  roleId: z
+    .number()
+    .int()
+    .positive()
+    .nullable()
     .optional()
-    .describe("Assigned role IDs"),
+    .describe("Assigned role ID"),
   remark: z.string().max(255).optional().describe("Optional user note"),
 });
 
@@ -106,11 +108,13 @@ export const UpdateUserBodySchema = z.object({
     .max(1)
     .optional()
     .describe("Single-device login (0 disabled, 1 enabled)"),
-  roleIds: z
-    .array(z.number().int().positive())
-    .max(100)
+  roleId: z
+    .number()
+    .int()
+    .positive()
+    .nullable()
     .optional()
-    .describe("Updated assigned role IDs"),
+    .describe("Updated assigned role ID"),
   remark: z.string().max(255).optional().describe("Updated user note"),
 });
 
@@ -139,8 +143,9 @@ export const UserItemSchema = z.object({
     .number()
     .int()
     .describe("Single-device login (0 disabled, 1 enabled)"),
-  roleIds: z.array(z.number().int().positive()).describe("Assigned role IDs"),
-  roles: z.array(z.string()).describe("Assigned role codes"),
+  roleId: z.number().int().positive().nullable().describe("Assigned role ID"),
+  roleCode: z.string().describe("Assigned role code"),
+  roleName: z.string().describe("Assigned role display name"),
   remark: z.string().describe("Optional user note"),
   createdAt: z.string().describe("Creation ISO 8601 UTC timestamp"),
 });
@@ -149,6 +154,3 @@ export const ListUsersResponseSchema =
   createPaginatedResponseSchema(UserItemSchema);
 export const UserDetailResponseSchema = createDataResponseSchema(UserItemSchema);
 export const CreateUserResponseSchema = createDataResponseSchema(IdDataSchema);
-export const UserRoleIdsResponseSchema = createDataResponseSchema(
-  z.array(z.number().int().positive()),
-);

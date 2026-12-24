@@ -8,7 +8,7 @@ export interface UserManagementGuardInput {
   actorUserId: number;
   actorIsAdmin: boolean;
   targetUserId: number;
-  targetRoleCodes: readonly string[];
+  targetRoleCode: string | null;
   targetPageIds: readonly number[];
   actorPageIds: ReadonlySet<number>;
   targetApiPermissionIds: readonly number[];
@@ -24,7 +24,7 @@ export interface UserManagementGuardResult {
 export function evaluateUserManagementGuard(
   input: UserManagementGuardInput,
 ): UserManagementGuardResult {
-  const targetIsAdmin = input.targetRoleCodes.includes("admin");
+  const targetIsAdmin = input.targetRoleCode === "admin";
 
   if (input.action === "delete" && targetIsAdmin) {
     return {
@@ -103,4 +103,33 @@ export function evaluateUserManagementGuard(
   }
 
   return { allowed: true };
+}
+
+export function selectStrictlyLowerRoleIds(
+  roles: ReadonlyArray<{ id: number; code: string }>,
+  actorPageIds: ReadonlySet<number>,
+  actorApiPermissionIds: ReadonlySet<number>,
+  rolePageIdsByRole: ReadonlyMap<number, ReadonlyArray<number>>,
+  roleApiPermissionIdsByRole: ReadonlyMap<number, ReadonlyArray<number>>,
+): number[] {
+  return roles
+    .filter((role) => {
+      if (role.code === "admin") return false;
+      const rolePages = rolePageIdsByRole.get(role.id) ?? [];
+      if (rolePages.some((pageId) => !actorPageIds.has(pageId))) return false;
+      const roleApis = roleApiPermissionIdsByRole.get(role.id) ?? [];
+      if (roleApis.some((apiId) => !actorApiPermissionIds.has(apiId))) {
+        return false;
+      }
+      const rolePageSet = new Set(rolePages);
+      const roleApiSet = new Set(roleApis);
+      const actorHasStrictlyMorePages = [...actorPageIds].some(
+        (pageId) => !rolePageSet.has(pageId),
+      );
+      const actorHasStrictlyMoreApis = [...actorApiPermissionIds].some(
+        (apiId) => !roleApiSet.has(apiId),
+      );
+      return actorHasStrictlyMorePages || actorHasStrictlyMoreApis;
+    })
+    .map((role) => role.id);
 }

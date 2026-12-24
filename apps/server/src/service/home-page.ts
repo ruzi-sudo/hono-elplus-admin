@@ -14,7 +14,9 @@ export interface RoleHomeCandidate {
   homePageId: number | null;
 }
 
-export function isValidHomePagePath(path: string | null | undefined): path is string {
+export function isValidHomePagePath(
+  path: string | null | undefined,
+): path is string {
   if (typeof path !== "string") return false;
   const trimmed = path.trim();
   if (!trimmed || trimmed !== path) return false;
@@ -57,30 +59,17 @@ export function isReachableHomePage(
 }
 
 export function resolveUserHomePath(
-  roles: readonly RoleHomeCandidate[],
+  role: RoleHomeCandidate | null | undefined,
   allPages: readonly HomePageCandidate[],
-  rolePageGrants: readonly { roleId: number; pageId: number }[],
+  grantedPageIds: ReadonlySet<number> | readonly number[],
 ): string {
-  const pageMap = new Map(allPages.map((page) => [page.id, page]));
-  const grantMap = new Map<number, Set<number>>();
-  for (const grant of rolePageGrants) {
-    let pageIds = grantMap.get(grant.roleId);
-    if (!pageIds) {
-      pageIds = new Set<number>();
-      grantMap.set(grant.roleId, pageIds);
-    }
-    pageIds.add(grant.pageId);
-  }
-
-  for (const role of roles) {
-    if (!role.homePageId) continue;
-    const isAdmin = role.code === "admin";
-    const hasGrant = isAdmin || Boolean(grantMap.get(role.roleId)?.has(role.homePageId));
-    if (!hasGrant) continue;
-    if (!isReachableHomePage(role.homePageId, allPages)) continue;
-    const page = pageMap.get(role.homePageId);
-    if (page?.path) return page.path;
-  }
-
-  return "";
+  if (!role || !role.homePageId) return "";
+  const isAdmin = role.code === "admin";
+  const grantedSet =
+    grantedPageIds instanceof Set ? grantedPageIds : new Set(grantedPageIds);
+  const hasGrant = isAdmin || grantedSet.has(role.homePageId);
+  if (!hasGrant) return "";
+  if (!isReachableHomePage(role.homePageId, allPages)) return "";
+  const page = allPages.find((item) => item.id === role.homePageId);
+  return page?.path || "";
 }

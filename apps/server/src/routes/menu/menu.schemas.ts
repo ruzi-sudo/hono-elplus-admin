@@ -201,7 +201,7 @@ export const AsyncRoutesDataSchema = z.object({
   forbiddenPaths: z
     .array(z.string())
     .describe("Active page paths denied to current user"),
-  roles: z.array(z.string()).describe("Current active role codes"),
+  role: z.string().describe("Current active role code"),
   permissions: z.array(z.string()).describe("Current button permissions"),
   apiPermissions: z.array(z.string()).describe("Current API permission codes"),
   homePath: z.string().describe("Resolved role landing route"),

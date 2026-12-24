@@ -49,7 +49,7 @@ export const RefreshTokenBodySchema = z.object({
 
 export const SessionDataSchema = z.object({
   username: z.string().describe("Authenticated username"),
-  roles: z.array(z.string()).describe("Assigned role codes"),
+  role: z.string().describe("Assigned role code"),
   permissions: z.array(z.string()).describe("Granted button permissions"),
   apiPermissions: z.array(z.string()).describe("Granted API permission codes"),
   homePath: z.string().describe("Default role landing route"),
@@ -60,7 +60,7 @@ export const SessionDataSchema = z.object({
 
 export const RefreshTokenDataSchema = z.object({
   username: z.string().describe("Authenticated username"),
-  roles: z.array(z.string()).describe("Current active role codes"),
+  role: z.string().describe("Current active role code"),
   permissions: z.array(z.string()).describe("Current button permissions"),
   apiPermissions: z.array(z.string()).describe("Current API permission codes"),
   homePath: z.string().describe("Resolved role landing route"),

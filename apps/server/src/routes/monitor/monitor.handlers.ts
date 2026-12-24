@@ -14,12 +14,16 @@ export const route = new OpenAPIHono({
 
 route.openapi(routes.listOnlineUsers, async (c) => {
   const query = c.req.valid("query");
-  const { items, pagination } = await monitorService.listOnlineUsers({
-    username: query.username,
-    sort: query.sort,
-    page: query.page,
-    limit: query.limit,
-  });
+  const user = getAuthenticatedUser(c);
+  const { items, pagination } = await monitorService.listOnlineUsers(
+    {
+      username: query.username,
+      sort: query.sort,
+      page: query.page,
+      limit: query.limit,
+    },
+    user,
+  );
   return c.json({ data: items, pagination }, 200);
 });
 

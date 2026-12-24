@@ -22,6 +22,7 @@ import {
   sysOnlineUsers,
   sysSystemLogDetails,
   sysSystemLogs,
+  sysUsers,
 } from "../db/schema";
 import type { AuthenticatedUser } from "../middlewares/auth";
 import { assertSystemAdmin, isSystemAdmin } from "../middlewares/rbac";
@@ -37,7 +38,10 @@ import {
 } from "@hono-elplus-admin/redis";
 import { parseSort } from "./list-sort";
 import { selectStaleOnlineUserIds } from "./online-session";
-import { assertCanManageUser } from "./user.service";
+import {
+  assertCanManageUser,
+  buildNonAdminVisibleUserCondition,
+} from "./user.service";
 
 export async function pruneExpiredOnlineUsers(): Promise<{
   removedOnlineUsers: number;
@@ -95,39 +99,83 @@ export async function pruneExpiredOnlineUsers(): Promise<{
   return { removedOnlineUsers };
 }
 
-export async function listOnlineUsers(params: {
-  username?: string;
-  page: number;
-  limit: number;
-  sort?: string;
-}) {
+export async function listOnlineUsers(
+  params: {
+    username?: string;
+    page: number;
+    limit: number;
+    sort?: string;
+  },
+  actor?: AuthenticatedUser,
+) {
   await pruneExpiredOnlineUsers().catch(() => {});
   const db = await getDb();
   const { page, limit } = params;
+  const restrictScope = Boolean(actor && !isSystemAdmin(actor));
 
-  const whereClause = params.username
-    ? like(sysOnlineUsers.username, `%${params.username}%`)
-    : undefined;
+  const conditions: SQL[] = [];
+  if (params.username) {
+    conditions.push(like(sysOnlineUsers.username, `%${params.username}%`));
+  }
+  if (restrictScope && actor) {
+    conditions.push(await buildNonAdminVisibleUserCondition(db, actor));
+  }
+  const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
 
-  const [{ count: total }] = await db
-    .select({ count: count() })
-    .from(sysOnlineUsers)
-    .where(whereClause);
+  const [{ count: total }] = restrictScope
+    ? await db
+        .select({ count: count() })
+        .from(sysOnlineUsers)
+        .innerJoin(sysUsers, eq(sysOnlineUsers.userId, sysUsers.id))
+        .where(whereClause)
+    : await db
+        .select({ count: count() })
+        .from(sysOnlineUsers)
+        .where(whereClause);
 
   const offset = (page - 1) * limit;
   const sort = parseSort(params.sort, ["loginTime"], "loginTime");
-  const rows = await db
-    .select()
-    .from(sysOnlineUsers)
-    .where(whereClause)
-    .orderBy(
-      sort.direction === "asc"
-        ? asc(sysOnlineUsers.loginTime)
-        : desc(sysOnlineUsers.loginTime),
-      sort.direction === "asc" ? asc(sysOnlineUsers.id) : desc(sysOnlineUsers.id),
-    )
-    .limit(limit)
-    .offset(offset);
+  const orderByClauses = [
+    sort.direction === "asc"
+      ? asc(sysOnlineUsers.loginTime)
+      : desc(sysOnlineUsers.loginTime),
+    sort.direction === "asc" ? asc(sysOnlineUsers.id) : desc(sysOnlineUsers.id),
+  ];
+
+  const rows = restrictScope
+    ? await db
+        .select({
+          id: sysOnlineUsers.id,
+          userId: sysOnlineUsers.userId,
+          username: sysOnlineUsers.username,
+          ip: sysOnlineUsers.ip,
+          address: sysOnlineUsers.address,
+          system: sysOnlineUsers.system,
+          browser: sysOnlineUsers.browser,
+          loginTime: sysOnlineUsers.loginTime,
+        })
+        .from(sysOnlineUsers)
+        .innerJoin(sysUsers, eq(sysOnlineUsers.userId, sysUsers.id))
+        .where(whereClause)
+        .orderBy(...orderByClauses)
+        .limit(limit)
+        .offset(offset)
+    : await db
+        .select({
+          id: sysOnlineUsers.id,
+          userId: sysOnlineUsers.userId,
+          username: sysOnlineUsers.username,
+          ip: sysOnlineUsers.ip,
+          address: sysOnlineUsers.address,
+          system: sysOnlineUsers.system,
+          browser: sysOnlineUsers.browser,
+          loginTime: sysOnlineUsers.loginTime,
+        })
+        .from(sysOnlineUsers)
+        .where(whereClause)
+        .orderBy(...orderByClauses)
+        .limit(limit)
+        .offset(offset);
 
   const items = rows.map((r) => ({
     id: r.id,

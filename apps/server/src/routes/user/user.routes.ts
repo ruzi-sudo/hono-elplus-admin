@@ -18,7 +18,6 @@ import {
   UpdateUserBodySchema,
   UserDetailResponseSchema,
   UserIdParamSchema,
-  UserRoleIdsResponseSchema,
 } from "./user.schemas";
 
 export const listUsers = createRoute({
@@ -164,26 +163,6 @@ export const resetUserPassword = createRoute({
   responses: {
     204: { description: "User password reset" },
     400: BadRequestResponse,
-    401: UnauthorizedResponse,
-    403: ForbiddenResponse,
-    404: NotFoundResponse,
-    422: ValidationErrorResponse,
-    500: InternalErrorResponse,
-  },
-});
-
-export const listUserRoleIds = createRoute({
-  method: "get",
-  path: "/users/{id}/roles",
-  tags: ["users"],
-  request: {
-    params: UserIdParamSchema,
-  },
-  responses: {
-    200: {
-      description: "Assigned role IDs for user",
-      content: { "application/json": { schema: UserRoleIdsResponseSchema } },
-    },
     401: UnauthorizedResponse,
     403: ForbiddenResponse,
     404: NotFoundResponse,
