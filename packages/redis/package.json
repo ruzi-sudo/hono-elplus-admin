@@ -15,7 +15,7 @@
   "scripts": {
     "build": "tsc",
     "typecheck": "tsc --noEmit --skipLibCheck",
-    "test": "pnpm build && node --experimental-strip-types --test tests/*.test.ts",
+    "test": "bun run build && node --experimental-strip-types --test tests/*.test.ts",
     "clean": "rimraf dist"
   },
   "dependencies": {

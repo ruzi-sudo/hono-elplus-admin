@@ -6,7 +6,7 @@ import type { TableColumns } from "@pureadmin/table";
  */
 declare global {
   /**
-   * 平台的名称、版本、运行所需的`node`和`pnpm`版本、依赖、最后构建时间的类型提示
+   * 平台的名称、版本、运行所需的`node`和`bun`版本、依赖、最后构建时间的类型提示
    */
   const __APP_INFO__: {
     pkg: {
@@ -14,7 +14,7 @@ declare global {
       version: string;
       engines: {
         node: string;
-        pnpm: string;
+        bun: string;
       };
       dependencies: Recordable<string>;
       devDependencies: Recordable<string>;
