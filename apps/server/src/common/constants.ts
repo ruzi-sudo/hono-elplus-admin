@@ -19,8 +19,15 @@ export const ONLINE_SWEEP_INTERVAL_MS = 60_000;
 export const API_BASE_PATH = "/api/v1";
 /** OpenAPI / Scalar 接口文档标题 */
 export const API_DOC_TITLE = "PureAdmin API";
+/** OpenAPI / Scalar 接口文档后缀 */
+export const API_DOC_SUFFIX = "接口文档";
 /** OpenAPI / Scalar 接口文档版本号 */
 export const API_DOC_VERSION = "7.0.0";
+/** Scalar 文档唯一 slug（用于隔离浏览器本地 persistAuth 存储） */
+export const API_DOC_SLUG = "pureadmin-api";
+/** Scalar 前端独立包固定版本 CDN 地址（避免加载浮动 latest 版本；可通过环境变量 SCALAR_CDN_URL 替换为自托管地址） */
+export const DEFAULT_SCALAR_CDN_URL =
+  "https://cdn.jsdelivr.net/npm/@scalar/api-reference@1.89.0";
 /** 生产环境 HSTS 响应头配置（1 年，包含子域） */
 export const HSTS_MAX_AGE_HEADER = "max-age=31536000; includeSubDomains";
 
@@ -100,6 +107,21 @@ export const DOCS_SESSION_COOKIE_NAME = "pureadmin_docs_session";
 export const DOCS_SESSION_TTL_SECONDS = 8 * 60 * 60;
 /** 接口文档路由与 Cookie 生效前缀 */
 export const DOCS_COOKIE_PATH = `${API_BASE_PATH}/docs`;
+/** OpenAPI Bearer 鉴权方案名称 */
+export const BEARER_SECURITY_SCHEME_NAME = "BearerAuth";
+/** 公开给 AI Agent 的 llms.txt 文本入口（标准入口与兼容别名） */
+export const LLMS_PUBLIC_PATHS = [
+  `${DOCS_COOKIE_PATH}/llms.txt`,
+  `${DOCS_COOKIE_PATH}/llm.txt`,
+  `${API_BASE_PATH}/llms.txt`,
+] as const;
+/** 请求日志中间件跳过的只读文档路径集合 */
+export const LOG_SKIP_DOC_PATHS: ReadonlySet<string> = new Set([
+  DOCS_COOKIE_PATH,
+  `${DOCS_COOKIE_PATH}/`,
+  `${DOCS_COOKIE_PATH}/openapi.json`,
+  ...LLMS_PUBLIC_PATHS,
+]);
 
 // ============================================================
 // 四、接口限流策略（时间窗口内允许的最大请求次数）
