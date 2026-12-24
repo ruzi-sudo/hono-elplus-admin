@@ -15,7 +15,7 @@
   "scripts": {
     "build": "tsc",
     "typecheck": "tsc --noEmit --skipLibCheck",
-    "test": "pnpm build && node --experimental-strip-types --test tests/*.test.ts",
+    "test": "pnpm build && node --experimental-strip-types --test \"../../test/packages/redis/**/*.test.ts\"",
     "clean": "rimraf dist"
   },
   "dependencies": {
