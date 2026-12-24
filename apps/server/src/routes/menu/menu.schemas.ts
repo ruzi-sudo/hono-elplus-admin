@@ -137,6 +137,23 @@ export const UpdateMenuBodySchema = CreateMenuBodySchema.omit({
       .describe("Menu type (0 menu, 1 button)"),
   });
 
+export const ReorderMenusBodySchema = z.object({
+  parentId: z.coerce
+    .number()
+    .int()
+    .min(0)
+    .describe("Parent menu ID (0 for root)"),
+  orderedIds: z
+    .array(z.number().int().positive())
+    .min(1)
+    .max(500)
+    .refine(
+      (ids) => new Set(ids).size === ids.length,
+      "Menu IDs must not contain duplicates",
+    )
+    .describe("Ordered sibling menu IDs"),
+});
+
 export const MenuItemSchema = z.object({
   id: z.number().int().positive().describe("Menu ID"),
   parentId: z.number().int().min(0).describe("Parent menu ID"),

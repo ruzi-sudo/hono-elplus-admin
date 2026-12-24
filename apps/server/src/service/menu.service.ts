@@ -1,4 +1,4 @@
-import { eq, and, ne, inArray, asc } from "drizzle-orm";
+import { eq, and, or, isNull, ne, inArray, asc } from "drizzle-orm";
 import {
   BadRequestException,
   ConflictException,
@@ -65,7 +65,12 @@ export async function listAllMenus() {
   const rows = await db
     .select()
     .from(sysPages)
-    .orderBy(asc(sysPages.parentId), asc(sysPages.rank), asc(sysPages.id));
+    .orderBy(
+      asc(sysPages.parentId),
+      asc(sysPages.menuType),
+      asc(sysPages.rank),
+      asc(sysPages.id),
+    );
   return rows.map(mapPage);
 }
 
@@ -96,7 +101,12 @@ export async function getRoleMenuTree(user?: AuthenticatedUser) {
       status: sysPages.status,
     })
     .from(sysPages)
-    .orderBy(asc(sysPages.parentId), asc(sysPages.id));
+    .orderBy(
+      asc(sysPages.parentId),
+      asc(sysPages.menuType),
+      asc(sysPages.rank),
+      asc(sysPages.id),
+    );
 
   let assignableIds: Set<number> | null = null;
   if (user && !isSystemAdmin(user)) {
@@ -243,20 +253,28 @@ function collectPageIdsWithAncestors(
   return includeIds;
 }
 
-function buildRouterTree(pages: (typeof sysPages.$inferSelect)[]) {
-  const filteredPages = pages.filter((p) => p.path !== "/" && p.menuType !== 1);
-  const layoutId = pages.find((p) => p.path === "/")?.id;
+export function buildRouterTree(
+  pages: ReadonlyArray<typeof sysPages.$inferSelect>,
+) {
+  const activeMenuPages = pages.filter((p) => p.menuType !== 1);
+  const layoutPage = activeMenuPages.find((p) => p.path === "/");
+  const layoutId = layoutPage?.id;
 
-  const layoutPage = pages.find((p) => p.path === "/");
   const childrenMap = new Map<number, (typeof sysPages.$inferSelect)[]>();
-  for (const page of filteredPages) {
+  for (const page of activeMenuPages) {
+    if (page.path === "/") continue;
     const parentId = page.parentId ?? 0;
     if (!childrenMap.has(parentId)) childrenMap.set(parentId, []);
     childrenMap.get(parentId)!.push(page);
   }
 
-  const toRoute = (page: typeof sysPages.$inferSelect) => {
-    const children = (childrenMap.get(page.id) || []).map(toRoute);
+  const toRoute = (
+    page: typeof sysPages.$inferSelect,
+    topLevelRank?: number,
+  ) => {
+    const children = (childrenMap.get(page.id) || []).map((child) =>
+      toRoute(child),
+    );
     return {
       path: page.path || "",
       name: page.name || undefined,
@@ -265,7 +283,7 @@ function buildRouterTree(pages: (typeof sysPages.$inferSelect)[]) {
       meta: {
         icon: page.icon || layoutPage?.icon || undefined,
         title: page.title,
-        rank: page.rank ?? undefined,
+        rank: topLevelRank ?? (page.rank ?? undefined),
         showLink: page.showLink !== 0,
         keepAlive: page.keepAlive === 1,
         hiddenTag: page.hiddenTag === 1,
@@ -276,18 +294,32 @@ function buildRouterTree(pages: (typeof sysPages.$inferSelect)[]) {
     };
   };
 
-  const topLevelParentIds = layoutId ? [layoutId, 0] : [0];
+  const rootEntries = activeMenuPages.filter((p) => (p.parentId ?? 0) === 0);
+  const orderedTopPages: (typeof sysPages.$inferSelect)[] = [];
   const seenIds = new Set<number>();
-  const routes: Array<ReturnType<typeof toRoute>> = [];
-  for (const parentId of topLevelParentIds) {
-    for (const page of childrenMap.get(parentId) || []) {
-      if (seenIds.has(page.id)) continue;
-      seenIds.add(page.id);
-      routes.push(toRoute(page));
+  const pushPage = (page: typeof sysPages.$inferSelect) => {
+    if (seenIds.has(page.id)) return;
+    seenIds.add(page.id);
+    orderedTopPages.push(page);
+  };
+
+  for (const entry of rootEntries) {
+    if (entry.path === "/") {
+      for (const child of childrenMap.get(entry.id) || []) {
+        pushPage(child);
+      }
+      continue;
+    }
+    pushPage(entry);
+  }
+
+  if (layoutId) {
+    for (const child of childrenMap.get(layoutId) || []) {
+      pushPage(child);
     }
   }
 
-  return routes;
+  return orderedTopPages.map((page, index) => toRoute(page, index));
 }
 
 function normalizeOptionalString(value: unknown): string | null {
@@ -626,6 +658,110 @@ export async function updateMenu(
   });
 
   return getMenuById(params.id);
+}
+
+export function computeSiblingMenuRank(parentId: number, index: number): number {
+  return parentId === 0 ? index : index + 1;
+}
+
+export function validateSiblingMenuReorder(
+  parentId: number,
+  orderedIds: readonly number[],
+  requestedRows: ReadonlyArray<{
+    id: number;
+    parentId: number | null;
+    menuType: number | null;
+  }>,
+  allParentMenuRows: ReadonlyArray<{ id: number }>,
+): Array<{ id: number; rank: number }> {
+  const uniqueIds = new Set(orderedIds);
+  if (orderedIds.length === 0 || uniqueIds.size !== orderedIds.length) {
+    throw new BadRequestException(
+      "Ordered menu IDs must be non-empty and unique",
+    );
+  }
+
+  const rowMap = new Map(requestedRows.map((row) => [row.id, row]));
+  for (const id of orderedIds) {
+    const row = rowMap.get(id);
+    if (!row) {
+      throw new NotFoundException("One or more menus were not found");
+    }
+    if ((row.menuType ?? 0) === 1) {
+      throw new BadRequestException("Button-type menus cannot be reordered");
+    }
+    if ((row.parentId ?? 0) !== parentId) {
+      throw new BadRequestException(
+        "Menus can only be reordered within the same parent",
+      );
+    }
+  }
+
+  const siblingIdSet = new Set(allParentMenuRows.map((row) => row.id));
+  if (
+    siblingIdSet.size !== orderedIds.length ||
+    orderedIds.some((id) => !siblingIdSet.has(id))
+  ) {
+    throw new ConflictException(
+      "Menu list changed, please refresh and try again",
+    );
+  }
+
+  return orderedIds.map((id, index) => ({
+    id,
+    rank: computeSiblingMenuRank(parentId, index),
+  }));
+}
+
+export async function reorderMenus(
+  parentId: number,
+  orderedIds: number[],
+  actor?: AuthenticatedUser,
+) {
+  if (actor) {
+    assertSystemAdmin(actor);
+  }
+  const db = await getDb();
+  await db.transaction(async (tx) => {
+    const [requestedRows, siblingMenuRows] = await Promise.all([
+      tx
+        .select({
+          id: sysPages.id,
+          parentId: sysPages.parentId,
+          menuType: sysPages.menuType,
+        })
+        .from(sysPages)
+        .where(inArray(sysPages.id, orderedIds))
+        .for("update"),
+      tx
+        .select({ id: sysPages.id })
+        .from(sysPages)
+        .where(
+          and(
+            parentId === 0
+              ? or(eq(sysPages.parentId, 0), isNull(sysPages.parentId))
+              : eq(sysPages.parentId, parentId),
+            or(eq(sysPages.menuType, 0), isNull(sysPages.menuType)),
+          ),
+        )
+        .for("update"),
+    ]);
+
+    const updates = validateSiblingMenuReorder(
+      parentId,
+      orderedIds,
+      requestedRows,
+      siblingMenuRows,
+    );
+
+    const now = new Date();
+    for (const item of updates) {
+      await tx
+        .update(sysPages)
+        .set({ rank: item.rank, updatedAt: now })
+        .where(eq(sysPages.id, item.id));
+    }
+  });
 }
 
 export async function deleteMenu(id: number, actor?: AuthenticatedUser) {

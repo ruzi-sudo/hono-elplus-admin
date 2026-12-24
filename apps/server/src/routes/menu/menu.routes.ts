@@ -16,6 +16,7 @@ import {
   ListMenusResponseSchema,
   MenuDetailResponseSchema,
   MenuIdParamSchema,
+  ReorderMenusBodySchema,
   UpdateMenuBodySchema,
 } from "./menu.schemas";
 
@@ -47,6 +48,28 @@ export const listMenuOptions = createRoute({
     },
     401: UnauthorizedResponse,
     403: ForbiddenResponse,
+    500: InternalErrorResponse,
+  },
+});
+
+export const reorderMenus = createRoute({
+  method: "put",
+  path: "/menus/order",
+  tags: ["menus"],
+  request: {
+    body: {
+      required: true,
+      content: { "application/json": { schema: ReorderMenusBodySchema } },
+    },
+  },
+  responses: {
+    204: { description: "Menu order updated" },
+    400: BadRequestResponse,
+    401: UnauthorizedResponse,
+    403: ForbiddenResponse,
+    404: NotFoundResponse,
+    409: ConflictResponse,
+    422: ValidationErrorResponse,
     500: InternalErrorResponse,
   },
 });

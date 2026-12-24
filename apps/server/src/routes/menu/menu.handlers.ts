@@ -18,12 +18,21 @@ route.openapi(routes.listMenus, async (c) => {
   return c.json({ data }, 200);
 });
 
-// Register static sub-path before /menus/{id}
+// Register static sub-paths before /menus/{id}
 route.openapi(routes.listMenuOptions, async (c) => {
   const user = getAuthenticatedUser(c);
   await assertButtonPermission(user, "system-role:configure-permission");
   const data = await menuService.getRoleMenuTree(user);
   return c.json({ data }, 200);
+});
+
+route.openapi(routes.reorderMenus, async (c) => {
+  const body = c.req.valid("json");
+  const user = getAuthenticatedUser(c);
+  assertSystemAdmin(user);
+  await assertButtonPermission(user, "system-menu:edit");
+  await menuService.reorderMenus(body.parentId, body.orderedIds, user);
+  return c.body(null, 204);
 });
 
 route.openapi(routes.getMenu, async (c) => {

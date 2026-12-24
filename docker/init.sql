@@ -319,6 +319,7 @@ VALUES
 ('api:menu:detail', '查询菜单详情', '菜单管理', 'GET', '/menus/:id', 15),
 ('api:menu:create', '创建菜单', '菜单管理', 'POST', '/menus', 20),
 ('api:menu:update', '修改菜单', '菜单管理', 'PATCH', '/menus/:id', 30),
+('api:menu:reorder', '排序菜单', '菜单管理', 'PUT', '/menus/order', 35),
 ('api:menu:delete', '删除菜单', '菜单管理', 'DELETE', '/menus/:id', 40),
 ('api:menu:get-routes', '查询动态路由', '菜单管理', 'GET', '/routes', 50),
 ('api:monitor:online-list', '查询在线用户', '在线用户', 'GET', '/online-users', 10),
