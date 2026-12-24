@@ -6,6 +6,7 @@ import {
 } from "node:crypto";
 import type { Context } from "hono";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
+import { isHttpsRequest } from "./csrf";
 
 export const DOCS_SESSION_COOKIE_NAME = "pureadmin_docs_session";
 export const DOCS_SESSION_TTL_SECONDS = 8 * 60 * 60;
@@ -125,14 +126,16 @@ export function isDocsRequestAuthenticated(
   return verifyBasicAuthHeader(c.req.header("Authorization"), config);
 }
 
-function isHttpsRequest(c: Context): boolean {
-  const proto = c.req.header("x-forwarded-proto")?.split(",")[0]?.trim();
-  if (proto) return proto.toLowerCase() === "https";
-  try {
-    return new URL(c.req.url).protocol === "https:";
-  } catch {
-    return false;
-  }
+function buildDocsCookieOptions(
+  c: Context,
+  env: NodeJS.ProcessEnv = process.env,
+) {
+  return {
+    httpOnly: true,
+    sameSite: "Lax" as const,
+    secure: isHttpsRequest(c, env) || env.NODE_ENV === "production",
+    path: DOCS_COOKIE_PATH,
+  };
 }
 
 export function setDocsSessionCookie(
@@ -142,18 +145,16 @@ export function setDocsSessionCookie(
 ): void {
   const token = createDocsSessionToken(config, env);
   setCookie(c, DOCS_SESSION_COOKIE_NAME, token, {
-    httpOnly: true,
-    sameSite: "Lax",
-    secure: isHttpsRequest(c) || env.NODE_ENV === "production",
-    path: DOCS_COOKIE_PATH,
+    ...buildDocsCookieOptions(c, env),
     maxAge: DOCS_SESSION_TTL_SECONDS,
   });
 }
 
-export function clearDocsSessionCookie(c: Context): void {
-  deleteCookie(c, DOCS_SESSION_COOKIE_NAME, {
-    path: DOCS_COOKIE_PATH,
-  });
+export function clearDocsSessionCookie(
+  c: Context,
+  env: NodeJS.ProcessEnv = process.env,
+): void {
+  deleteCookie(c, DOCS_SESSION_COOKIE_NAME, buildDocsCookieOptions(c, env));
 }
 
 function escapeHtml(value: string): string {

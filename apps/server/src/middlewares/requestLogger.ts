@@ -50,6 +50,10 @@ export function redactSensitiveData(value: unknown): unknown {
   );
 }
 
+export function sanitizeLogText(value: string): string {
+  return value.replace(/[\r\n\u0000-\u001f\u007f]+/g, " ").trim();
+}
+
 export function truncateForLog(text: string, maxChars = MAX_LOGGED_BODY_CHARS): string {
   if (text.length <= maxChars) return text;
   return `${text.slice(0, maxChars)}...(truncated, total ${text.length} chars)`;
@@ -196,7 +200,9 @@ export async function requestLoggerMiddleware(c: Context, next: Next) {
     await next();
   } catch (error) {
     const duration = Date.now() - start;
-    const message = error instanceof Error ? error.message : String(error);
+    const message = sanitizeLogText(
+      error instanceof Error ? error.message : String(error),
+    );
     console.error(
       `${formatLocalTimestamp()} [ERROR]: [${requestId} ${method} ${pathname}]<-[耗时:${duration}ms 异常:${message}]`,
     );

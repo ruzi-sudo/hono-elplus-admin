@@ -1,4 +1,5 @@
 import type { Context } from "hono";
+import { resolveTrustedProxyHops } from "../service/ip.service";
 import { ForbiddenException } from "./exception";
 
 const DEFAULT_DEV_CORS_ORIGINS = [
@@ -30,6 +31,39 @@ function parseHeaderOrigin(value: string | undefined): string | null {
   }
 }
 
+export function resolveForwardedProto(
+  forwardedProtoHeader: string | undefined,
+  trustedHops: number,
+): "http" | "https" | undefined {
+  if (!forwardedProtoHeader || trustedHops <= 0) return undefined;
+  const protos = forwardedProtoHeader
+    .split(",")
+    .map((item) => item.trim().toLowerCase())
+    .filter((item): item is "http" | "https" => item === "http" || item === "https");
+  if (protos.length === 0) return undefined;
+  const targetIndex = Math.max(0, protos.length - trustedHops);
+  return protos[targetIndex];
+}
+
+export function isHttpsRequest(
+  c: Context,
+  env: NodeJS.ProcessEnv = process.env,
+): boolean {
+  const trustedHops = resolveTrustedProxyHops(env);
+  const forwardedProto = resolveForwardedProto(
+    c.req.header("x-forwarded-proto"),
+    trustedHops,
+  );
+  if (forwardedProto) {
+    return forwardedProto === "https";
+  }
+  try {
+    return new URL(c.req.url).protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
 function collectAllowedRequestOrigins(
   c: Context,
   extraAllowedOrigins: readonly string[] = [],
@@ -44,20 +78,7 @@ function collectAllowedRequestOrigins(
 
   const host = c.req.header("host")?.trim();
   if (host) {
-    const trustedProxy = env.TRUST_PROXY === "true";
-    const forwardedProto = trustedProxy
-      ? c.req.header("x-forwarded-proto")?.split(",")[0]?.trim().toLowerCase()
-      : undefined;
-    const scheme =
-      forwardedProto === "https" || forwardedProto === "http"
-        ? forwardedProto
-        : (() => {
-            try {
-              return new URL(c.req.url).protocol.replace(":", "");
-            } catch {
-              return "http";
-            }
-          })();
+    const scheme = isHttpsRequest(c, env) ? "https" : "http";
     try {
       origins.add(new URL(`${scheme}://${host}`).origin);
     } catch {

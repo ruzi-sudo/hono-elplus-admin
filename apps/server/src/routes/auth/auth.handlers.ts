@@ -8,6 +8,7 @@ import {
 import { getAuth } from "../../auth";
 import {
   assertValidCookieRequest,
+  isHttpsRequest,
   resolveCorsOrigins,
 } from "../../common/csrf";
 import {
@@ -43,30 +44,38 @@ export function isPublicRegistrationAllowed(
   return env.ALLOW_PUBLIC_REGISTRATION !== "false";
 }
 
-function isHttpsRequest(c: Context): boolean {
-  const proto = c.req.header("x-forwarded-proto")?.split(",")[0]?.trim();
-  if (proto) return proto.toLowerCase() === "https";
-  try {
-    return new URL(c.req.url).protocol === "https:";
-  } catch {
-    return false;
-  }
+function buildRefreshTokenCookieOptions(
+  c: Context,
+  env: NodeJS.ProcessEnv = process.env,
+) {
+  return {
+    httpOnly: true,
+    sameSite: "Strict" as const,
+    secure: isHttpsRequest(c, env) || env.NODE_ENV === "production",
+    path: REFRESH_TOKEN_COOKIE_PATH,
+  };
 }
 
-function setRefreshTokenCookie(c: Context, refreshToken: string): void {
+export function setRefreshTokenCookie(
+  c: Context,
+  refreshToken: string,
+  env: NodeJS.ProcessEnv = process.env,
+): void {
   setCookie(c, REFRESH_TOKEN_COOKIE_NAME, refreshToken, {
-    httpOnly: true,
-    sameSite: "Strict",
-    secure: isHttpsRequest(c) || process.env.NODE_ENV === "production",
-    path: REFRESH_TOKEN_COOKIE_PATH,
+    ...buildRefreshTokenCookieOptions(c, env),
     maxAge: getRefreshTokenTtlSeconds(),
   });
 }
 
-function clearRefreshTokenCookie(c: Context): void {
-  deleteCookie(c, REFRESH_TOKEN_COOKIE_NAME, {
-    path: REFRESH_TOKEN_COOKIE_PATH,
-  });
+export function clearRefreshTokenCookie(
+  c: Context,
+  env: NodeJS.ProcessEnv = process.env,
+): void {
+  deleteCookie(
+    c,
+    REFRESH_TOKEN_COOKIE_NAME,
+    buildRefreshTokenCookieOptions(c, env),
+  );
 }
 
 export const route = new OpenAPIHono({

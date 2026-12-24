@@ -44,9 +44,13 @@ export const errorHandler: ErrorHandler = (
     );
   }
 
-  console.error(
-    `[Error] ${err?.name || "Error"}: ${err?.message || "Unknown error"}`,
-  );
+  const safeName = (err?.name || "Error")
+    .replace(/[\r\n\u0000-\u001f\u007f]+/g, " ")
+    .trim();
+  const safeMessage = (err?.message || "Unknown error")
+    .replace(/[\r\n\u0000-\u001f\u007f]+/g, " ")
+    .trim();
+  console.error(`[Error] ${safeName}: ${safeMessage}`);
 
   return c.json(
     {
