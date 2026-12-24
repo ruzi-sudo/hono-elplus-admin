@@ -9,6 +9,7 @@
     "start": "bun --no-env-file dist/bootstrap.js",
     "test": "node --import tsx --test \"../../test/server/**/*.test.ts\"",
     "typecheck": "tsc --noEmit --skipLibCheck",
+    "lint": "oxlint --config ../../.oxlintrc.json src drizzle.config.ts",
     "db:check": "drizzle-kit check --config=drizzle.config.ts",
     "db:generate": "drizzle-kit generate --config=drizzle.config.ts",
     "db:migrate": "drizzle-kit migrate --config=drizzle.config.ts",

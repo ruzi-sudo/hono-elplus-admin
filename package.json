@@ -23,13 +23,14 @@
     "db:push:dev": "bun --filter @hono-elplus-admin/server db:push",
     "db:introspect:dev": "bun --filter @hono-elplus-admin/server db:introspect",
     "db:studio:dev": "bun --filter @hono-elplus-admin/server db:studio",
-    "lint": "turbo run lint",
+    "lint": "bun run lint:oxlint && turbo run lint",
+    "lint:oxlint": "oxlint --config .oxlintrc.json .",
+    "lint:format": "oxfmt --check .",
     "lint:eslint": "turbo run lint:eslint",
-    "lint:prettier": "turbo run lint:prettier",
     "lint:stylelint": "turbo run lint:stylelint",
     "clean": "turbo run clean",
     "clean:cache": "rimraf bun.lock && rimraf node_modules && bun pm cache rm && bun install",
-    "format": "prettier --write \"**/*.{js,ts,json,tsx,css,scss,vue,html,md}\"",
+    "format": "oxfmt --write .",
     "preinstall": "node -e \"if (!/^bun\\//.test(process.env.npm_config_user_agent || '')) { console.error('Use bun install in this repository.'); process.exit(1); }\""
   },
   "engines": {
@@ -39,6 +40,8 @@
   "license": "MIT",
   "description": "AI Customer Service Admin Dashboard - Monorepo",
   "devDependencies": {
+    "oxfmt": "^0.84.0",
+    "oxlint": "^1.99.0",
     "tsx": "^4.7.0",
     "turbo": "^2.5.0"
   },

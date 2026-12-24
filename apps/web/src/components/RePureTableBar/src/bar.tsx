@@ -206,9 +206,10 @@ export default defineComponent({
     const rowDrop = (event: { preventDefault: () => void }) => {
       event.preventDefault();
       nextTick(() => {
-        const wrapper: HTMLElement = (
-          instance?.proxy?.$refs[`GroupRef${unref(props.tableKey)}`] as any
-        ).$el.firstElementChild;
+        const wrapper = (
+          instance?.proxy?.$refs?.[`GroupRef${unref(props.tableKey)}`] as any
+        )?.$el?.firstElementChild as HTMLElement | undefined;
+        if (!wrapper) return;
         Sortable.create(wrapper, {
           animation: 300,
           handle: ".drag-btn",

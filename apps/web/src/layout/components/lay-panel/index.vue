@@ -7,7 +7,7 @@ import { useDataThemeChange } from "@/layout/hooks/useDataThemeChange";
 import CloseIcon from "~icons/ep/close";
 
 const target = ref(null);
-const show = ref<Boolean>(false);
+const show = ref<boolean>(false);
 
 const iconClass = computed(() => {
   return [

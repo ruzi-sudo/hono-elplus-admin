@@ -1,11 +1,16 @@
+import { fileURLToPath } from "node:url";
 import js from "@eslint/js";
 import tseslint from "typescript-eslint";
 import pluginVue from "eslint-plugin-vue";
 import * as parserVue from "vue-eslint-parser";
 import configPrettier from "eslint-config-prettier";
-import pluginPrettier from "eslint-plugin-prettier";
+import oxlint from "eslint-plugin-oxlint";
 import { defineConfig, globalIgnores } from "eslint/config";
 import eslintPluginBetterTailwindcss from "eslint-plugin-better-tailwindcss";
+
+const oxlintConfigs = await oxlint.buildFromConfigFile(
+  fileURLToPath(new URL("../../.oxlintrc.json", import.meta.url)),
+);
 
 export default defineConfig([
   globalIgnores([
@@ -51,24 +56,14 @@ export default defineConfig([
         parseFloat: "readonly",
       },
     },
-    plugins: {
-      prettier: pluginPrettier,
-    },
     rules: {
       ...configPrettier.rules,
-      ...pluginPrettier.configs.recommended.rules,
       "no-debugger": "off",
       "no-unused-vars": [
         "error",
         {
           argsIgnorePattern: "^_",
           varsIgnorePattern: "^_",
-        },
-      ],
-      "prettier/prettier": [
-        "error",
-        {
-          endOfLine: "auto",
         },
       ],
     },
@@ -187,4 +182,5 @@ export default defineConfig([
       },
     },
   },
+  ...oxlintConfigs,
 ]);

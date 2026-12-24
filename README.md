@@ -37,7 +37,7 @@
 ### 工程化
 
 - Bun Workspaces / Turborepo
-- ESLint / Prettier / Stylelint
+- Oxlint / Oxfmt / ESLint（Vue 模板 + Tailwind v4）/ Stylelint
 - Node.js 原生测试运行器（`node --test` + `tsx`）
 
 ### 工程结构
@@ -145,7 +145,10 @@ bun run test:server                               # 仅运行服务端测试
 bun run test:web                                  # 仅运行前端测试
 bun --filter @hono-elplus-admin/redis test        # 构建并运行 Redis 包单元测试
 bun run typecheck                                 # 全仓库 TypeScript / vue-tsc 类型检查
-bun run lint                                      # ESLint / Prettier / Stylelint 检查
+bun run lint                                      # Oxlint / ESLint / Stylelint 检查
+bun run lint:oxlint                               # 全仓库 Oxlint 静态与安全规则检查
+bun run lint:format                               # 全仓库 Oxfmt 格式校验
+bun run format                                    # 使用 Oxfmt 格式化代码
 bun run db:check:dev                              # Drizzle Schema 检查
 bun run db:generate:dev                           # 生成 Drizzle 迁移
 bun run db:migrate:dev                            # 执行 Drizzle 迁移

@@ -1,0 +1,72 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "import", "unicorn", "oxc", "vue"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "warn"
+  },
+  "rules": {
+    "no-eval": "error",
+    "no-implied-eval": "error",
+    "no-new-func": "error",
+    "no-script-url": "error",
+    "no-debugger": "error",
+    "no-unsafe-finally": "error",
+    "typescript/consistent-type-imports": [
+      "error",
+      {
+        "disallowTypeAnnotations": false,
+        "fixStyle": "inline-type-imports"
+      }
+    ],
+    "typescript/no-import-type-side-effects": "error",
+    "no-unused-vars": [
+      "error",
+      {
+        "argsIgnorePattern": "^_",
+        "varsIgnorePattern": "^_"
+      }
+    ]
+  },
+  "overrides": [
+    {
+      "files": ["apps/server/**/*.ts", "packages/**/*.ts"],
+      "env": {
+        "node": true,
+        "es2024": true
+      },
+      "rules": {
+        "no-control-regex": "off"
+      }
+    },
+    {
+      "files": ["apps/web/**/*.{ts,tsx,js,vue}"],
+      "env": {
+        "browser": true,
+        "es2024": true
+      },
+      "rules": {
+        "import/no-unassigned-import": "off",
+        "no-unused-expressions": [
+          "error",
+          {
+            "allowShortCircuit": true,
+            "allowTernary": true
+          }
+        ]
+      }
+    }
+  ],
+  "ignorePatterns": [
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/.turbo/**",
+    "apps/server/drizzle/**",
+    "apps/web/public/**",
+    "apps/web/src/assets/**",
+    "apps/web/src/**/iconfont/**",
+    "docker/**",
+    ".agents/**",
+    "test/**"
+  ]
+}

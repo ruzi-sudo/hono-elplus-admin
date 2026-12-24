@@ -1,0 +1,22 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 80,
+  "tabWidth": 2,
+  "useTabs": false,
+  "semi": true,
+  "singleQuote": false,
+  "trailingComma": "all",
+  "bracketSpacing": true,
+  "ignorePatterns": [
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/.turbo/**",
+    "bun.lock",
+    "apps/server/drizzle/**",
+    "apps/web/public/**",
+    "apps/web/src/assets/**",
+    "apps/web/src/**/iconfont/**",
+    "docker/**",
+    ".agents/**"
+  ]
+}
