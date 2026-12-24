@@ -6,11 +6,14 @@ import {
 } from "node:crypto";
 import type { Context } from "hono";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
+import {
+  DOCS_COOKIE_PATH,
+  DOCS_SESSION_COOKIE_NAME,
+  DOCS_SESSION_TTL_SECONDS,
+} from "./constants";
 import { isHttpsRequest } from "./csrf";
 
-export const DOCS_SESSION_COOKIE_NAME = "pureadmin_docs_session";
-export const DOCS_SESSION_TTL_SECONDS = 8 * 60 * 60;
-const DOCS_COOKIE_PATH = "/api/v1/docs";
+export { DOCS_SESSION_COOKIE_NAME, DOCS_SESSION_TTL_SECONDS };
 
 export interface DocsAuthConfig {
   enabled: boolean;

@@ -5,17 +5,23 @@ import {
   getActiveOnlineUserIds,
   startCredentialExpirationListener,
 } from "@hono-elplus-admin/redis";
+import {
+  API_BASE_PATH,
+  DEFAULT_SERVER_PORT,
+  ONLINE_SWEEP_INTERVAL_MS,
+} from "./common/constants";
 import { getDb } from "./db";
 import { sysOnlineUsers } from "./db/schema";
 import { app } from "./routes/app.route";
 import { pruneExpiredOnlineUsers } from "./service/monitor.service";
 
-const PORT = Number(process.env.PORT) || 8080;
-const ONLINE_SWEEP_INTERVAL_MS = 60_000;
+const PORT = Number(process.env.PORT) || DEFAULT_SERVER_PORT;
 
 console.log("[Server] Starting PureAdmin API server...");
-console.log(`[Server] OpenAPI docs: http://localhost:${PORT}/api/v1/docs`);
-console.log(`[Server] API base: http://localhost:${PORT}/api/v1`);
+console.log(
+  `[Server] OpenAPI docs: http://localhost:${PORT}${API_BASE_PATH}/docs`,
+);
+console.log(`[Server] API base: http://localhost:${PORT}${API_BASE_PATH}`);
 
 void pruneExpiredOnlineUsers().catch((err) => {
   console.error("[Server] Initial online user sweep failed:", err);

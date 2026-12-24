@@ -1,33 +1,16 @@
 import type { Context, Next } from "hono";
+import {
+  LOG_ERROR_SUMMARY_MAX_CHARS,
+  LOG_MAX_BODY_BYTES,
+  LOG_REQUEST_PARAMS_MAX_CHARS,
+  LOG_RESPONSE_DATA_MAX_CHARS,
+  LOG_SENSITIVE_FIELDS,
+  LOG_SENSITIVE_HEADERS,
+} from "../common/constants";
 import { getClientIp, lookupIpAddress } from "../service/ip.service";
 import { getDb } from "../db";
 import { sysSystemLogs, sysSystemLogDetails } from "../db/schema";
 import { stripApiBasePath } from "./rbac";
-
-const MAX_LOGGED_JSON_BODY_BYTES = 64 * 1024;
-const SENSITIVE_FIELDS = new Set([
-  "password",
-  "confirmpassword",
-  "currentpassword",
-  "newpassword",
-  "oldpassword",
-  "accesstoken",
-  "refreshtoken",
-  "token",
-  "secret",
-  "secretkey",
-  "apikey",
-  "accesskey",
-  "authorization",
-  "x-api-key",
-]);
-
-const SENSITIVE_HEADERS = new Set([
-  "authorization",
-  "cookie",
-  "set-cookie",
-  "x-api-key",
-]);
 
 export function redactSensitiveFields(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(redactSensitiveFields);
@@ -36,7 +19,7 @@ export function redactSensitiveFields(value: unknown): unknown {
   return Object.fromEntries(
     Object.entries(value).map(([key, nestedValue]) => [
       key,
-      SENSITIVE_FIELDS.has(key.toLowerCase())
+      LOG_SENSITIVE_FIELDS.has(key.toLowerCase())
         ? "[REDACTED]"
         : redactSensitiveFields(nestedValue),
     ]),
@@ -49,7 +32,7 @@ export function redactHeaders(
   return Object.fromEntries(
     Object.entries(headers).map(([key, value]) => [
       key,
-      SENSITIVE_HEADERS.has(key.toLowerCase()) ? "[REDACTED]" : value,
+      LOG_SENSITIVE_HEADERS.has(key.toLowerCase()) ? "[REDACTED]" : value,
     ]),
   );
 }
@@ -71,7 +54,7 @@ export function sanitizeLoggedResponseBody(
     return "[read response body omitted]";
   }
   if (!rawResponseBody) return null;
-  if (Buffer.byteLength(rawResponseBody, "utf8") > MAX_LOGGED_JSON_BODY_BYTES) {
+  if (Buffer.byteLength(rawResponseBody, "utf8") > LOG_MAX_BODY_BYTES) {
     return "[response body omitted because it exceeds the log limit]";
   }
   try {
@@ -91,7 +74,7 @@ async function getSafeRequestBody(c: Context): Promise<string | null> {
   const contentLength = Number(c.req.header("content-length"));
   if (
     Number.isFinite(contentLength) &&
-    contentLength > MAX_LOGGED_JSON_BODY_BYTES
+    contentLength > LOG_MAX_BODY_BYTES
   ) {
     return "[JSON request body omitted because it exceeds the log limit]";
   }
@@ -99,7 +82,7 @@ async function getSafeRequestBody(c: Context): Promise<string | null> {
   try {
     const raw = await c.req.raw.clone().text();
     if (!raw) return null;
-    if (Buffer.byteLength(raw, "utf8") > MAX_LOGGED_JSON_BODY_BYTES) {
+    if (Buffer.byteLength(raw, "utf8") > LOG_MAX_BODY_BYTES) {
       return "[JSON request body omitted because it exceeds the log limit]";
     }
     return JSON.stringify(redactSensitiveFields(JSON.parse(raw)));
@@ -150,7 +133,7 @@ export async function systemLogMiddleware(c: Context, next: Next) {
 
   const reqHeaders: Record<string, string> = {};
   c.req.raw.headers.forEach((value, key) => {
-    reqHeaders[key] = SENSITIVE_HEADERS.has(key.toLowerCase())
+    reqHeaders[key] = LOG_SENSITIVE_HEADERS.has(key.toLowerCase())
       ? "[REDACTED]"
       : value;
   });
@@ -200,7 +183,7 @@ export async function systemLogMiddleware(c: Context, next: Next) {
 
   const resHeaders: Record<string, string> = {};
   c.res.headers.forEach((value, key) => {
-    resHeaders[key] = SENSITIVE_HEADERS.has(key.toLowerCase())
+    resHeaders[key] = LOG_SENSITIVE_HEADERS.has(key.toLowerCase())
       ? "[REDACTED]"
       : value;
   });
@@ -243,7 +226,7 @@ async function writeLog(params: {
   try {
     const db = await getDb();
     const operation = params.error
-      ? `[Error] ${params.method} ${params.path} - ${params.error.slice(0, 100)}`
+      ? `[Error] ${params.method} ${params.path} - ${params.error.slice(0, LOG_ERROR_SUMMARY_MAX_CHARS)}`
       : `${params.method} ${params.path}`;
 
     const [result] = await db.insert(sysSystemLogs).values({
@@ -253,8 +236,12 @@ async function writeLog(params: {
       operation,
       requestUrl: params.path,
       requestMethod: params.method,
-      requestParams: params.requestBody ? params.requestBody.slice(0, 500) : null,
-      responseData: params.responseBody ? params.responseBody.slice(0, 2000) : null,
+      requestParams: params.requestBody
+        ? params.requestBody.slice(0, LOG_REQUEST_PARAMS_MAX_CHARS)
+        : null,
+      responseData: params.responseBody
+        ? params.responseBody.slice(0, LOG_RESPONSE_DATA_MAX_CHARS)
+        : null,
       errorMessage: params.error || null,
       ip: params.ip,
       address: await lookupIpAddress(params.ip),

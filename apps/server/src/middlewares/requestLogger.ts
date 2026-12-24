@@ -1,25 +1,10 @@
 import { randomUUID } from "node:crypto";
 import type { Context, Next } from "hono";
-
-const MAX_LOGGED_BODY_CHARS = 2000;
-const MAX_READ_BODY_BYTES = 64 * 1024;
-
-const SENSITIVE_FIELDS = new Set([
-  "password",
-  "confirmpassword",
-  "currentpassword",
-  "newpassword",
-  "oldpassword",
-  "accesstoken",
-  "refreshtoken",
-  "token",
-  "secret",
-  "secretkey",
-  "apikey",
-  "accesskey",
-  "authorization",
-  "x-api-key",
-]);
+import {
+  LOG_MAX_BODY_BYTES,
+  LOG_MAX_BODY_CHARS,
+  LOG_SENSITIVE_FIELDS,
+} from "../common/constants";
 
 export function formatLocalTimestamp(date = new Date()): string {
   const pad = (value: number) => String(value).padStart(2, "0");
@@ -43,7 +28,7 @@ export function redactSensitiveData(value: unknown): unknown {
   return Object.fromEntries(
     Object.entries(value).map(([key, nestedValue]) => [
       key,
-      SENSITIVE_FIELDS.has(key.toLowerCase())
+      LOG_SENSITIVE_FIELDS.has(key.toLowerCase())
         ? "[REDACTED]"
         : redactSensitiveData(nestedValue),
     ]),
@@ -54,7 +39,7 @@ export function sanitizeLogText(value: string): string {
   return value.replace(/[\r\n\u0000-\u001f\u007f]+/g, " ").trim();
 }
 
-export function truncateForLog(text: string, maxChars = MAX_LOGGED_BODY_CHARS): string {
+export function truncateForLog(text: string, maxChars = LOG_MAX_BODY_CHARS): string {
   if (text.length <= maxChars) return text;
   return `${text.slice(0, maxChars)}...(truncated, total ${text.length} chars)`;
 }
@@ -104,14 +89,14 @@ async function readRequestParams(c: Context, url: URL): Promise<string> {
       bodyValue = "[multipart/form-data omitted]";
     } else {
       const contentLength = Number(c.req.header("content-length"));
-      if (Number.isFinite(contentLength) && contentLength > MAX_READ_BODY_BYTES) {
+      if (Number.isFinite(contentLength) && contentLength > LOG_MAX_BODY_BYTES) {
         bodyValue = `[body omitted, ${contentLength} bytes]`;
       } else {
         try {
           const raw = await c.req.raw.clone().text();
           if (raw) {
             const rawBytes = Buffer.byteLength(raw, "utf8");
-            if (rawBytes > MAX_READ_BODY_BYTES) {
+            if (rawBytes > LOG_MAX_BODY_BYTES) {
               bodyValue = `[body omitted, ${rawBytes} bytes]`;
             } else if (contentType.includes("application/json")) {
               bodyValue = redactSensitiveData(JSON.parse(raw));
@@ -157,14 +142,14 @@ async function readResponsePayload(res: Response): Promise<string> {
   }
 
   const contentLength = Number(res.headers.get("content-length"));
-  if (Number.isFinite(contentLength) && contentLength > MAX_READ_BODY_BYTES) {
+  if (Number.isFinite(contentLength) && contentLength > LOG_MAX_BODY_BYTES) {
     return `[response omitted, ${contentLength} bytes]`;
   }
 
   try {
     const raw = await res.clone().text();
     const rawBytes = Buffer.byteLength(raw, "utf8");
-    if (rawBytes > MAX_READ_BODY_BYTES) {
+    if (rawBytes > LOG_MAX_BODY_BYTES) {
       return `[response omitted, ${rawBytes} bytes]`;
     }
     return formatPayloadText(raw, contentType);

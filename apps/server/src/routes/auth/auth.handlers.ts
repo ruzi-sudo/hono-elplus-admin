@@ -7,6 +7,12 @@ import {
 } from "@hono-elplus-admin/redis";
 import { getAuth } from "../../auth";
 import {
+  LEGACY_REFRESH_TOKEN_COOKIE_PATH,
+  RATE_LIMITS,
+  REFRESH_TOKEN_COOKIE_NAME,
+  REFRESH_TOKEN_COOKIE_PATH,
+} from "../../common/constants";
+import {
   assertValidCookieRequest,
   isHttpsRequest,
   resolveCorsOrigins,
@@ -23,18 +29,11 @@ import { getClientIp, getRateLimitIp } from "../../service/ip.service";
 import * as monitorService from "../../service/monitor.service";
 import * as routes from "./auth.routes";
 
-const LOGIN_IP_RATE_LIMIT = 60;
-const LOGIN_IP_ACCOUNT_RATE_LIMIT = 10;
-const LOGIN_ACCOUNT_RATE_LIMIT = 50;
-const LOGIN_RATE_WINDOW_SECONDS = 5 * 60;
-const REGISTER_RATE_LIMIT = 10;
-const REGISTER_RATE_WINDOW_SECONDS = 15 * 60;
-const REFRESH_RATE_LIMIT = 60;
-const REFRESH_RATE_WINDOW_SECONDS = 5 * 60;
-
-export const REFRESH_TOKEN_COOKIE_NAME = "pureadmin_refresh_token";
-export const REFRESH_TOKEN_COOKIE_PATH = "/api/v1/auth";
-export const LEGACY_REFRESH_TOKEN_COOKIE_PATH = "/api/v1/auth/tokens";
+export {
+  REFRESH_TOKEN_COOKIE_NAME,
+  REFRESH_TOKEN_COOKIE_PATH,
+  LEGACY_REFRESH_TOKEN_COOKIE_PATH,
+};
 
 export function isPublicRegistrationAllowed(
   env: NodeJS.ProcessEnv = process.env,
@@ -118,19 +117,20 @@ route.openapi(routes.createSession, async (c) => {
     checkRateLimit(
       "login-ip",
       rateLimitIp,
-      LOGIN_IP_RATE_LIMIT,
-      LOGIN_RATE_WINDOW_SECONDS,
+      RATE_LIMITS.login.ipMax,
+      RATE_LIMITS.login.windowSeconds,
     ),
     checkRateLimit(
       "login",
       `${rateLimitIp}:${normalizedUsername}`,
-      LOGIN_IP_ACCOUNT_RATE_LIMIT,
-      LOGIN_RATE_WINDOW_SECONDS,
+      RATE_LIMITS.login.ipAccountMax,
+      RATE_LIMITS.login.windowSeconds,
     ),
   ]);
 
-  const resetAt = Math.floor(Date.now() / 1000) + LOGIN_RATE_WINDOW_SECONDS;
-  c.header("X-RateLimit-Limit", String(LOGIN_IP_ACCOUNT_RATE_LIMIT));
+  const resetAt =
+    Math.floor(Date.now() / 1000) + RATE_LIMITS.login.windowSeconds;
+  c.header("X-RateLimit-Limit", String(RATE_LIMITS.login.ipAccountMax));
   c.header("X-RateLimit-Reset", String(resetAt));
 
   if (!ipRate.allowed || !ipAccountRate.allowed) {
@@ -146,8 +146,8 @@ route.openapi(routes.createSession, async (c) => {
   const accountRate = await checkRateLimit(
     "login-account",
     normalizedUsername,
-    LOGIN_ACCOUNT_RATE_LIMIT,
-    LOGIN_RATE_WINDOW_SECONDS,
+    RATE_LIMITS.login.accountMax,
+    RATE_LIMITS.login.windowSeconds,
   );
   c.header(
     "X-RateLimit-Remaining",
@@ -195,11 +195,12 @@ route.openapi(routes.createRegistration, async (c) => {
   const rate = await checkRateLimit(
     "register",
     rateLimitIp,
-    REGISTER_RATE_LIMIT,
-    REGISTER_RATE_WINDOW_SECONDS,
+    RATE_LIMITS.register.ipMax,
+    RATE_LIMITS.register.windowSeconds,
   );
-  const resetAt = Math.floor(Date.now() / 1000) + REGISTER_RATE_WINDOW_SECONDS;
-  c.header("X-RateLimit-Limit", String(REGISTER_RATE_LIMIT));
+  const resetAt =
+    Math.floor(Date.now() / 1000) + RATE_LIMITS.register.windowSeconds;
+  c.header("X-RateLimit-Limit", String(RATE_LIMITS.register.ipMax));
   c.header("X-RateLimit-Remaining", String(rate.remaining));
   c.header("X-RateLimit-Reset", String(resetAt));
   if (!rate.allowed) {
@@ -234,11 +235,12 @@ route.openapi(routes.refreshToken, async (c) => {
   const rate = await checkRateLimit(
     "refresh",
     rateLimitIp,
-    REFRESH_RATE_LIMIT,
-    REFRESH_RATE_WINDOW_SECONDS,
+    RATE_LIMITS.refresh.ipMax,
+    RATE_LIMITS.refresh.windowSeconds,
   );
-  const resetAt = Math.floor(Date.now() / 1000) + REFRESH_RATE_WINDOW_SECONDS;
-  c.header("X-RateLimit-Limit", String(REFRESH_RATE_LIMIT));
+  const resetAt =
+    Math.floor(Date.now() / 1000) + RATE_LIMITS.refresh.windowSeconds;
+  c.header("X-RateLimit-Limit", String(RATE_LIMITS.refresh.ipMax));
   c.header("X-RateLimit-Remaining", String(rate.remaining));
   c.header("X-RateLimit-Reset", String(resetAt));
   if (!rate.allowed) {

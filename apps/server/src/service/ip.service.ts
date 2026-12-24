@@ -1,10 +1,14 @@
 import { isIP } from "node:net";
 import type { Context } from "hono";
+import {
+  CLIENT_PUBLIC_IP_HEADER,
+  IP_ADDRESS_CACHE_MAX_SIZE,
+  IP_ADDRESS_CACHE_TTL_MS,
+  IP_LOOKUP_BASE_URL,
+  IP_LOOKUP_TIMEOUT_MS,
+  MAX_TRUSTED_PROXY_HOPS,
+} from "../common/constants";
 
-const CLIENT_PUBLIC_IP_HEADER = "x-client-public-ip";
-const ADDRESS_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
-const MAX_ADDRESS_CACHE_SIZE = 1000;
-const MAX_TRUSTED_PROXY_HOPS = 10;
 const addressCache = new Map<string, { address: string; expiresAt: number }>();
 
 type IncomingBindings = {
@@ -170,8 +174,8 @@ export async function lookupIpAddress(ip: string): Promise<string> {
 
   try {
     const response = await fetch(
-      `https://ipwho.is/${encodeURIComponent(normalizedIp)}`,
-      { signal: AbortSignal.timeout(3000) },
+      `${IP_LOOKUP_BASE_URL}/${encodeURIComponent(normalizedIp)}`,
+      { signal: AbortSignal.timeout(IP_LOOKUP_TIMEOUT_MS) },
     );
     if (!response.ok) return "";
 
@@ -185,19 +189,19 @@ export async function lookupIpAddress(ip: string): Promise<string> {
       ? [data.country, data.region, data.city].filter(Boolean).join("")
       : "";
     if (address) {
-      if (addressCache.size >= MAX_ADDRESS_CACHE_SIZE) {
+      if (addressCache.size >= IP_ADDRESS_CACHE_MAX_SIZE) {
         const now = Date.now();
         for (const [key, entry] of addressCache) {
           if (entry.expiresAt <= now) addressCache.delete(key);
         }
-        if (addressCache.size >= MAX_ADDRESS_CACHE_SIZE) {
+        if (addressCache.size >= IP_ADDRESS_CACHE_MAX_SIZE) {
           const oldestKey = addressCache.keys().next().value;
           if (oldestKey) addressCache.delete(oldestKey);
         }
       }
       addressCache.set(normalizedIp, {
         address,
-        expiresAt: Date.now() + ADDRESS_CACHE_TTL_MS,
+        expiresAt: Date.now() + IP_ADDRESS_CACHE_TTL_MS,
       });
     }
     return address;

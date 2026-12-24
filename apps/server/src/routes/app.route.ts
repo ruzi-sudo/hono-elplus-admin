@@ -2,6 +2,15 @@ import { OpenAPIHono } from "@hono/zod-openapi";
 import type { Context, Next } from "hono";
 import { cors } from "hono/cors";
 import { secureHeaders } from "hono/secure-headers";
+import {
+  API_BASE_PATH,
+  API_DOC_TITLE,
+  API_DOC_VERSION,
+  CORS_ALLOW_HEADERS,
+  CORS_ALLOW_METHODS,
+  CORS_EXPOSE_HEADERS,
+  HSTS_MAX_AGE_HEADER,
+} from "../common/constants";
 import { resolveCorsOrigins } from "../common/csrf";
 import { resolveDocsAuthConfig } from "../common/docs-auth";
 import { setupOpenapi } from "../common/openapi";
@@ -19,7 +28,7 @@ import { route as userRoute } from "./user/user.handlers";
 
 export { resolveCorsOrigins };
 
-const app = new OpenAPIHono().basePath("/api/v1");
+const app = new OpenAPIHono().basePath(API_BASE_PATH);
 
 const auditDeleteOnly = (c: Context, next: Next) =>
   c.req.method === "DELETE" ? systemLogMiddleware(c, next) : next();
@@ -34,9 +43,7 @@ app.use(
     crossOriginOpenerPolicy: "same-origin-allow-popups",
     crossOriginResourcePolicy: "same-origin",
     strictTransportSecurity:
-      process.env.NODE_ENV === "production"
-        ? "max-age=31536000; includeSubDomains"
-        : false,
+      process.env.NODE_ENV === "production" ? HSTS_MAX_AGE_HEADER : false,
     permissionsPolicy: {
       camera: [],
       microphone: [],
@@ -54,20 +61,9 @@ app.use(
       return allowed.includes(origin) ? origin : "";
     },
     credentials: true,
-    allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowHeaders: [
-      "Content-Type",
-      "Authorization",
-      "X-Client-Public-IP",
-      "X-Request-Id",
-      "X-Requested-With",
-    ],
-    exposeHeaders: [
-      "Location",
-      "X-RateLimit-Limit",
-      "X-RateLimit-Remaining",
-      "X-RateLimit-Reset",
-    ],
+    allowMethods: [...CORS_ALLOW_METHODS],
+    allowHeaders: [...CORS_ALLOW_HEADERS],
+    exposeHeaders: [...CORS_EXPOSE_HEADERS],
   }),
 );
 
@@ -160,7 +156,7 @@ app.onError(errorHandler);
 
 // OpenAPI docs (password-protected; disabled by default in production unless ENABLE_DOCS=true)
 if (resolveDocsAuthConfig().enabled) {
-  setupOpenapi(app, "PureAdmin API", "7.0.0");
+  setupOpenapi(app, API_DOC_TITLE, API_DOC_VERSION);
 }
 
 export { app };

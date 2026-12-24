@@ -5,6 +5,7 @@ import { getCookie } from "hono/cookie";
 import { checkRateLimit } from "@hono-elplus-admin/redis";
 import { apiReference } from "@scalar/hono-api-reference";
 import { getRateLimitIp } from "../service/ip.service";
+import { DOCS_COOKIE_PATH, RATE_LIMITS } from "./constants";
 import { assertValidCookieRequest, resolveCorsOrigins } from "./csrf";
 import {
   clearDocsSessionCookie,
@@ -17,10 +18,6 @@ import {
   verifyDocsSessionToken,
   type DocsAuthConfig,
 } from "./docs-auth";
-
-const DOCS_LOGIN_RATE_LIMIT = 15;
-const DOCS_LOGIN_GLOBAL_RATE_LIMIT = 50;
-const DOCS_LOGIN_WINDOW_SECONDS = 5 * 60;
 
 function wantsJsonResponse(
   acceptHeader: string | undefined,
@@ -42,8 +39,8 @@ async function checkDocsAuthRateLimit(c: Context): Promise<{
   const ipRate = await checkRateLimit(
     "docs-login",
     getRateLimitIp(c),
-    DOCS_LOGIN_RATE_LIMIT,
-    DOCS_LOGIN_WINDOW_SECONDS,
+    RATE_LIMITS.docsLogin.ipMax,
+    RATE_LIMITS.docsLogin.windowSeconds,
   );
   if (!ipRate.allowed) {
     return { allowed: false };
@@ -52,8 +49,8 @@ async function checkDocsAuthRateLimit(c: Context): Promise<{
   const globalRate = await checkRateLimit(
     "docs-login-global",
     "global",
-    DOCS_LOGIN_GLOBAL_RATE_LIMIT,
-    DOCS_LOGIN_WINDOW_SECONDS,
+    RATE_LIMITS.docsLogin.globalMax,
+    RATE_LIMITS.docsLogin.windowSeconds,
   );
   return { allowed: globalRate.allowed };
 }
@@ -109,7 +106,7 @@ export function setupOpenapi(
       );
     }
     if (authState === "authenticated") {
-      return c.redirect("/api/v1/docs", 302);
+      return c.redirect(DOCS_COOKIE_PATH, 302);
     }
     const nonce = randomBytes(16).toString("base64");
     c.header(
@@ -207,7 +204,7 @@ export function setupOpenapi(
     if (isJson) {
       return c.json({ data: { authenticated: true } }, 200);
     }
-    return c.redirect("/api/v1/docs", 303);
+    return c.redirect(DOCS_COOKIE_PATH, 303);
   });
 
   app.post("/docs/logout", (c) => {
@@ -224,7 +221,7 @@ export function setupOpenapi(
     if (isJson) {
       return c.body(null, 204);
     }
-    return c.redirect("/api/v1/docs/login", 303);
+    return c.redirect(`${DOCS_COOKIE_PATH}/login`, 303);
   });
 
   app.use("/docs/openapi.json", async (c, next) => {
@@ -285,7 +282,7 @@ export function setupOpenapi(
       );
     }
     if (authState !== "authenticated") {
-      return c.redirect("/api/v1/docs/login", 302);
+      return c.redirect(`${DOCS_COOKIE_PATH}/login`, 302);
     }
     await next();
   });
@@ -295,7 +292,7 @@ export function setupOpenapi(
     apiReference({
       theme: "solarized",
       spec: {
-        url: "/api/v1/docs/openapi.json",
+        url: `${DOCS_COOKIE_PATH}/openapi.json`,
       },
       defaultHttpClient: {
         targetKey: "js",

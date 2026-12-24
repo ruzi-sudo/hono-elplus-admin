@@ -3,6 +3,19 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { bearer } from "better-auth/plugins";
 import "./env";
+import {
+  AUTH_BASE_PATH,
+  AUTH_EMAIL_DOMAIN,
+  AUTH_SECRET_MIN_LENGTH,
+  DEFAULT_SERVER_PORT,
+  PASSWORD_HASH_ROUNDS,
+  PASSWORD_LEGACY_MIN_LENGTH,
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+  PASSWORD_POLICY_MESSAGE,
+  SESSION_EXPIRES_IN_SECONDS,
+  SESSION_UPDATE_AGE_SECONDS,
+} from "./common/constants";
 import { getDb } from "./db";
 import {
   authAccounts,
@@ -11,15 +24,13 @@ import {
   authVerifications,
 } from "./db/schema";
 
-const APP_NAME = "HonoElplusAdmin";
-const AUTH_BASE_PATH = "/api/auth";
-const AUTH_EMAIL_DOMAIN = "auth.local";
-export const PASSWORD_MIN_LENGTH = 8;
-export const PASSWORD_LEGACY_MIN_LENGTH = 6;
-export const PASSWORD_MAX_LENGTH = 128;
-export const PASSWORD_HASH_ROUNDS = 10;
-export const PASSWORD_POLICY_MESSAGE =
-  "Password must be 8-128 chars using at least 2 types of letters, digits, or symbols";
+export {
+  PASSWORD_MIN_LENGTH,
+  PASSWORD_LEGACY_MIN_LENGTH,
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_HASH_ROUNDS,
+  PASSWORD_POLICY_MESSAGE,
+};
 
 export function isStrongPassword(password: string): boolean {
   if (
@@ -38,19 +49,17 @@ export function isStrongPassword(password: string): boolean {
   if (/[^A-Za-z0-9\s]/.test(password)) categories += 1;
   return categories >= 2;
 }
-const SESSION_EXPIRES_IN_SECONDS = 604800;
-const SESSION_UPDATE_AGE_SECONDS = 86400;
 const AUTH_BASE_URL =
   process.env.BETTER_AUTH_URL?.trim() ||
-  `http://127.0.0.1:${process.env.PORT || 8080}`;
+  `http://127.0.0.1:${process.env.PORT || DEFAULT_SERVER_PORT}`;
 
 let authPromise: ReturnType<typeof createAuth> | null = null;
 
 function getSecret(): string {
   const secret = process.env.BETTER_AUTH_SECRET?.trim();
-  if (!secret || secret.length < 32) {
+  if (!secret || secret.length < AUTH_SECRET_MIN_LENGTH) {
     throw new Error(
-      "BETTER_AUTH_SECRET must be configured with at least 32 characters",
+      `BETTER_AUTH_SECRET must be configured with at least ${AUTH_SECRET_MIN_LENGTH} characters`,
     );
   }
   return secret;

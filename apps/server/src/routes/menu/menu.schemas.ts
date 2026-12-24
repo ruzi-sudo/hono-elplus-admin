@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { MAX_REORDER_MENU_IDS } from "../../common/constants";
 import {
   createDataResponseSchema,
   IdDataSchema,
@@ -146,7 +147,7 @@ export const ReorderMenusBodySchema = z.object({
   orderedIds: z
     .array(z.number().int().positive())
     .min(1)
-    .max(500)
+    .max(MAX_REORDER_MENU_IDS)
     .refine(
       (ids) => new Set(ids).size === ids.length,
       "Menu IDs must not contain duplicates",

@@ -5,6 +5,7 @@ import {
   PASSWORD_MIN_LENGTH,
   PASSWORD_POLICY_MESSAGE,
 } from "../../auth";
+import { MAX_BATCH_DELETE_IDS } from "../../common/constants";
 import {
   createDataResponseSchema,
   createPaginatedResponseSchema,
@@ -121,7 +122,7 @@ export const UpdateUserBodySchema = z.object({
 export const BatchDeleteUsersBodySchema = z.object({
   ids: z
     .array(z.number().int().positive())
-    .max(100)
+    .max(MAX_BATCH_DELETE_IDS)
     .describe("User IDs to delete"),
 });
 

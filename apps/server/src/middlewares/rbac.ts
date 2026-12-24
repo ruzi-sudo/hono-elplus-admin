@@ -1,6 +1,7 @@
 import type { Context, Next } from "hono";
 import { matchedRoutes } from "hono/route";
 import { and, eq } from "drizzle-orm";
+import { SYSTEM_ADMIN_ROLE_CODE } from "../common/constants";
 import { ForbiddenException } from "../common/exception";
 import { getDb } from "../db";
 import {
@@ -43,7 +44,7 @@ export function hasMatchedNonWildcardRoute(c: Context): boolean {
 }
 
 export function isSystemAdmin(user: AuthenticatedUser): boolean {
-  return user.roleCode === "admin";
+  return user.roleCode === SYSTEM_ADMIN_ROLE_CODE;
 }
 
 export function assertSystemAdmin(user: AuthenticatedUser): void {

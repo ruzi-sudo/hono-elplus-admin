@@ -9,6 +9,7 @@ import {
   type SQL,
 } from "drizzle-orm";
 import type { MySql2Database } from "drizzle-orm/mysql2";
+import { PROTECTED_ROLE_CODES } from "../common/constants";
 import {
   BadRequestException,
   ConflictException,
@@ -36,8 +37,6 @@ import {
   revokeUserSessionsTx,
   type RevokedOnlineSession,
 } from "./session-revocation";
-
-const PROTECTED_ROLE_CODES = new Set(["admin", "common"]);
 
 function isProtectedRoleCode(code: string): boolean {
   return PROTECTED_ROLE_CODES.has(code.trim().toLowerCase());

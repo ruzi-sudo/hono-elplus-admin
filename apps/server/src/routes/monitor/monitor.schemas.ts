@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { MAX_BATCH_DELETE_IDS } from "../../common/constants";
 import {
   createDataResponseSchema,
   createPaginatedResponseSchema,
@@ -57,7 +58,7 @@ export const ListSystemLogsQuerySchema = z.object({
 export const BatchDeleteLogsBodySchema = z.object({
   ids: z
     .array(z.number().int().positive())
-    .max(100)
+    .max(MAX_BATCH_DELETE_IDS)
     .describe("Log record IDs to delete"),
 });
 

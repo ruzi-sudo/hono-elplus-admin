@@ -1,4 +1,9 @@
 import * as z from "zod";
+import {
+  DEFAULT_PAGE,
+  DEFAULT_PAGE_LIMIT,
+  MAX_PAGE_LIMIT,
+} from "./constants";
 
 export const ErrorResponseSchema = z.object({
   code: z.number().int().describe("Standard HTTP status code"),
@@ -7,7 +12,7 @@ export const ErrorResponseSchema = z.object({
 
 export const PaginationSchema = z.object({
   page: z.number().int().min(1).describe("Current page number"),
-  limit: z.number().int().min(1).max(100).describe("Items per page"),
+  limit: z.number().int().min(1).max(MAX_PAGE_LIMIT).describe("Items per page"),
   total: z.number().int().min(0).describe("Total matching items"),
   totalPages: z.number().int().min(0).describe("Total number of pages"),
   hasNext: z.boolean().describe("Whether a next page exists"),
@@ -58,7 +63,7 @@ export const PaginationQueryFields = {
         value === "" || value === null || value === undefined
           ? undefined
           : value,
-      z.coerce.number().int().min(1).default(1),
+      z.coerce.number().int().min(1).default(DEFAULT_PAGE),
     )
     .describe("Page number, starts at 1"),
   limit: z
@@ -67,9 +72,14 @@ export const PaginationQueryFields = {
         value === "" || value === null || value === undefined
           ? undefined
           : value,
-      z.coerce.number().int().min(1).max(100).default(20),
+      z.coerce
+        .number()
+        .int()
+        .min(1)
+        .max(MAX_PAGE_LIMIT)
+        .default(DEFAULT_PAGE_LIMIT),
     )
-    .describe("Items per page (1-100)"),
+    .describe(`Items per page (1-${MAX_PAGE_LIMIT})`),
 };
 
 export function optionalIntQuery(
