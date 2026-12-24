@@ -141,7 +141,7 @@ export function useNav() {
 
   /** 获取`logo` */
   function getLogo() {
-    return new URL("/logo.svg", import.meta.url).href;
+    return `${import.meta.env.BASE_URL}logo.svg`;
   }
 
   return {

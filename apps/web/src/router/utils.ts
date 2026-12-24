@@ -1,10 +1,5 @@
-import {
-  type RouterHistory,
-  type RouteRecordRaw,
-  type RouteComponent,
-  createWebHistory,
-  createWebHashHistory,
-} from "vue-router";
+import type { RouteRecordRaw, RouteComponent } from "vue-router";
+import { getHistoryMode } from "./history";
 import { router } from "./index";
 import { isProxy, toRaw } from "vue";
 import { useTimeoutFn } from "@vueuse/core";
@@ -12,7 +7,6 @@ import {
   isString,
   cloneDeep,
   isAllEmpty,
-  intersection,
   storageLocal,
   isIncludeAllChildren,
 } from "@pureadmin/utils";
@@ -90,21 +84,14 @@ function filterChildrenTree(data: RouteComponent[]) {
   return newTree;
 }
 
-/** 判断两个数组彼此是否存在相同值 */
-function isOneOfArray(a: Array<string>, b: Array<string>) {
-  return Array.isArray(a) && Array.isArray(b)
-    ? intersection(a, b).length > 0
-      ? true
-      : false
-    : true;
-}
-
-/** 从localStorage里取出当前登录用户的角色roles，过滤无权限的菜单 */
+/** 从localStorage里取出当前登录用户的角色role，过滤无权限的菜单 */
 function filterNoPermissionTree(data: RouteComponent[]) {
-  const currentRoles =
-    storageLocal().getItem<DataInfo<number>>(userKey)?.roles ?? [];
+  const currentRole =
+    storageLocal().getItem<DataInfo<number>>(userKey)?.role ?? "";
   const newTree = cloneDeep(data).filter((v: any) =>
-    isOneOfArray(v.meta?.roles, currentRoles),
+    Array.isArray(v.meta?.roles)
+      ? Boolean(currentRole) && v.meta.roles.includes(currentRole)
+      : true,
   );
   newTree.forEach(
     (v: any) => v.children && (v.children = filterNoPermissionTree(v.children)),
@@ -415,30 +402,6 @@ function addAsyncRoutes(arrRoutes: Array<RouteRecordRaw>) {
   return arrRoutes;
 }
 
-/** 获取路由历史模式 https://next.router.vuejs.org/zh/guide/essentials/history-mode.html */
-function getHistoryMode(routerHistory): RouterHistory {
-  // len为1 代表只有历史模式 为2 代表历史模式中存在base参数 https://next.router.vuejs.org/zh/api/#%E5%8F%82%E6%95%B0-1
-  const history = routerHistory ?? "hash";
-  const historyMode = history.split(",");
-  const leftMode = historyMode[0];
-  const rightMode = historyMode[1];
-  // no param
-  if (historyMode.length === 1) {
-    if (leftMode === "hash") {
-      return createWebHashHistory("");
-    } else if (leftMode === "h5") {
-      return createWebHistory("");
-    }
-  } //has param
-  else if (historyMode.length === 2) {
-    if (leftMode === "hash") {
-      return createWebHashHistory(rightMode);
-    } else if (leftMode === "h5") {
-      return createWebHistory(rightMode);
-    }
-  }
-}
-
 /** 获取当前页面按钮级别的权限 */
 function getAuths(): Array<string> {
   return router.currentRoute.value.meta.auths as Array<string>;
@@ -502,7 +465,6 @@ export {
   getTopMenu,
   getRoleHomeMenu,
   addPathMatch,
-  isOneOfArray,
   getHistoryMode,
   addAsyncRoutes,
   getParentPaths,

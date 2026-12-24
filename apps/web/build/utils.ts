@@ -53,8 +53,8 @@ const wrapperEnv = (envConf: Recordable): ViteEnv => {
   // 默认值
   const ret: ViteEnv = {
     VITE_PORT: 8848,
-    VITE_PUBLIC_PATH: "",
-    VITE_ROUTER_HISTORY: "",
+    VITE_PUBLIC_PATH: "/",
+    VITE_ROUTER_HISTORY: "h5",
     VITE_CDN: false,
     VITE_HIDE_HOME: "false",
     VITE_COMPRESSION: "none",
@@ -67,6 +67,13 @@ const wrapperEnv = (envConf: Recordable): ViteEnv => {
 
     if (envName === "VITE_PORT") {
       realName = Number(realName);
+    } else if (
+      envName === "VITE_PUBLIC_PATH" &&
+      (!realName || realName === "." || realName === "./")
+    ) {
+      realName = "/";
+    } else if (envName === "VITE_ROUTER_HISTORY" && !realName) {
+      realName = "h5";
     }
     ret[envName] = realName;
     if (typeof realName === "string") {

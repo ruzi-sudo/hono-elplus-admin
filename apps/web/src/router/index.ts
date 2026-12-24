@@ -6,6 +6,7 @@ import { buildHierarchyTree } from "@/utils/tree";
 import remainingRouter from "./modules/remaining";
 import { useMultiTagsStoreHook } from "@/store/modules/multiTags";
 import { usePermissionStoreHook } from "@/store/modules/permission";
+import { useUserStoreHook } from "@/store/modules/user";
 import {
   isUrl,
   openLink,
@@ -16,7 +17,6 @@ import {
 import {
   ascending,
   initRouter,
-  isOneOfArray,
   getHistoryMode,
   findRouteByPath,
   getRoleHomeMenu,
@@ -78,7 +78,10 @@ export const remainingPaths = Object.keys(remainingRouter).map((v) => {
 
 /** 创建路由实例 */
 export const router: Router = createRouter({
-  history: getHistoryMode(import.meta.env.VITE_ROUTER_HISTORY),
+  history: getHistoryMode(
+    import.meta.env.VITE_ROUTER_HISTORY,
+    import.meta.env.BASE_URL,
+  ),
   routes: constantRoutes.concat(...(remainingRouter as any)),
   strict: true,
   scrollBehavior(to, from, savedPosition) {
@@ -234,7 +237,11 @@ router.beforeEach(async (to: ToRouteType, _from) => {
     return { path: "/error/403" };
   }
   // 无权限跳转403页面
-  if (to.meta?.roles && !isOneOfArray(to.meta?.roles, userInfo?.roles)) {
+  const currentRole = useUserStoreHook().role || userInfo?.role || "";
+  if (
+    to.meta?.roles &&
+    (!currentRole || !to.meta.roles.includes(currentRole))
+  ) {
     return { path: "/error/403" };
   }
   // 开启隐藏首页后在浏览器地址栏手动输入首页welcome路由则跳转到404页面

@@ -17,8 +17,12 @@ export default async ({ mode }: ConfigEnv): Promise<UserConfigExport> => {
     ["VITE_", "PORT"],
   );
   const { VITE_PORT, VITE_COMPRESSION, VITE_PUBLIC_PATH } = wrapperEnv(viteEnv);
+  const base =
+    !VITE_PUBLIC_PATH || VITE_PUBLIC_PATH === "." || VITE_PUBLIC_PATH === "./"
+      ? "/"
+      : VITE_PUBLIC_PATH;
   return {
-    base: VITE_PUBLIC_PATH,
+    base,
     root,
     resolve: {
       alias,
