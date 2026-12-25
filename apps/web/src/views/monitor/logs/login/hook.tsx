@@ -210,9 +210,7 @@ export function useRole(tableRef: Ref) {
         type: "error",
       });
     } finally {
-      setTimeout(() => {
-        loading.value = false;
-      }, 500);
+      loading.value = false;
     }
   }
 

@@ -42,13 +42,13 @@ const optionsBasis = computed<Array<OptionsType>>(() => [
         :xs="24"
         :initial="{
           opacity: 0,
-          y: 100,
+          y: 24,
         }"
         :enter="{
           opacity: 1,
           y: 0,
           transition: {
-            delay: 80 * (index + 1),
+            delay: 30 * index,
           },
         }"
       >
@@ -99,13 +99,13 @@ const optionsBasis = computed<Array<OptionsType>>(() => [
         :xs="24"
         :initial="{
           opacity: 0,
-          y: 100,
+          y: 24,
         }"
         :enter="{
           opacity: 1,
           y: 0,
           transition: {
-            delay: 400,
+            delay: 80,
           },
         }"
       >
@@ -132,13 +132,13 @@ const optionsBasis = computed<Array<OptionsType>>(() => [
         :xs="24"
         :initial="{
           opacity: 0,
-          y: 100,
+          y: 24,
         }"
         :enter="{
           opacity: 1,
           y: 0,
           transition: {
-            delay: 480,
+            delay: 100,
           },
         }"
       >
@@ -181,13 +181,13 @@ const optionsBasis = computed<Array<OptionsType>>(() => [
         :xs="24"
         :initial="{
           opacity: 0,
-          y: 100,
+          y: 24,
         }"
         :enter="{
           opacity: 1,
           y: 0,
           transition: {
-            delay: 560,
+            delay: 120,
           },
         }"
       >
@@ -210,13 +210,13 @@ const optionsBasis = computed<Array<OptionsType>>(() => [
         :xs="24"
         :initial="{
           opacity: 0,
-          y: 100,
+          y: 24,
         }"
         :enter="{
           opacity: 1,
           y: 0,
           transition: {
-            delay: 640,
+            delay: 140,
           },
         }"
       >

@@ -96,7 +96,7 @@ const transitionMain = defineComponent({
           ? `animate__animated ${leaveTransition}`
           : undefined,
         mode: "out-in",
-        appear: true,
+        appear: false,
       },
       {
         default: () => [this.$slots.default()],

@@ -13,6 +13,7 @@ import { $t, transformI18n } from "@/plugins/i18n";
 import { useLayout } from "@/layout/hooks/useLayout";
 import LoginRegist from "./components/LoginRegist.vue";
 import { useUserStoreHook } from "@/store/modules/user";
+import { prefetchClientPublicIp } from "@/utils/http/public-ip";
 import { resetRouter } from "@/router";
 import { initRouter, getRoleHomeMenu } from "@/router/utils";
 import { bg, avatar, illustration } from "./utils/static";
@@ -46,6 +47,7 @@ if (![0, 3].includes(useUserStoreHook().currentPage)) {
 const { t } = useI18n();
 const { initStorage } = useLayout();
 initStorage();
+void prefetchClientPublicIp();
 const { dataTheme, themeMode, dataThemeChange } = useDataThemeChange();
 dataThemeChange(themeMode.value);
 const { title, getDropdownItemStyle, getDropdownItemClass } = useNav();

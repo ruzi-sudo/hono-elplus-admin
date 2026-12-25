@@ -332,9 +332,7 @@ export function useUser(tableRef: Ref) {
     } catch (error: any) {
       message(error?.message || t("systemUser.queryFailed"), { type: "error" });
     } finally {
-      setTimeout(() => {
-        loading.value = false;
-      }, 500);
+      loading.value = false;
     }
   }
 

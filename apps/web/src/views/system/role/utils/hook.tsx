@@ -268,9 +268,7 @@ export function useRole(treeRef: Ref) {
     } catch (error: any) {
       message(error?.message || t("systemRole.queryFailed"), { type: "error" });
     } finally {
-      setTimeout(() => {
-        loading.value = false;
-      }, 500);
+      loading.value = false;
     }
   }
 

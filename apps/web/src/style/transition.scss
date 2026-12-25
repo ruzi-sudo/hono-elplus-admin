@@ -1,28 +1,46 @@
 /* fade */
 .fade-enter-active,
 .fade-leave-active {
-  transition: opacity 0.28s;
+  transition: opacity 0.15s ease;
 }
 
-.fade-enter,
-.fade-leave-active {
+.fade-enter-from,
+.fade-leave-to {
   opacity: 0;
 }
 
 /* fade-transform */
-.fade-transform-leave-active,
 .fade-transform-enter-active {
-  transition: all 0.5s;
+  transition:
+    opacity 0.16s ease-out,
+    transform 0.16s ease-out;
+}
+
+.fade-transform-leave-active {
+  transition:
+    opacity 0.1s ease-in,
+    transform 0.1s ease-in;
 }
 
 .fade-transform-enter-from {
   opacity: 0;
-  transform: translateX(-30px);
+  transform: translateX(-12px);
 }
 
 .fade-transform-leave-to {
   opacity: 0;
-  transform: translateX(30px);
+  transform: translateX(12px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fade-enter-active,
+  .fade-leave-active,
+  .fade-transform-enter-active,
+  .fade-transform-leave-active,
+  .breadcrumb-enter-active,
+  .breadcrumb-leave-active {
+    transition-duration: 0.01ms !important;
+  }
 }
 
 /* breadcrumb transition */

@@ -1,5 +1,4 @@
 import { tableData } from "../../data";
-import { delay } from "@pureadmin/utils";
 import { computed, ref, onMounted, reactive } from "vue";
 import { useI18n } from "vue-i18n";
 import type { PaginationProps } from "@pureadmin/table";
@@ -81,12 +80,8 @@ export function useColumns() {
     align: "center",
   });
 
-  function onCurrentChange(page: number) {
-    console.log("onCurrentChange", page);
-    loading.value = true;
-    delay(300).then(() => {
-      loading.value = false;
-    });
+  function onCurrentChange(_page: number) {
+    loading.value = false;
   }
 
   onMounted(() => {

@@ -358,9 +358,7 @@ export function useMenu(tableRef: Ref<any>) {
     } catch (error: any) {
       message(error?.message || t("systemMenu.queryFailed"), { type: "error" });
     } finally {
-      setTimeout(() => {
-        loading.value = false;
-      }, 500);
+      loading.value = false;
     }
   }
 

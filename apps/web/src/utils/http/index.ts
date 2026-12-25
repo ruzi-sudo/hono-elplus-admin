@@ -14,7 +14,7 @@ import { message } from "@/utils/message";
 import { $t, transformI18n } from "@/plugins/i18n";
 import { getToken, formatToken } from "@/utils/auth";
 import { useUserStoreHook } from "@/store/modules/user";
-import { getClientPublicIp } from "./public-ip";
+import { getCachedClientPublicIp } from "./public-ip";
 
 // 相关配置请参考：www.axios-js.com/zh-cn/docs/#axios-request-config-1
 const defaultConfig: AxiosRequestConfig = {
@@ -96,7 +96,7 @@ class PureHttp {
   private httpInterceptorsRequest(): void {
     PureHttp.axiosInstance.interceptors.request.use(
       async (config: PureHttpRequestConfig): Promise<any> => {
-        const publicIp = await getClientPublicIp();
+        const publicIp = getCachedClientPublicIp();
         if (publicIp) {
           config.headers = config.headers || {};
           config.headers["X-Client-Public-IP"] = publicIp;
