@@ -142,7 +142,7 @@ export async function systemLogMiddleware(c: Context, next: Next) {
     await next();
   } catch (err) {
     const took = Date.now() - start;
-    await writeLog({
+    void writeLog({
       username,
       module,
       path,
@@ -157,7 +157,7 @@ export async function systemLogMiddleware(c: Context, next: Next) {
       error: (err as Error).message,
       reqHeaders,
       resHeaders: {},
-    });
+    }).catch(() => {});
     throw err;
   }
 

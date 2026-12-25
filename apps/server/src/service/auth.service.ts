@@ -1,12 +1,12 @@
-import bcrypt from "bcryptjs";
 import { randomBytes, randomUUID } from "node:crypto";
 import { eq, and, ne, isNotNull, sql, inArray } from "drizzle-orm";
 import {
   getAuth,
   getAuthEmail,
+  hashPassword,
   isStrongPassword,
-  PASSWORD_HASH_ROUNDS,
   PASSWORD_POLICY_MESSAGE,
+  verifyPassword,
 } from "../auth";
 import {
   BadRequestException,
@@ -256,13 +256,13 @@ async function persistPasswordAndRevokeSessions(
 
     if (
       currentPassword !== undefined &&
-      !(await bcrypt.compare(currentPassword, user.password))
+      !(await verifyPassword(currentPassword, user.password))
     ) {
       throw new BadRequestException("Current password is incorrect");
     }
 
     const now = new Date();
-    const passwordHash = await bcrypt.hash(password, PASSWORD_HASH_ROUNDS);
+    const passwordHash = await hashPassword(password);
     await tx
       .update(sysUsers)
       .set({ password: passwordHash, updatedAt: now })
@@ -334,7 +334,12 @@ async function issueBetterAuthSession(
   const auth = await getAuth(request);
   const email = getAuthEmail(user.id);
   const [linkedUser] = await db
-    .select({ id: authUsers.id })
+    .select({
+      id: authUsers.id,
+      name: authUsers.name,
+      email: authUsers.email,
+      image: authUsers.image,
+    })
     .from(authUsers)
     .where(eq(authUsers.legacyUserId, user.id))
     .limit(1);
@@ -356,49 +361,62 @@ async function issueBetterAuthSession(
     }
     accessToken = signedUp.token;
   } else {
-    const now = new Date();
-    await db.transaction(async (tx) => {
-      await tx
-        .update(authUsers)
-        .set({
-          name: user.username,
-          email,
-          image: null,
+    const [credentialAccount] = await db
+      .select({ id: authAccounts.id, password: authAccounts.password })
+      .from(authAccounts)
+      .where(
+        and(
+          eq(authAccounts.userId, linkedUser.id),
+          eq(authAccounts.providerId, "credential"),
+        ),
+      )
+      .limit(1);
+
+    const needsUserUpdate =
+      linkedUser.name !== user.username ||
+      linkedUser.email !== email ||
+      linkedUser.image !== null;
+    const needsAccountSync =
+      !credentialAccount || credentialAccount.password !== user.password;
+
+    if (needsUserUpdate || needsAccountSync) {
+      const now = new Date();
+      await db.transaction(async (tx) => {
+        if (needsUserUpdate) {
+          await tx
+            .update(authUsers)
+            .set({
+              name: user.username,
+              email,
+              image: null,
+              updatedAt: now,
+            } as Partial<typeof authUsers.$inferInsert>)
+            .where(eq(authUsers.id, linkedUser.id));
+        }
+
+        if (credentialAccount) {
+          if (needsAccountSync) {
+            await tx
+              .update(authAccounts)
+              .set({ password: user.password, updatedAt: now } as Partial<
+                typeof authAccounts.$inferInsert
+              >)
+              .where(eq(authAccounts.id, credentialAccount.id));
+          }
+          return;
+        }
+
+        await tx.insert(authAccounts).values({
+          id: randomUUID(),
+          accountId: linkedUser.id,
+          providerId: "credential",
+          userId: linkedUser.id,
+          password: user.password,
+          createdAt: now,
           updatedAt: now,
-        } as Partial<typeof authUsers.$inferInsert>)
-        .where(eq(authUsers.id, linkedUser.id));
-
-      const [credentialAccount] = await tx
-        .select({ id: authAccounts.id })
-        .from(authAccounts)
-        .where(
-          and(
-            eq(authAccounts.userId, linkedUser.id),
-            eq(authAccounts.providerId, "credential"),
-          ),
-        )
-        .limit(1);
-
-      if (credentialAccount) {
-        await tx
-          .update(authAccounts)
-          .set({ password: user.password, updatedAt: now } as Partial<
-            typeof authAccounts.$inferInsert
-          >)
-          .where(eq(authAccounts.id, credentialAccount.id));
-        return;
-      }
-
-      await tx.insert(authAccounts).values({
-        id: randomUUID(),
-        accountId: linkedUser.id,
-        providerId: "credential",
-        userId: linkedUser.id,
-        password: user.password,
-        createdAt: now,
-        updatedAt: now,
-      } as typeof authAccounts.$inferInsert);
-    });
+        } as typeof authAccounts.$inferInsert);
+      });
+    }
 
     const signedIn = await auth.api.signInEmail({
       body: { email, password, rememberMe: true },
@@ -490,12 +508,12 @@ export async function login(
     .limit(1);
 
   if (!user) {
-    await bcrypt.compare(password, DUMMY_PASSWORD_HASH);
+    await verifyPassword(password, DUMMY_PASSWORD_HASH);
     void recordFailedLoginLog(username, 0, clientInfo);
     throw new UnauthorizedException("Invalid username or password");
   }
 
-  const valid = await bcrypt.compare(password, user.password);
+  const valid = await verifyPassword(password, user.password);
   if (!valid) {
     void recordFailedLoginLog(username, user.id, clientInfo);
     throw new UnauthorizedException("Invalid username or password");
@@ -506,16 +524,15 @@ export async function login(
     throw new ForbiddenException("Account is disabled");
   }
 
-  const authProfile = await loadUserAuthorizationProfile(user.id, db);
-
-  const { accessToken, sessionId, authUserId } = await issueBetterAuthSession(
-    user,
-    password,
-    request,
-  );
-  const supersededCandidates = await resolveSupersededBrowserSessions(
-    clientInfo,
-  ).catch(() => []);
+  const [
+    authProfile,
+    { accessToken, sessionId, authUserId },
+    supersededCandidates,
+  ] = await Promise.all([
+    loadUserAuthorizationProfile(user.id, db),
+    issueBetterAuthSession(user, password, request),
+    resolveSupersededBrowserSessions(clientInfo).catch(() => []),
+  ]);
   const refreshToken = generateOpaqueToken();
   let credentialStored = false;
   let onlineUserId: number | null = null;
@@ -749,7 +766,7 @@ export async function register(
   }
 
   const db = await getDb();
-  const hashedPassword = await bcrypt.hash(password, PASSWORD_HASH_ROUNDS);
+  const hashedPassword = await hashPassword(password);
 
   return db.transaction(async (tx) => {
     const [existingUser] = await tx

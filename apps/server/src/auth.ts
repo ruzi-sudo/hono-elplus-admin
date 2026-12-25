@@ -32,6 +32,30 @@ export {
   PASSWORD_POLICY_MESSAGE,
 };
 
+export async function hashPassword(password: string): Promise<string> {
+  if (typeof Bun !== "undefined" && typeof Bun.password?.hash === "function") {
+    return Bun.password.hash(password, {
+      algorithm: "bcrypt",
+      cost: PASSWORD_HASH_ROUNDS,
+    });
+  }
+  return bcrypt.hash(password, PASSWORD_HASH_ROUNDS);
+}
+
+export async function verifyPassword(
+  password: string,
+  hash: string,
+): Promise<boolean> {
+  if (typeof Bun !== "undefined" && typeof Bun.password?.verify === "function") {
+    try {
+      return await Bun.password.verify(password, hash);
+    } catch {
+      return false;
+    }
+  }
+  return bcrypt.compare(password, hash);
+}
+
 export function isStrongPassword(password: string): boolean {
   if (
     password.length < PASSWORD_MIN_LENGTH ||
@@ -86,8 +110,8 @@ async function createAuth() {
       minPasswordLength: PASSWORD_LEGACY_MIN_LENGTH,
       maxPasswordLength: PASSWORD_MAX_LENGTH,
       password: {
-        hash: (password) => bcrypt.hash(password, PASSWORD_HASH_ROUNDS),
-        verify: ({ hash, password }) => bcrypt.compare(password, hash),
+        hash: (password) => hashPassword(password),
+        verify: ({ hash, password }) => verifyPassword(password, hash),
       },
     },
     user: {
