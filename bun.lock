@@ -11,6 +11,24 @@
         "turbo": "^2.5.0",
       },
     },
+    "apps/open-api": {
+      "name": "@hono-elplus-admin/open-api",
+      "version": "7.0.0",
+      "dependencies": {
+        "@hono-elplus-admin/redis": "workspace:*",
+        "@hono/zod-openapi": "^0.19.0",
+        "@hono/zod-validator": "^0.7.1",
+        "@scalar/hono-api-reference": "^0.12.34",
+        "hono": "^4.7.0",
+        "zod": "^3.23.0",
+      },
+      "devDependencies": {
+        "@types/bun": "^1.3.10",
+        "@types/node": "^20.19.41",
+        "rimraf": "^6.1.3",
+        "typescript": "^6.0.3",
+      },
+    },
     "apps/server": {
       "name": "@hono-elplus-admin/server",
       "version": "7.0.0",
@@ -394,6 +412,8 @@
     "@hono-elplus-admin/admin-web": ["@hono-elplus-admin/admin-web@workspace:apps/web"],
 
     "@hono-elplus-admin/database": ["@hono-elplus-admin/database@workspace:packages/database"],
+
+    "@hono-elplus-admin/open-api": ["@hono-elplus-admin/open-api@workspace:apps/open-api"],
 
     "@hono-elplus-admin/redis": ["@hono-elplus-admin/redis@workspace:packages/redis"],
 
