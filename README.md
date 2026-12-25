@@ -46,19 +46,26 @@
 hono-elplus-admin/
 ├── apps/
 │   ├── web/                          # 前端管理端（Vue 3 + Element Plus + Pure Admin）
-│   └── server/                       # 后端 API 服务（Hono + Drizzle + Better Auth + Redis）
-│       ├── docs/                     # 模块化中文接入指南（overview / authentication / error-handle / llms）
-│       ├── drizzle/                  # Drizzle ORM 结构迁移脚本（0000 ~ 0004）
+│   ├── server/                       # 后台管理 API 服务（Hono on Bun + Drizzle + Better Auth + Redis，默认 8080）
+│   │   ├── docs/                     # 模块化中文接入指南（overview / authentication / error-handle / llms）
+│   │   ├── drizzle/                  # Drizzle ORM 结构迁移脚本（0000 ~ 0004）
+│   │   └── src/
+│   │       ├── common/               # 集中配置常量(constants.ts)、CSRF、文档认证、OpenAPI、llms.txt 与公共 Schema
+│   │       ├── middlewares/          # 认证、RBAC、请求日志、系统审计日志中间件
+│   │       ├── routes/               # 按资源划分的 RESTful /api/v1 路由、Schema 与处理器
+│   │       └── service/              # 业务服务、会话吊销与 IP 解析
+│   └── open-api/                     # 对外公共开放 API 服务（Hono on Bun + HMAC-SHA256 + Redis 防重放，默认 8081）
+│       ├── docs/                     # 开放平台模块化中文指南（overview / authentication / error-handle / llms）
 │       └── src/
-│           ├── common/               # 集中配置常量(constants.ts)、CSRF、文档认证、OpenAPI、llms.txt 与公共 Schema
-│           ├── middlewares/          # 认证、RBAC、请求日志、系统审计日志中间件
-│           ├── routes/               # 按资源划分的 RESTful /api/v1 路由、Schema 与处理器
-│           └── service/              # 业务服务、会话吊销与 IP 解析
+│           ├── common/               # 常量、HMAC-SHA256 签名验签、开放文档开关、Scalar 3.1 与 llms.txt
+│           ├── middlewares/          # 签名鉴权、失败惩罚限流、分级 IP/AppKey 限流、Scope、日志脱敏与错误处理
+│           ├── routes/               # 公开与受保护 /open/v1 路由（health / meta / announcements / echo）
+│           └── service/              # 可信客户端 IP 解析与 Redis 原子 Nonce 防重放
 ├── packages/
 │   ├── config/                       # 共享 ESLint / TypeScript 配置
 │   ├── database/                     # 共享 MySQL / Drizzle 数据库连接封装
 │   └── redis/                        # 共享 Redis 连接、在线会话状态/凭证与限流封装
-├── test/                             # 单元测试（test/server、test/web、test/packages）
+├── test/                             # 单元测试（test/server、test/web、test/packages、test/open-api）
 ├── docker/
 │   ├── Dockerfile                    # 集成 MySQL + Redis 的开发容器镜像
 │   ├── docker-compose.yml            # 本地基础服务编排（MySQL 3308 / Redis 6381）
@@ -132,16 +139,19 @@ bun dev
 默认访问地址：
 
 - 前端：`http://localhost:8848`
-- 后端：`http://localhost:8080`
-- OpenAPI 文档：`http://localhost:8080/api/v1/docs`
+- 后端管理 API：`http://localhost:8080`
+- 后端管理 OpenAPI 文档：`http://localhost:8080/api/v1/docs`
+- 对外公共开放 API：`http://localhost:8081/open/v1`
+- 对外开放 API 文档：`http://localhost:8081/open/v1/docs`
 
 ### 常用命令
 
 ```bash
-bun dev                                           # 同时启动前后端开发服务
+bun dev                                           # 同时启动前端、管理后端与开放 API 开发服务
 bun run build                                     # 构建所有工作区包
-bun run test                                      # 运行 test/ 下的服务端、前端与共享包测试
-bun run test:server                               # 仅运行服务端测试
+bun run test                                      # 运行 test/ 下的全部单元测试
+bun run test:server                               # 仅运行管理后端测试
+bun run test:open-api                             # 仅运行开放 API 安全与契约测试
 bun run test:web                                  # 仅运行前端测试
 bun run test:packages                             # 仅运行共享包测试
 bun --filter @hono-elplus-admin/redis test        # 构建并运行 Redis 包单元测试
@@ -182,6 +192,9 @@ bun run db:studio:dev                             # 启动 Drizzle Studio
 | `ALLOW_PUBLIC_REGISTRATION` | 开发态 `true`，生产态 `false` | 是否允许公开自助注册 |
 | `ENABLE_DOCS` / `DOCS_PASSWORD` | 开发态开启，生产态关闭 | 控制内部 Scalar / OpenAPI / `llms.txt` 文档总开关（支持 `true`/`1`/`yes`/`on` 开启、`false`/`0`/`no`/`off` 关闭，非法值按关闭处理；关闭后全部文档入口返回 `404`）与访问密码 |
 | `TRUST_PROXY` / `TRUST_PROXY_HOPS` | `false` / `1` | 反向代理（Nginx / LB / CDN）部署时设为 `true` 并指定代理层数，用于安全提取真实客户端 IP、归属地与 HTTPS 协议 |
+| `OPEN_API_PORT` / `OPEN_API_ENABLE_DOCS` | `8081` / 开发态开启，生产态关闭 | `apps/open-api` 独立开放服务端口与 Scalar/`llms.txt` 文档开关（支持 `true/1/yes/on` 与 `false/0/no/off`，非法值关闭） |
+| `OPEN_API_CORS_ORIGINS` / `OPEN_API_TRUST_PROXY` | 空（默认拒绝跨域）/ `false` | 开放 API 浏览器跨域白名单（禁用 `*` 与 `credentials`）及独立反代 IP 提取开关 |
+| `OPEN_API_TIMESTAMP_SKEW_SECONDS` / `OPEN_API_APPS_JSON` | `300` / 空（Fail-Closed） | HMAC-SHA256 签名允许时间偏移窗（30-900 秒）及合作方应用凭证列表（含 `appKey`、≥32 位非占位 `secret`、`scopes`、`allowedIps`、`rateLimitPerMinute`） |
 
 ### 服务端配置常量
 
