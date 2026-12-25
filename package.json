@@ -31,7 +31,7 @@
     "lint:eslint": "turbo run lint:eslint",
     "lint:stylelint": "turbo run lint:stylelint",
     "clean": "turbo run clean",
-    "clean:cache": "rimraf bun.lock && rimraf node_modules && bun pm cache rm && bun install",
+    "clean:cache": "rimraf --glob bun.lock \"apps/*/node_modules\" \"packages/*/node_modules\" node_modules && bun pm cache rm && bun install",
     "format": "oxfmt --write .",
     "preinstall": "node -e \"if (!/^bun\\//.test(process.env.npm_config_user_agent || '')) { console.error('Use bun install in this repository.'); process.exit(1); }\""
   },
@@ -45,7 +45,7 @@
     "oxfmt": "^0.84.0",
     "oxlint": "^1.99.0",
     "tsx": "^4.7.0",
-    "turbo": "^2.5.0"
+    "turbo": "^2.11.17"
   },
   "packageManager": "bun@1.4.5"
 }
