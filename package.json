@@ -15,6 +15,7 @@
     "preview:build": "turbo run preview:build",
     "test": "node --import tsx --test \"test/**/*.test.ts\"",
     "test:server": "node --import tsx --test \"test/server/**/*.test.ts\"",
+    "test:open-api": "node --import tsx --test \"test/open-api/**/*.test.ts\"",
     "test:web": "node --import tsx --test \"test/web/**/*.test.ts\"",
     "test:packages": "node --import tsx --test \"test/packages/**/*.test.ts\"",
     "typecheck": "turbo run typecheck",

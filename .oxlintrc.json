@@ -30,7 +30,11 @@
   },
   "overrides": [
     {
-      "files": ["apps/server/**/*.ts", "packages/**/*.ts"],
+      "files": [
+        "apps/server/**/*.ts",
+        "apps/open-api/**/*.ts",
+        "packages/**/*.ts"
+      ],
       "env": {
         "node": true,
         "es2024": true
