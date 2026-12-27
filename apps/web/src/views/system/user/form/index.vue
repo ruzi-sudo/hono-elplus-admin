@@ -19,6 +19,8 @@ const props = withDefaults(defineProps<FormProps>(), {
     roleName: "",
     status: 1,
     singleSession: 0,
+    twoFactorEnabled: 0,
+    twoFactorConfirmedAt: null,
     remark: "",
   }),
 });
@@ -48,13 +50,35 @@ const displayRoleOptions = computed(() => {
   return options;
 });
 const canAssignRoles = computed(() => hasPerms("system-user:assign-role"));
-const isEditingSelfAsNonAdmin = computed(
+const isEditingSelf = computed(
   () =>
     newFormInline.value.title === "edit" &&
-    userStore.role !== "admin" &&
     Boolean(userStore.username) &&
     initialUsername === userStore.username,
 );
+const isEditingSelfAsNonAdmin = computed(
+  () => isEditingSelf.value && userStore.role !== "admin",
+);
+const canResetTwoFactor = computed(() => hasPerms("system-user:reset-2fa"));
+const isSelfBoundTwoFactor = computed(
+  () =>
+    isEditingSelf.value &&
+    newFormInline.value.twoFactorEnabled === 1 &&
+    Boolean(newFormInline.value.twoFactorConfirmedAt),
+);
+const isTwoFactorSwitchDisabled = computed(() => {
+  if (newFormInline.value.title === "add") return false;
+  if (isEditingSelfAsNonAdmin.value) return true;
+  if (isSelfBoundTwoFactor.value) return true;
+  if (
+    !isEditingSelf.value &&
+    newFormInline.value.twoFactorEnabled === 1 &&
+    !canResetTwoFactor.value
+  ) {
+    return true;
+  }
+  return false;
+});
 
 onMounted(async () => {
   if (!canAssignRoles.value) return;
@@ -168,6 +192,40 @@ defineExpose({ getRef });
             :inactive-text="t('systemUser.singleSessionDisabled')"
             :style="switchStyle"
           />
+        </el-form-item>
+      </re-col>
+
+      <re-col :value="12" :xs="24" :sm="24">
+        <el-form-item :label="t('systemUser.twoFactorField')">
+          <div class="flex flex-wrap items-center gap-2">
+            <el-switch
+              v-model="newFormInline.twoFactorEnabled"
+              inline-prompt
+              :disabled="isTwoFactorSwitchDisabled"
+              :active-value="1"
+              :inactive-value="0"
+              :active-text="t('systemUser.twoFactorSwitchOn')"
+              :inactive-text="t('systemUser.twoFactorSwitchOff')"
+              :style="switchStyle"
+            />
+            <el-tag
+              v-if="
+                newFormInline.title === 'edit' &&
+                newFormInline.twoFactorEnabled === 1 &&
+                !newFormInline.twoFactorConfirmedAt
+              "
+              type="warning"
+              size="small"
+            >
+              {{ t("systemUser.twoFactorPendingBind") }}
+            </el-tag>
+            <span
+              v-else-if="isSelfBoundTwoFactor"
+              class="text-xs text-(--el-text-color-secondary)"
+            >
+              {{ t("systemUser.twoFactorSelfBoundTip") }}
+            </span>
+          </div>
         </el-form-item>
       </re-col>
 

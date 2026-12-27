@@ -32,6 +32,8 @@ const userInfos = reactive({
   roleCode: "",
   roleName: "",
   status: 1,
+  twoFactorEnabled: 0,
+  twoFactorConfirmedAt: null as string | null,
   remark: "",
   description: "",
 });
@@ -231,6 +233,25 @@ onMounted(async () => {
           :active-text="t('common.enabled')"
           :inactive-text="t('common.disabled')"
         />
+      </el-form-item>
+      <el-form-item :label="t('accountSettings.twoFactorStatus')">
+        <el-tag
+          :type="
+            userInfos.twoFactorEnabled === 1
+              ? userInfos.twoFactorConfirmedAt
+                ? 'success'
+                : 'warning'
+              : 'info'
+          "
+        >
+          {{
+            userInfos.twoFactorEnabled === 1
+              ? userInfos.twoFactorConfirmedAt
+                ? t("common.statusEnabled")
+                : t("accountSettings.twoFactorPendingBind")
+              : t("accountSettings.twoFactorNotEnabled")
+          }}
+        </el-tag>
       </el-form-item>
       <el-form-item :label="t('accountSettings.bio')">
         <el-input

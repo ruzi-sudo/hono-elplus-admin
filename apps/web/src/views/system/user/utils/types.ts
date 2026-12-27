@@ -9,6 +9,8 @@ interface FormItemProps {
   roleName?: string;
   status: number;
   singleSession: number;
+  twoFactorEnabled: number;
+  twoFactorConfirmedAt?: string | null;
   remark: string;
 }
 interface FormProps {

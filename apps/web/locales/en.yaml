@@ -93,6 +93,7 @@ menus:
   btnEdit: Edit
   btnDelete: Delete
   btnResetPassword: Reset Password
+  btnResetTwoFactor: Reset 2FA
   btnAssignRole: Assign Roles
   btnAddRole: Add Role
   btnPermission: Permissions
@@ -272,6 +273,25 @@ login:
   pureEmailReg: Please enter email
   pureEmailCorrectReg: Please enter a valid email address
   pureRegisterFail: Registration failed
+  twoFactorTitle: Two-Factor Authentication
+  twoFactorDesc: Account {username} requires a 6-digit code from your authenticator app
+  twoFactorCodePlaceholder: Enter 6-digit authenticator code
+  twoFactorRecoveryPlaceholder: Enter one-time recovery code (e.g. XXXX-XXXX)
+  twoFactorCodeRequired: Please enter the 6-digit verification code
+  twoFactorRecoveryRequired: Please enter a recovery code
+  twoFactorCodeInvalid: Verification code must be 6 digits
+  twoFactorVerify: Verify & Sign In
+  twoFactorUseRecovery: Use a recovery code
+  twoFactorUseAuthenticator: Use authenticator code
+  twoFactorBackToLogin: Back to password sign-in
+  twoFactorVerifyFailed: Two-factor verification failed
+  twoFactorChallengeExpired: Verification session expired. Please sign in again.
+  twoFactorExpiresHint: Session expires in {time}
+  twoFactorSetupTitle: Set Up Two-Factor Authentication
+  twoFactorSetupDesc: Account {username} requires 2FA. Scan the QR code or enter the setup key, then enter the 6-digit code to finish signing in.
+  twoFactorBindAndLogin: Bind & Sign In
+  twoFactorBackupTitle: 2FA Enabled — Save Recovery Codes
+  twoFactorEnterSystem: I Have Saved Them, Enter System
 tableBar:
   pureList: List
   pureLarge: Large
@@ -423,6 +443,54 @@ accountSettings:
   passwordMismatch: The two passwords do not match
   passwordUpdated: Password updated, please sign in again
   passwordResetFailed: Failed to reset password
+  twoFactor: Two-Factor Auth (2FA)
+  twoFactorDesc: Require a 6-digit verification code from an authenticator app (such as Google Authenticator, 1Password, or Microsoft Authenticator) in addition to your password when signing in.
+  twoFactorStatus: 2FA Status
+  twoFactorConfirmedAt: Enabled At
+  twoFactorRecoveryRemaining: Recovery Codes
+  twoFactorRecoveryRemainingCount: "{count} remaining"
+  twoFactorRecoveryLowTip: You are running low on recovery codes. Regenerate and save a new set soon.
+  twoFactorNotEnabled: Not enabled
+  twoFactorPendingBind: Enabled (Setup Pending)
+  twoFactorPendingBindAlert: An administrator has enabled 2FA for your account. You can bind an authenticator app now, or you will be prompted to bind it on your next sign-in.
+  twoFactorBindNow: Bind Authenticator Now
+  twoFactorEnable: Enable 2FA
+  twoFactorDisable: Disable 2FA
+  twoFactorRegenerateCodes: Regenerate Recovery Codes
+  twoFactorLoadFailed: Failed to load 2FA settings
+  twoFactorSetupTitle: Enable Two-Factor Authentication
+  twoFactorStepPassword: Verify Password
+  twoFactorStepScan: Link Authenticator
+  twoFactorStepBackup: Save Recovery Codes
+  twoFactorPasswordTip: Confirm your current password before generating a new authenticator secret.
+  twoFactorScanTip: Scan the QR code below with your authenticator app, or enter the secret manually, then enter the 6-digit code.
+  twoFactorQrAlt: Two-factor authentication setup QR code
+  twoFactorManualSecret: Manual Setup Key
+  twoFactorCopySecret: Copy Key
+  twoFactorTotpCode: 6-Digit Verification Code
+  twoFactorTotpCodePlaceholder: Enter 6-digit code from authenticator
+  twoFactorTotpCodeRequired: Please enter the 6-digit verification code
+  twoFactorTotpCodeInvalid: Verification code must be 6 digits
+  twoFactorNextStep: Next
+  twoFactorConfirmEnable: Verify & Enable
+  twoFactorEnableSuccess: Two-factor authentication enabled
+  twoFactorEnableFailed: Failed to enable two-factor authentication
+  twoFactorSetupFailed: Failed to initialize 2FA setup
+  twoFactorBackupOnceAlert: These one-time recovery codes are shown only once. Copy or download them and store them safely offline. Each code can be used once if you lose access to your authenticator device.
+  twoFactorCopyAllCodes: Copy All Codes
+  twoFactorDownloadCodes: Download Codes
+  twoFactorDone: I Have Saved Them
+  twoFactorDisableTitle: Disable Two-Factor Authentication
+  twoFactorDisableWarning: Disabling 2FA reduces your account security and removes the second-step check on sign-in.
+  twoFactorCodeOrRecovery: Verification or Recovery Code
+  twoFactorCodeOrRecoveryPlaceholder: Enter 6-digit code or one-time recovery code
+  twoFactorCodeOrRecoveryRequired: Please enter a verification or recovery code
+  twoFactorDisableSuccess: Two-factor authentication disabled
+  twoFactorDisableFailed: Failed to disable two-factor authentication
+  twoFactorRegenerateTitle: Regenerate Recovery Codes
+  twoFactorRegenerateWarning: Generating new recovery codes immediately invalidates all previously unused codes. Verify your password and a 6-digit authenticator code to continue.
+  twoFactorRegenerateSuccess: New recovery codes generated
+  twoFactorRegenerateFailed: Failed to regenerate recovery codes
 systemUser:
   title: User Management
   addUser: Add User
@@ -456,6 +524,16 @@ systemUser:
   newPasswordRequired: Please enter new password
   resetPasswordSuccess: Password reset for {username}
   resetPasswordFailed: Failed to reset password
+  twoFactor: 2FA
+  twoFactorField: 2FA Auth
+  twoFactorSwitchOn: "On"
+  twoFactorSwitchOff: "Off"
+  twoFactorPendingBind: Pending Setup
+  twoFactorSelfBoundTip: Manage your own bound 2FA in Account Settings
+  resetTwoFactor: Reset 2FA
+  confirmResetTwoFactor: Reset two-factor authentication (2FA) for "{username}"? Their secret and recovery codes will be cleared and active sessions revoked.
+  resetTwoFactorSuccess: Two-factor authentication reset for {username}
+  resetTwoFactorFailed: Failed to reset two-factor authentication
   confirmToggleStatus: Confirm {action} user "{username}"?
   statusUpdateSuccess: User status updated
   statusUpdateFailed: Failed to update user status

@@ -20,6 +20,7 @@ import {
   deleteUser,
   batchDeleteUser,
   resetPassword,
+  resetUserTwoFactor,
 } from "@/api/system";
 import {
   ElForm,
@@ -66,6 +67,18 @@ export function useUser(tableRef: Ref) {
 
   function canResetRowPassword(row?: { username?: string; roleCode?: string }) {
     if (!row) return false;
+    if (isCurrentUserRow(row)) return false;
+    if (isProtectedUserRow(row)) return false;
+    return true;
+  }
+
+  function canResetRowTwoFactor(row?: {
+    username?: string;
+    roleCode?: string;
+    twoFactorEnabled?: number;
+  }) {
+    if (!row) return false;
+    if (row.twoFactorEnabled !== 1) return false;
     if (isCurrentUserRow(row)) return false;
     if (isProtectedUserRow(row)) return false;
     return true;
@@ -161,6 +174,32 @@ export function useUser(tableRef: Ref) {
               : t("common.statusDisabled")}
           </el-tag>
         ),
+    },
+    {
+      label: $t("systemUser.twoFactor"),
+      prop: "twoFactorEnabled",
+      minWidth: 110,
+      cellRenderer: ({ row }) => {
+        if (row.twoFactorEnabled !== 1) {
+          return (
+            <el-tag type="info" size="small">
+              {t("common.statusDisabled")}
+            </el-tag>
+          );
+        }
+        if (!row.twoFactorConfirmedAt) {
+          return (
+            <el-tag type="warning" size="small">
+              {t("systemUser.twoFactorPendingBind")}
+            </el-tag>
+          );
+        }
+        return (
+          <el-tag type="success" size="small">
+            {t("common.statusEnabled")}
+          </el-tag>
+        );
+      },
     },
     {
       label: $t("common.createdAt"),
@@ -366,6 +405,8 @@ export function useUser(tableRef: Ref) {
           roleName: row?.roleName || (row as any)?.roleCode || "",
           status: row?.status ?? 1,
           singleSession: row?.singleSession ?? 0,
+          twoFactorEnabled: row?.twoFactorEnabled ?? 0,
+          twoFactorConfirmedAt: row?.twoFactorConfirmedAt ?? null,
           remark: row?.remark ?? "",
         },
       },
@@ -390,6 +431,7 @@ export function useUser(tableRef: Ref) {
                   email: curData.email,
                   status: curData.status,
                   singleSession: curData.singleSession ?? 0,
+                  twoFactorEnabled: curData.twoFactorEnabled ?? 0,
                   remark: curData.remark,
                   ...(canAssignRoles.value ? { roleId: normalizedRoleId } : {}),
                 });
@@ -404,6 +446,11 @@ export function useUser(tableRef: Ref) {
                   !editingSelfAsNonAdmin &&
                   canAssignRoles.value &&
                   normalizedRoleId !== initialRoleId;
+                const initialTwoFactorEnabled = row?.twoFactorEnabled ?? 0;
+                const nextTwoFactorEnabled = curData.twoFactorEnabled ?? 0;
+                const twoFactorChanged =
+                  !editingSelfAsNonAdmin &&
+                  nextTwoFactorEnabled !== initialTwoFactorEnabled;
                 await updateUser({
                   id: curData.id,
                   username: curData.username,
@@ -411,6 +458,9 @@ export function useUser(tableRef: Ref) {
                   ...(editingSelfAsNonAdmin
                     ? {}
                     : { singleSession: curData.singleSession ?? 0 }),
+                  ...(twoFactorChanged
+                    ? { twoFactorEnabled: nextTwoFactorEnabled }
+                    : {}),
                   remark: curData.remark,
                   ...(roleChanged ? { roleId: normalizedRoleId } : {}),
                 });
@@ -536,6 +586,39 @@ export function useUser(tableRef: Ref) {
     });
   }
 
+  /** 管理员重置用户 2FA */
+  async function handleResetTwoFactor(row: { id: number; username: string }) {
+    try {
+      await ElMessageBox.confirm(
+        t("systemUser.confirmResetTwoFactor", { username: row.username }),
+        t("common.systemTip"),
+        {
+          confirmButtonText: t("common.confirm"),
+          cancelButtonText: t("common.cancel"),
+          type: "warning",
+          draggable: true,
+        },
+      );
+    } catch {
+      return;
+    }
+
+    try {
+      await resetUserTwoFactor({ id: row.id });
+      message(
+        t("systemUser.resetTwoFactorSuccess", { username: row.username }),
+        {
+          type: "success",
+        },
+      );
+      onSearch();
+    } catch (error: any) {
+      message(error?.message || t("systemUser.resetTwoFactorFailed"), {
+        type: "error",
+      });
+    }
+  }
+
   onMounted(async () => {
     onSearch();
   });
@@ -555,9 +638,11 @@ export function useUser(tableRef: Ref) {
     openDialog,
     handleDelete,
     handleReset,
+    handleResetTwoFactor,
     isProtectedUserRow,
     canDeleteRow,
     canResetRowPassword,
+    canResetRowTwoFactor,
     handleSizeChange,
     onSelectionCancel,
     handleCurrentChange,

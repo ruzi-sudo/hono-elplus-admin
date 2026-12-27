@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { useI18n } from "vue-i18n";
 import { getMine } from "@/api/user";
-import { useRouter } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import { ReText } from "@/components/ReText";
 import Profile from "./components/Profile.vue";
+import TwoFactor from "./components/TwoFactor.vue";
 import { computed, ref, onMounted, onBeforeMount } from "vue";
 import { useGlobal, deviceDetection } from "@pureadmin/utils";
 import { useUserStoreHook } from "@/store/modules/user";
@@ -12,12 +13,14 @@ import LaySidebarTopCollapse from "@/layout/components/lay-sidebar/components/Si
 
 import leftLine from "~icons/ri/arrow-left-s-line";
 import ProfileIcon from "~icons/ri/user-3-line";
+import ShieldKeyholeIcon from "~icons/ri/shield-keyhole-line";
 
 defineOptions({
   name: "AccountSettings",
 });
 
 const { t } = useI18n();
+const route = useRoute();
 const router = useRouter();
 const isOpen = ref(deviceDetection() ? false : true);
 const { $storage } = useGlobal<GlobalPropertiesApi>();
@@ -38,8 +41,19 @@ const panes = computed(() => [
     icon: ProfileIcon,
     component: Profile,
   },
+  {
+    key: "twoFactor",
+    label: t("accountSettings.twoFactor"),
+    icon: ShieldKeyholeIcon,
+    component: TwoFactor,
+  },
 ]);
-const witchPane = ref("profile");
+const witchPane = ref(
+  route.query.tab === "twoFactor" ? "twoFactor" : "profile",
+);
+const activePaneComponent = computed(
+  () => panes.value.find((item) => item.key === witchPane.value)?.component ?? Profile,
+);
 
 onMounted(async () => {
   try {
@@ -110,7 +124,7 @@ onMounted(async () => {
         @toggleClick="isOpen = !isOpen"
       />
       <component
-        :is="panes.find((item) => item.key === witchPane).component"
+        :is="activePaneComponent"
         :class="[!deviceDetection() && 'ml-30']"
       />
     </el-main>

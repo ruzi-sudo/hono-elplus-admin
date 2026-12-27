@@ -96,6 +96,11 @@ export const resetPassword = ({ id, password }: ResetUserPasswordRequest) => {
   });
 };
 
+/** 管理员重置用户 2FA */
+export const resetUserTwoFactor = ({ id }: UserIdRequest) => {
+  return http.request<void>("delete", `/api/v1/users/${id}/two-factor`);
+};
+
 /** 系统管理-用户管理-获取所有角色选项 */
 export const getAllRoleList = () => {
   return http.request<Result<RoleOption[]>>("get", "/api/v1/roles/options");

@@ -12,12 +12,18 @@ import type { FormInstance } from "element-plus";
 import { $t, transformI18n } from "@/plugins/i18n";
 import { useLayout } from "@/layout/hooks/useLayout";
 import LoginRegist from "./components/LoginRegist.vue";
+import LoginTwoFactor from "./components/LoginTwoFactor.vue";
+import {
+  type LoginResult,
+  type TwoFactorChallengeResult,
+  isTwoFactorChallenge,
+} from "@/api/user";
 import { useUserStoreHook } from "@/store/modules/user";
 import { prefetchClientPublicIp } from "@/utils/http/public-ip";
 import { resetRouter } from "@/router";
 import { initRouter, getRoleHomeMenu } from "@/router/utils";
 import { bg, avatar, illustration } from "./utils/static";
-import { ref, toRaw, reactive, computed } from "vue";
+import { ref, shallowRef, toRaw, reactive, computed, watch } from "vue";
 import { useRenderIcon } from "@/components/ReIcon/src/hooks";
 import { useTranslationLang } from "@/layout/hooks/useTranslationLang";
 import { useDataThemeChange } from "@/layout/hooks/useDataThemeChange";
@@ -34,15 +40,22 @@ defineOptions({
 });
 
 const router = useRouter();
-const loading = ref(false);
-const disabled = ref(false);
+const loading = shallowRef(false);
+const disabled = shallowRef(false);
 const ruleFormRef = ref<FormInstance>();
+const twoFactorChallenge = shallowRef<TwoFactorChallengeResult | null>(null);
 const currentPage = computed(() => {
   return useUserStoreHook().currentPage;
 });
 if (![0, 3].includes(useUserStoreHook().currentPage)) {
   useUserStoreHook().SET_CURRENTPAGE(0);
 }
+
+watch(currentPage, (page) => {
+  if (page !== 0) {
+    twoFactorChallenge.value = null;
+  }
+});
 
 const { t } = useI18n();
 const { initStorage } = useLayout();
@@ -59,43 +72,54 @@ const ruleForm = reactive({
   password: "",
 });
 
+const completeSessionLogin = async (session: LoginResult) => {
+  disabled.value = true;
+  try {
+    // 清理旧账号路由后获取后端路由
+    resetRouter();
+    await initRouter();
+    const homeMenu = getRoleHomeMenu(session.homePath, true);
+    const homeTarget =
+      homeMenu?.path && homeMenu.path !== "/" ? homeMenu.path : "/error/403";
+    await router.push(homeTarget);
+    message(t("login.pureLoginSuccess"), { type: "success" });
+  } catch (err: any) {
+    void useUserStoreHook().logOut();
+    message(err?.message || err || t("login.pureLoginFail"), {
+      type: "error",
+    });
+  } finally {
+    disabled.value = false;
+  }
+};
+
+const handleBackToPasswordLogin = () => {
+  twoFactorChallenge.value = null;
+  ruleForm.password = "";
+};
+
 const onLogin = async (formEl: FormInstance | undefined) => {
   if (!formEl) return;
-  await formEl.validate((valid) => {
-    if (valid) {
-      loading.value = true;
-      let loggedIn = false;
-      useUserStoreHook()
-        .loginByUsername({
-          username: ruleForm.username,
-          password: ruleForm.password,
-        })
-        .then(async ({ data }) => {
-          loggedIn = true;
-          // 清理旧账号路由后获取后端路由
-          resetRouter();
-          await initRouter();
-          disabled.value = true;
-          const homeMenu = getRoleHomeMenu(data.homePath, true);
-          const homeTarget =
-            homeMenu?.path && homeMenu.path !== "/"
-              ? homeMenu.path
-              : "/error/403";
-          await router.push(homeTarget);
-          message(t("login.pureLoginSuccess"), { type: "success" });
-        })
-        .catch((err) => {
-          if (loggedIn) {
-            void useUserStoreHook().logOut();
-          }
-          message(err?.message || err || t("login.pureLoginFail"), {
-            type: "error",
-          });
-        })
-        .finally(() => {
-          disabled.value = false;
-          loading.value = false;
-        });
+  await formEl.validate(async (valid) => {
+    if (!valid) return;
+    loading.value = true;
+    try {
+      const { data } = await useUserStoreHook().loginByUsername({
+        username: ruleForm.username,
+        password: ruleForm.password,
+      });
+      if (isTwoFactorChallenge(data)) {
+        twoFactorChallenge.value = data;
+        ruleForm.password = "";
+        return;
+      }
+      await completeSessionLogin(data);
+    } catch (err: any) {
+      message(err?.message || err || t("login.pureLoginFail"), {
+        type: "error",
+      });
+    } finally {
+      loading.value = false;
     }
   });
 };
@@ -108,6 +132,8 @@ const immediateDebounce: any = debounce(
 
 useEventListener(document, "keydown", ({ code }) => {
   if (
+    currentPage.value === 0 &&
+    !twoFactorChallenge.value &&
     ["Enter", "NumpadEnter"].includes(code) &&
     !disabled.value &&
     !loading.value
@@ -191,8 +217,15 @@ useEventListener(document, "keydown", ({ code }) => {
             </h2>
           </Motion>
 
+          <LoginTwoFactor
+            v-if="currentPage === 0 && twoFactorChallenge"
+            :username="ruleForm.username"
+            :challenge="twoFactorChallenge"
+            @verified="completeSessionLogin"
+            @back="handleBackToPasswordLogin"
+          />
           <el-form
-            v-if="currentPage === 0"
+            v-else-if="currentPage === 0"
             ref="ruleFormRef"
             :model="ruleForm"
             :rules="loginRules"

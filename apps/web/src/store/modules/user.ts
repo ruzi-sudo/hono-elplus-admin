@@ -8,9 +8,14 @@ import {
   storageLocal,
 } from "../utils";
 import {
-  type UserResult,
+  type LoginApiResult,
+  type LoginRequest,
   type RefreshTokenResult,
+  type TwoFactorLoginApiResult,
+  type VerifyTwoFactorLoginRequest,
   getLogin,
+  isTwoFactorChallenge,
+  verifyTwoFactorLogin as verifyTwoFactorLoginApi,
   refreshTokenApi,
   logoutApi,
 } from "@/api/user";
@@ -83,10 +88,31 @@ export const useUserStore = defineStore("pure-user", {
     SET_LOGINDAY(value: number) {
       this.loginDay = Number(value);
     },
-    /** 登入 */
-    async loginByUsername(data) {
-      return new Promise<UserResult>((resolve, reject) => {
+    /** 登入（密码校验；开启 2FA 时返回挑战令牌） */
+    async loginByUsername(data: LoginRequest) {
+      return new Promise<LoginApiResult>((resolve, reject) => {
         getLogin(data)
+          .then((res) => {
+            if (isTwoFactorChallenge(res?.data)) {
+              resolve(res);
+              return;
+            }
+            if (res?.data && "accessToken" in res.data && res.data.accessToken) {
+              setToken(res.data);
+              resolve(res);
+            } else {
+              reject(new Error("Invalid authentication response"));
+            }
+          })
+          .catch((error) => {
+            reject(error);
+          });
+      });
+    },
+    /** 登录 2FA 二次验证或首次强制绑定 */
+    async verifyTwoFactorLogin(data: VerifyTwoFactorLoginRequest) {
+      return new Promise<TwoFactorLoginApiResult>((resolve, reject) => {
+        verifyTwoFactorLoginApi(data)
           .then((res) => {
             if (res?.data?.accessToken) {
               setToken(res.data);

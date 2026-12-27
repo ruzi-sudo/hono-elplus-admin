@@ -114,6 +114,7 @@ class PureHttp {
         const whiteList = [
           "/api/v1/auth/tokens",
           "/api/v1/auth/sessions",
+          "/api/v1/auth/sessions/two-factor",
           "/api/v1/auth/registrations",
         ];
         return whiteList.some((url) => config.url.endsWith(url))
@@ -218,7 +219,9 @@ class PureHttp {
               ? raw.message
               : undefined;
           const requestUrl = $error.config?.url || "";
-          const isSignInRequest = requestUrl.endsWith("/api/v1/auth/sessions");
+          const isSignInRequest =
+            requestUrl.endsWith("/api/v1/auth/sessions") ||
+            requestUrl.endsWith("/api/v1/auth/sessions/two-factor");
           const isSignOutRequest = requestUrl.endsWith(
             "/api/v1/auth/sessions/current",
           );

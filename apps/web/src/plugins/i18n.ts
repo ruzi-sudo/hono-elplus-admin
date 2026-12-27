@@ -57,6 +57,7 @@ const LEGACY_MENU_TITLE_KEYS: Record<string, string> = {
   修改: "menus.btnEdit",
   删除: "menus.btnDelete",
   重置密码: "menus.btnResetPassword",
+  重置2FA: "menus.btnResetTwoFactor",
   分配角色: "menus.btnAssignRole",
   新增角色: "menus.btnAddRole",
   权限: "menus.btnPermission",

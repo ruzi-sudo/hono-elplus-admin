@@ -4,9 +4,10 @@ import { useI18n } from "vue-i18n";
 import { useUser } from "./utils/hook";
 import { PureTableBar } from "@/components/RePureTableBar";
 import { useRenderIcon } from "@/components/ReIcon/src/hooks";
-import { hasAnyPerms } from "@/utils/auth";
+import { hasPerms } from "@/utils/auth";
 
 import Password from "~icons/ri/lock-password-line";
+import ShieldKeyhole from "~icons/ri/shield-keyhole-line";
 import More from "~icons/ep/more-filled";
 import Delete from "~icons/ep/delete";
 import EditPen from "~icons/ep/edit-pen";
@@ -36,9 +37,11 @@ const {
   openDialog,
   handleDelete,
   handleReset,
+  handleResetTwoFactor,
   isProtectedUserRow,
   canDeleteRow,
   canResetRowPassword,
+  canResetRowTwoFactor,
   handleSizeChange,
   onSelectionCancel,
   handleCurrentChange,
@@ -200,8 +203,10 @@ const {
               </Auth>
               <el-dropdown
                 v-if="
-                  hasAnyPerms(['system-user:reset-password']) &&
-                  canResetRowPassword(row)
+                  (hasPerms('system-user:reset-password') &&
+                    canResetRowPassword(row)) ||
+                  (hasPerms('system-user:reset-2fa') &&
+                    canResetRowTwoFactor(row))
                 "
               >
                 <el-button
@@ -214,7 +219,7 @@ const {
                 <template #dropdown>
                   <el-dropdown-menu>
                     <Auth value="system-user:reset-password">
-                      <el-dropdown-item>
+                      <el-dropdown-item v-if="canResetRowPassword(row)">
                         <el-button
                           :class="buttonClass"
                           link
@@ -224,6 +229,20 @@ const {
                           @click="handleReset(row)"
                         >
                           {{ t("systemUser.resetPassword") }}
+                        </el-button>
+                      </el-dropdown-item>
+                    </Auth>
+                    <Auth value="system-user:reset-2fa">
+                      <el-dropdown-item v-if="canResetRowTwoFactor(row)">
+                        <el-button
+                          :class="buttonClass"
+                          link
+                          type="warning"
+                          :size="size"
+                          :icon="useRenderIcon(ShieldKeyhole)"
+                          @click="handleResetTwoFactor(row)"
+                        >
+                          {{ t("systemUser.resetTwoFactor") }}
                         </el-button>
                       </el-dropdown-item>
                     </Auth>

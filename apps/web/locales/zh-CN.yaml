@@ -93,6 +93,7 @@ menus:
   btnEdit: 修改
   btnDelete: 删除
   btnResetPassword: 重置密码
+  btnResetTwoFactor: 重置2FA
   btnAssignRole: 分配角色
   btnAddRole: 新增角色
   btnPermission: 权限
@@ -272,6 +273,25 @@ login:
   pureEmailReg: 请输入邮箱
   pureEmailCorrectReg: 邮箱格式不正确
   pureRegisterFail: 注册失败
+  twoFactorTitle: 双因素身份验证
+  twoFactorDesc: 账号 {username} 已开启两步验证，请输入验证器中的 6 位动态验证码
+  twoFactorCodePlaceholder: 请输入 6 位动态验证码
+  twoFactorRecoveryPlaceholder: 请输入一次性恢复码（如 XXXX-XXXX）
+  twoFactorCodeRequired: 请输入 6 位动态验证码
+  twoFactorRecoveryRequired: 请输入一次性恢复码
+  twoFactorCodeInvalid: 请输入 6 位数字验证码
+  twoFactorVerify: 验证并登录
+  twoFactorUseRecovery: 使用恢复码登录
+  twoFactorUseAuthenticator: 改用验证器动态码
+  twoFactorBackToLogin: 返回密码登录
+  twoFactorVerifyFailed: 两步验证失败
+  twoFactorChallengeExpired: 验证会话已过期，请返回重新输入账号密码
+  twoFactorExpiresHint: 本次验证有效期剩余 {time}
+  twoFactorSetupTitle: 首次登录绑定双因素认证
+  twoFactorSetupDesc: 账号 {username} 已开启 2FA，请先扫码或输入密钥绑定验证器，再填写 6 位动态码完成登录
+  twoFactorBindAndLogin: 绑定并登录
+  twoFactorBackupTitle: 2FA 绑定成功，请保存恢复码
+  twoFactorEnterSystem: 我已妥善保存，进入系统
 tableBar:
   pureList: 列表
   pureLarge: 宽松
@@ -423,6 +443,54 @@ accountSettings:
   passwordMismatch: 两次输入的密码不一致
   passwordUpdated: 密码已更新，请重新登录
   passwordResetFailed: 重置密码失败
+  twoFactor: 双因素认证（2FA）
+  twoFactorDesc: 开启后，登录时除账号密码外，还需输入验证器应用（如 Google Authenticator、1Password、Microsoft Authenticator）生成的 6 位动态验证码。
+  twoFactorStatus: 2FA 状态
+  twoFactorConfirmedAt: 启用时间
+  twoFactorRecoveryRemaining: 剩余恢复码
+  twoFactorRecoveryRemainingCount: "{count} 个可用"
+  twoFactorRecoveryLowTip: 剩余恢复码较少，建议尽快重新生成并妥善保存。
+  twoFactorNotEnabled: 未开启
+  twoFactorPendingBind: 已开启（待绑定）
+  twoFactorPendingBindAlert: 管理员已为当前账号开启 2FA，您可立即完成验证器绑定；若暂未绑定，下次登录时也将强制要求完成绑定。
+  twoFactorBindNow: 立即绑定验证器
+  twoFactorEnable: 启用 2FA
+  twoFactorDisable: 关闭 2FA
+  twoFactorRegenerateCodes: 重新生成恢复码
+  twoFactorLoadFailed: 加载 2FA 配置失败
+  twoFactorSetupTitle: 启用双因素认证（2FA）
+  twoFactorStepPassword: 验证密码
+  twoFactorStepScan: 绑定验证器
+  twoFactorStepBackup: 保存恢复码
+  twoFactorPasswordTip: 为保障账号安全，请先输入当前登录密码以生成绑定密钥。
+  twoFactorScanTip: 请使用验证器 App 扫描下方二维码，或手动输入密钥后填写生成的 6 位动态验证码。
+  twoFactorQrAlt: 双因素认证绑定二维码
+  twoFactorManualSecret: 手动输入密钥
+  twoFactorCopySecret: 复制密钥
+  twoFactorTotpCode: 6 位动态验证码
+  twoFactorTotpCodePlaceholder: 请输入验证器显示的 6 位数字
+  twoFactorTotpCodeRequired: 请输入 6 位动态验证码
+  twoFactorTotpCodeInvalid: 验证码必须为 6 位数字
+  twoFactorNextStep: 下一步
+  twoFactorConfirmEnable: 验证并启用
+  twoFactorEnableSuccess: 双因素认证已启用
+  twoFactorEnableFailed: 启用双因素认证失败
+  twoFactorSetupFailed: 初始化 2FA 绑定失败
+  twoFactorBackupOnceAlert: 以下一次性恢复码仅展示本次，请立即复制或下载并离线妥善保存。当手机丢失无法获取动态码时，每个恢复码可替代动态码使用一次。
+  twoFactorCopyAllCodes: 复制全部恢复码
+  twoFactorDownloadCodes: 下载恢复码
+  twoFactorDone: 我已妥善保存
+  twoFactorDisableTitle: 关闭双因素认证（2FA）
+  twoFactorDisableWarning: 关闭 2FA 后，账号登录将不再需要动态验证码，安全性会降低。
+  twoFactorCodeOrRecovery: 动态验证码或恢复码
+  twoFactorCodeOrRecoveryPlaceholder: 请输入 6 位动态验证码或一次性恢复码
+  twoFactorCodeOrRecoveryRequired: 请输入动态验证码或恢复码
+  twoFactorDisableSuccess: 已关闭双因素认证
+  twoFactorDisableFailed: 关闭双因素认证失败
+  twoFactorRegenerateTitle: 重新生成 2FA 恢复码
+  twoFactorRegenerateWarning: 重新生成后，原有未使用的恢复码将立即失效。请先输入当前密码与 6 位动态验证码。
+  twoFactorRegenerateSuccess: 已生成新的恢复码
+  twoFactorRegenerateFailed: 重新生成恢复码失败
 systemUser:
   title: 用户管理
   addUser: 新增用户
@@ -456,6 +524,16 @@ systemUser:
   newPasswordRequired: 请输入新密码
   resetPasswordSuccess: 已成功重置 {username} 用户的密码
   resetPasswordFailed: 重置失败
+  twoFactor: 2FA 状态
+  twoFactorField: 双因素认证
+  twoFactorSwitchOn: 开启
+  twoFactorSwitchOff: 关闭
+  twoFactorPendingBind: 待绑定
+  twoFactorSelfBoundTip: 已绑定的个人 2FA 请在账户设置中关闭
+  resetTwoFactor: 重置 2FA
+  confirmResetTwoFactor: 确认要重置「{username}」用户的双因素认证（2FA）吗？重置后将清除其密钥与恢复码并强制下线当前会话。
+  resetTwoFactorSuccess: 已成功重置 {username} 用户的双因素认证
+  resetTwoFactorFailed: 重置双因素认证失败
   confirmToggleStatus: 确认要{action}「{username}」用户吗?
   statusUpdateSuccess: 已成功修改用户状态
   statusUpdateFailed: 修改用户状态失败

@@ -93,6 +93,7 @@ menus:
   btnEdit: 修改
   btnDelete: 刪除
   btnResetPassword: 重設密碼
+  btnResetTwoFactor: 重設2FA
   btnAssignRole: 分配角色
   btnAddRole: 新增角色
   btnPermission: 權限
@@ -272,6 +273,25 @@ login:
   pureEmailReg: 請輸入電子信箱
   pureEmailCorrectReg: 電子信箱格式不正確
   pureRegisterFail: 註冊失敗
+  twoFactorTitle: 雙因素身分驗證
+  twoFactorDesc: 帳號 {username} 已開啟兩步驟驗證，請輸入驗證器中的 6 位數動態驗證碼
+  twoFactorCodePlaceholder: 請輸入 6 位數動態驗證碼
+  twoFactorRecoveryPlaceholder: 請輸入一次性復原碼（如 XXXX-XXXX）
+  twoFactorCodeRequired: 請輸入 6 位數動態驗證碼
+  twoFactorRecoveryRequired: 請輸入一次性復原碼
+  twoFactorCodeInvalid: 請輸入 6 位數字驗證碼
+  twoFactorVerify: 驗證並登入
+  twoFactorUseRecovery: 使用復原碼登入
+  twoFactorUseAuthenticator: 改用驗證器動態碼
+  twoFactorBackToLogin: 返回密碼登入
+  twoFactorVerifyFailed: 兩步驟驗證失敗
+  twoFactorChallengeExpired: 驗證工作階段已過期，請返回重新輸入帳號密碼
+  twoFactorExpiresHint: 本次驗證有效期限剩餘 {time}
+  twoFactorSetupTitle: 首次登入綁定雙因素驗證
+  twoFactorSetupDesc: 帳號 {username} 已開啟 2FA，請先掃描 QR Code 或輸入金鑰綁定驗證器，再填寫 6 位數動態碼完成登入
+  twoFactorBindAndLogin: 綁定並登入
+  twoFactorBackupTitle: 2FA 綁定成功，請保存復原碼
+  twoFactorEnterSystem: 我已妥善保存，進入系統
 tableBar:
   pureList: 列表
   pureLarge: 寬鬆
@@ -423,6 +443,54 @@ accountSettings:
   passwordMismatch: 兩次輸入的密碼不一致
   passwordUpdated: 密碼已更新，請重新登入
   passwordResetFailed: 重設密碼失敗
+  twoFactor: 雙因素驗證（2FA）
+  twoFactorDesc: 開啟後，登入時除帳號密碼外，還需輸入驗證器應用程式（如 Google Authenticator、1Password、Microsoft Authenticator）產生的 6 位數動態驗證碼。
+  twoFactorStatus: 2FA 狀態
+  twoFactorConfirmedAt: 啟用時間
+  twoFactorRecoveryRemaining: 剩餘復原碼
+  twoFactorRecoveryRemainingCount: "{count} 個可用"
+  twoFactorRecoveryLowTip: 剩餘復原碼較少，建議儘快重新產生並妥善保存。
+  twoFactorNotEnabled: 未開啟
+  twoFactorPendingBind: 已開啟（待綁定）
+  twoFactorPendingBindAlert: 管理員已為目前帳號開啟 2FA，您可立即完成驗證器綁定；若暫未綁定，下次登入時也將強制要求完成綁定。
+  twoFactorBindNow: 立即綁定驗證器
+  twoFactorEnable: 啟用 2FA
+  twoFactorDisable: 關閉 2FA
+  twoFactorRegenerateCodes: 重新產生復原碼
+  twoFactorLoadFailed: 載入 2FA 設定失敗
+  twoFactorSetupTitle: 啟用雙因素驗證（2FA）
+  twoFactorStepPassword: 驗證密碼
+  twoFactorStepScan: 綁定驗證器
+  twoFactorStepBackup: 保存復原碼
+  twoFactorPasswordTip: 為保障帳號安全，請先輸入目前登入密碼以產生綁定金鑰。
+  twoFactorScanTip: 請使用驗證器 App 掃描下方 QR Code，或手動輸入金鑰後填寫產生的 6 位數動態驗證碼。
+  twoFactorQrAlt: 雙因素驗證綁定 QR Code
+  twoFactorManualSecret: 手動輸入金鑰
+  twoFactorCopySecret: 複製金鑰
+  twoFactorTotpCode: 6 位數動態驗證碼
+  twoFactorTotpCodePlaceholder: 請輸入驗證器顯示的 6 位數字
+  twoFactorTotpCodeRequired: 請輸入 6 位數動態驗證碼
+  twoFactorTotpCodeInvalid: 驗證碼必須為 6 位數字
+  twoFactorNextStep: 下一步
+  twoFactorConfirmEnable: 驗證並啟用
+  twoFactorEnableSuccess: 雙因素驗證已啟用
+  twoFactorEnableFailed: 啟用雙因素驗證失敗
+  twoFactorSetupFailed: 初始化 2FA 綁定失敗
+  twoFactorBackupOnceAlert: 以下一次性復原碼僅顯示本次，請立即複製或下載並離線妥善保存。當手機遺失無法取得動態碼時，每個復原碼可替代動態碼使用一次。
+  twoFactorCopyAllCodes: 複製全部復原碼
+  twoFactorDownloadCodes: 下載復原碼
+  twoFactorDone: 我已妥善保存
+  twoFactorDisableTitle: 關閉雙因素驗證（2FA）
+  twoFactorDisableWarning: 關閉 2FA 後，帳號登入將不再需要動態驗證碼，安全性會降低。
+  twoFactorCodeOrRecovery: 動態驗證碼或復原碼
+  twoFactorCodeOrRecoveryPlaceholder: 請輸入 6 位數動態驗證碼或一次性復原碼
+  twoFactorCodeOrRecoveryRequired: 請輸入動態驗證碼或復原碼
+  twoFactorDisableSuccess: 已關閉雙因素驗證
+  twoFactorDisableFailed: 關閉雙因素驗證失敗
+  twoFactorRegenerateTitle: 重新產生 2FA 復原碼
+  twoFactorRegenerateWarning: 重新產生後，原有未使用的復原碼將立即失效。請先輸入目前密碼與 6 位數動態驗證碼。
+  twoFactorRegenerateSuccess: 已產生新的復原碼
+  twoFactorRegenerateFailed: 重新產生復原碼失敗
 systemUser:
   title: 使用者管理
   addUser: 新增使用者
@@ -456,6 +524,16 @@ systemUser:
   newPasswordRequired: 請輸入新密碼
   resetPasswordSuccess: 已成功重設 {username} 使用者的密碼
   resetPasswordFailed: 重設失敗
+  twoFactor: 2FA 狀態
+  twoFactorField: 雙因素驗證
+  twoFactorSwitchOn: 開啟
+  twoFactorSwitchOff: 關閉
+  twoFactorPendingBind: 待綁定
+  twoFactorSelfBoundTip: 已綁定的個人 2FA 請在帳戶設定中關閉
+  resetTwoFactor: 重設 2FA
+  confirmResetTwoFactor: 確認要重設「{username}」使用者的雙因素驗證（2FA）嗎？重設後將清除其金鑰與復原碼並強制下線目前工作階段。
+  resetTwoFactorSuccess: 已成功重設 {username} 使用者的雙因素驗證
+  resetTwoFactorFailed: 重設雙因素驗證失敗
   confirmToggleStatus: 確認要{action}「{username}」使用者嗎?
   statusUpdateSuccess: 已成功修改使用者狀態
   statusUpdateFailed: 修改使用者狀態失敗

@@ -36,6 +36,8 @@ export type UserListItem = {
   email: string;
   status: number;
   singleSession: number;
+  twoFactorEnabled: number;
+  twoFactorConfirmedAt: string | null;
   roleId: number | null;
   roleCode: string;
   roleName: string;
@@ -49,6 +51,7 @@ export type CreateUserRequest = {
   email: string;
   status?: number;
   singleSession?: number;
+  twoFactorEnabled?: number;
   roleId?: number | null;
   remark?: string;
 };
@@ -59,6 +62,7 @@ export type UpdateUserRequest = {
   email?: string;
   status?: number;
   singleSession?: number;
+  twoFactorEnabled?: number;
   roleId?: number | null;
   remark?: string;
 };
