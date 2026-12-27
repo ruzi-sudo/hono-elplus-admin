@@ -12,6 +12,55 @@ import removeConsole from "vite-plugin-remove-console";
 import VueI18nPlugin from "@intlify/unplugin-vue-i18n/vite";
 import { codeInspectorPlugin } from "code-inspector-plugin";
 
+function isLocaleRelatedModuleId(id: string): boolean {
+  const normalized = id.replace(/\\/g, "/");
+  return (
+    normalized.includes("virtual:intlify-i18n-") ||
+    normalized.includes("/locales/") ||
+    normalized.endsWith("/src/plugins/i18n.ts")
+  );
+}
+
+function invalidateLocaleModules<N>(graph: {
+  idToModuleMap: Map<string, N>;
+  invalidateModule: (mod: N) => void;
+}): boolean {
+  let invalidated = false;
+  for (const [id, mod] of graph.idToModuleMap) {
+    if (isLocaleRelatedModuleId(id)) {
+      graph.invalidateModule(mod);
+      invalidated = true;
+    }
+  }
+  return invalidated;
+}
+
+function localeYamlHmrPlugin(): PluginOption {
+  return {
+    name: "locale-yaml-hmr",
+    apply: "serve",
+    handleHotUpdate({ file, server }) {
+      const normalized = file.replace(/\\/g, "/");
+      if (!/\/locales\/[^/]+\.ya?ml$/i.test(normalized)) return;
+
+      // @intlify/unplugin-vue-i18n virtualizes imported YAML files to
+      // `virtual:intlify-i18n-*` on Vite 8 without invalidating them in HMR.
+      let invalidated = invalidateLocaleModules(server.moduleGraph);
+      if (server.environments) {
+        for (const env of Object.values(server.environments)) {
+          if (invalidateLocaleModules(env.moduleGraph)) {
+            invalidated = true;
+          }
+        }
+      }
+      if (invalidated) {
+        server.ws.send({ type: "full-reload", path: "*" });
+        return [];
+      }
+    },
+  };
+}
+
 export async function getPluginsList(
   VITE_COMPRESSION: ViteCompression,
 ): Promise<PluginOption[]> {
@@ -30,6 +79,7 @@ export async function getPluginsList(
     VueI18nPlugin({
       include: [pathResolve("../locales/**")],
     }),
+    localeYamlHmrPlugin(),
     /**
      * 在页面上按住组合键时，鼠标在页面移动即会在 DOM 上出现遮罩层并显示相关信息，点击一下将自动打开 IDE 并将光标定位到元素对应的代码位置
      * Mac 默认组合键 Option + Shift
