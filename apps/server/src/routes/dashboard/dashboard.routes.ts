@@ -5,6 +5,7 @@ import {
   ForbiddenResponse,
   InternalErrorResponse,
   NotFoundResponse,
+  ServiceUnavailableResponse,
   TooManyRequestsResponse,
   UnauthorizedResponse,
   ValidationErrorResponse,
@@ -12,8 +13,16 @@ import {
 import {
   ChangeProfilePasswordBodySchema,
   DashboardCardsResponseSchema,
+  DisableTwoFactorBodySchema,
+  EnableTwoFactorBodySchema,
   MapPointsResponseSchema,
   ProfileResponseSchema,
+  RegenerateRecoveryCodesBodySchema,
+  SetupTwoFactorBodySchema,
+  TwoFactorEnableResponseSchema,
+  TwoFactorRecoveryCodesResponseSchema,
+  TwoFactorSetupResponseSchema,
+  TwoFactorStatusResponseSchema,
   UpdateProfileBodySchema,
 } from "./dashboard.schemas";
 
@@ -22,6 +31,9 @@ const PROFILE_EXAMPLE = {
   username: "admin",
   email: "admin@pureadmin.cn",
   status: 1,
+  twoFactorEnabled: 0,
+  twoFactorConfirmedAt: null,
+  twoFactorRecoveryCodesRemaining: 0,
   remark: "系统管理员",
   roleId: 1,
   roleCode: "admin",
@@ -198,5 +210,275 @@ export const changeProfilePassword = createRoute({
     422: ValidationErrorResponse,
     429: TooManyRequestsResponse,
     500: InternalErrorResponse,
+  },
+});
+
+export const getProfileTwoFactor = createRoute({
+  method: "get",
+  path: "/profile/two-factor",
+  tags: ["仪表盘与个人中心"],
+  summary: "查询当前用户 2FA 状态",
+  description:
+    "返回当前账号是否已启用双因素认证、启用完成时间及剩余可用恢复码数量，绝不返回密钥或恢复码内容。",
+  responses: {
+    200: {
+      description: "2FA 状态查询成功",
+      content: {
+        "application/json": {
+          schema: TwoFactorStatusResponseSchema,
+          example: {
+            data: {
+              enabled: true,
+              configured: true,
+              confirmedAt: "2026-12-25T12:30:00.000Z",
+              recoveryCodesRemaining: 8,
+            },
+          },
+        },
+      },
+    },
+    401: UnauthorizedResponse,
+    403: ForbiddenResponse,
+    404: NotFoundResponse,
+    500: InternalErrorResponse,
+  },
+});
+
+export const setupProfileTwoFactor = createRoute({
+  method: "post",
+  path: "/profile/two-factor/setup",
+  tags: ["仪表盘与个人中心"],
+  summary: "初始化当前用户 2FA 绑定",
+  description:
+    "校验当前密码后生成待确认的 TOTP 密钥与 otpauth 二维码链接（暂存 Redis 10 分钟），未完成验证码确认前不会生效。",
+  request: {
+    body: {
+      required: true,
+      description: "初始化 2FA 身份验证参数",
+      content: {
+        "application/json": {
+          schema: SetupTwoFactorBodySchema,
+          example: { currentPassword: "StrongPass#2026" },
+        },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: "待确认 2FA 密钥生成成功",
+      content: {
+        "application/json": {
+          schema: TwoFactorSetupResponseSchema,
+          example: {
+            data: {
+              secret: "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
+              otpauthUrl:
+                "otpauth://totp/HonoElplusAdmin:operator?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=HonoElplusAdmin&algorithm=SHA1&digits=6&period=30",
+              issuer: "HonoElplusAdmin",
+              accountName: "operator",
+              expiresIn: 600,
+            },
+          },
+        },
+      },
+    },
+    400: {
+      description: "当前密码错误",
+      content: {
+        "application/json": {
+          schema: BadRequestResponse.content["application/json"].schema,
+          example: { code: 400, message: "Current password is incorrect" },
+        },
+      },
+    },
+    401: UnauthorizedResponse,
+    403: ForbiddenResponse,
+    404: NotFoundResponse,
+    409: {
+      description: "当前账号已启用 2FA",
+      content: {
+        "application/json": {
+          schema: ConflictResponse.content["application/json"].schema,
+          example: {
+            code: 409,
+            message: "Two-factor authentication is already enabled",
+          },
+        },
+      },
+    },
+    422: ValidationErrorResponse,
+    429: TooManyRequestsResponse,
+    500: InternalErrorResponse,
+    503: ServiceUnavailableResponse,
+  },
+});
+
+export const enableProfileTwoFactor = createRoute({
+  method: "post",
+  path: "/profile/two-factor/enable",
+  tags: ["仪表盘与个人中心"],
+  summary: "验证动态码并正式启用 2FA",
+  description:
+    "校验验证器生成的 6 位动态码后加密持久化密钥、正式开启 2FA，并一次性返回 8 组明文恢复码。",
+  request: {
+    body: {
+      required: true,
+      description: "6 位 TOTP 验证码参数",
+      content: {
+        "application/json": {
+          schema: EnableTwoFactorBodySchema,
+          example: { totpCode: "482913" },
+        },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: "2FA 启用成功并返回一次性恢复码",
+      content: {
+        "application/json": {
+          schema: TwoFactorEnableResponseSchema,
+          example: {
+            data: {
+              enabled: true,
+              confirmedAt: "2026-12-25T12:30:00.000Z",
+              backupCodes: ["A7K9-M2P4", "C3N8-R5T2"],
+            },
+          },
+        },
+      },
+    },
+    400: {
+      description: "绑定会话已过期或 6 位验证码错误",
+      content: {
+        "application/json": {
+          schema: BadRequestResponse.content["application/json"].schema,
+          example: { code: 400, message: "Invalid or expired verification code" },
+        },
+      },
+    },
+    401: UnauthorizedResponse,
+    403: ForbiddenResponse,
+    404: NotFoundResponse,
+    409: {
+      description: "当前账号已启用 2FA",
+      content: {
+        "application/json": {
+          schema: ConflictResponse.content["application/json"].schema,
+          example: {
+            code: 409,
+            message: "Two-factor authentication is already enabled",
+          },
+        },
+      },
+    },
+    422: ValidationErrorResponse,
+    429: TooManyRequestsResponse,
+    500: InternalErrorResponse,
+    503: ServiceUnavailableResponse,
+  },
+});
+
+export const disableProfileTwoFactor = createRoute({
+  method: "post",
+  path: "/profile/two-factor/disable",
+  tags: ["仪表盘与个人中心"],
+  summary: "关闭当前用户 2FA",
+  description:
+    "校验当前密码与 6 位动态码（或恢复码）后关闭双因素认证，并彻底清除加密密钥与恢复码记录。",
+  request: {
+    body: {
+      required: true,
+      description: "关闭 2FA 验证参数",
+      content: {
+        "application/json": {
+          schema: DisableTwoFactorBodySchema,
+          example: {
+            currentPassword: "StrongPass#2026",
+            twoFactorCode: "482913",
+          },
+        },
+      },
+    },
+  },
+  responses: {
+    204: { description: "2FA 已关闭（无响应体）" },
+    400: {
+      description: "未启用 2FA、密码错误或验证码错误",
+      content: {
+        "application/json": {
+          schema: BadRequestResponse.content["application/json"].schema,
+          example: {
+            code: 400,
+            message: "Invalid or expired two-factor verification code",
+          },
+        },
+      },
+    },
+    401: UnauthorizedResponse,
+    403: ForbiddenResponse,
+    404: NotFoundResponse,
+    422: ValidationErrorResponse,
+    429: TooManyRequestsResponse,
+    500: InternalErrorResponse,
+    503: ServiceUnavailableResponse,
+  },
+});
+
+export const regenerateProfileRecoveryCodes = createRoute({
+  method: "post",
+  path: "/profile/two-factor/recovery-codes",
+  tags: ["仪表盘与个人中心"],
+  summary: "重新生成 2FA 恢复码",
+  description:
+    "校验当前密码与 6 位 TOTP 动态码后签发 8 组全新恢复码并立即作废全部旧恢复码（仅本次展示）。",
+  request: {
+    body: {
+      required: true,
+      description: "重置恢复码身份校验参数",
+      content: {
+        "application/json": {
+          schema: RegenerateRecoveryCodesBodySchema,
+          example: {
+            currentPassword: "StrongPass#2026",
+            totpCode: "482913",
+          },
+        },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: "新恢复码生成成功",
+      content: {
+        "application/json": {
+          schema: TwoFactorRecoveryCodesResponseSchema,
+          example: {
+            data: {
+              backupCodes: ["B4C7-D9E2", "F6G3-H8J5"],
+            },
+          },
+        },
+      },
+    },
+    400: {
+      description: "未启用 2FA、密码错误或 6 位验证码错误",
+      content: {
+        "application/json": {
+          schema: BadRequestResponse.content["application/json"].schema,
+          example: {
+            code: 400,
+            message: "Invalid or expired two-factor verification code",
+          },
+        },
+      },
+    },
+    401: UnauthorizedResponse,
+    403: ForbiddenResponse,
+    404: NotFoundResponse,
+    422: ValidationErrorResponse,
+    429: TooManyRequestsResponse,
+    500: InternalErrorResponse,
+    503: ServiceUnavailableResponse,
   },
 });

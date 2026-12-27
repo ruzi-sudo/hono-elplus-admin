@@ -27,6 +27,11 @@ const SINGLE_SESSION_DESC = toMarkdownEnumTable("单点登录开关", [
   { value: 1, label: "开启（仅允许单设备在线，新登录驱逐旧会话）" },
 ]);
 
+const USER_TWO_FACTOR_DESC = toMarkdownEnumTable("2FA 状态", [
+  { value: 0, label: "未启用" },
+  { value: 1, label: "已启用" },
+]);
+
 export const UserIdParamSchema = positiveIntParam("目标用户 ID", 2);
 
 export const ListUsersQuerySchema = z
@@ -112,6 +117,17 @@ export const CreateUserBodySchema = z
         description: SINGLE_SESSION_DESC,
         example: 0,
       }),
+    twoFactorEnabled: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(1)
+      .optional()
+      .openapi({
+        type: "integer",
+        description: USER_TWO_FACTOR_DESC,
+        example: 0,
+      }),
     roleId: z
       .number()
       .int()
@@ -156,6 +172,17 @@ export const UpdateUserBodySchema = z
       .openapi({
         type: "integer",
         description: SINGLE_SESSION_DESC,
+        example: 1,
+      }),
+    twoFactorEnabled: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(1)
+      .optional()
+      .openapi({
+        type: "integer",
+        description: USER_TWO_FACTOR_DESC,
         example: 1,
       }),
     roleId: z
@@ -220,6 +247,17 @@ export const UserItemSchema = z
       .number()
       .int()
       .openapi({ description: SINGLE_SESSION_DESC, example: 0 }),
+    twoFactorEnabled: z
+      .number()
+      .int()
+      .openapi({ description: USER_TWO_FACTOR_DESC, example: 0 }),
+    twoFactorConfirmedAt: z
+      .string()
+      .nullable()
+      .openapi({
+        description: "2FA 完成验证并启用时间（ISO 8601 UTC）",
+        example: "2026-12-25T12:30:00.000Z",
+      }),
     roleId: z
       .number()
       .int()

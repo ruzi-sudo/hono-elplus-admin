@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { OpenAPIHono } from "@hono/zod-openapi";
 import type { Context } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
@@ -105,6 +106,17 @@ route.use("/auth/sessions", async (c, next) => {
   await next();
 });
 
+route.use("/auth/sessions/two-factor", async (c, next) => {
+  if (c.req.method === "POST") {
+    assertValidCookieRequest(c, {
+      requireJsonContentType: true,
+      allowedOrigins: resolveCorsOrigins(),
+      allowSameSite: true,
+    });
+  }
+  await next();
+});
+
 route.openapi(routes.createSession, async (c) => {
   const body = c.req.valid("json");
   const rateLimitIp = getRateLimitIp(c);
@@ -168,10 +180,99 @@ route.openapi(routes.createSession, async (c) => {
   const priorRefreshToken =
     getCookie(c, REFRESH_TOKEN_COOKIE_NAME)?.trim() || undefined;
 
-  const data = await authService.login(
+  const result = await authService.login(
     body.username,
     body.password,
     c.req.raw,
+    {
+      ip: clientIp,
+      ua: c.req.header("user-agent") || "",
+      priorRefreshToken,
+      priorAccessToken,
+    },
+  );
+  c.header("Cache-Control", "no-store");
+  if (result.requiresTwoFactor) {
+    return c.json(
+      {
+        data: result.setupRequired
+          ? {
+              requiresTwoFactor: true as const,
+              setupRequired: true,
+              challengeToken: result.challengeToken,
+              expiresIn: result.expiresIn,
+              secret: result.secret,
+              otpauthUrl: result.otpauthUrl,
+              issuer: result.issuer,
+              accountName: result.accountName,
+            }
+          : {
+              requiresTwoFactor: true as const,
+              setupRequired: false,
+              challengeToken: result.challengeToken,
+              expiresIn: result.expiresIn,
+            },
+      },
+      200,
+    );
+  }
+  setRefreshTokenCookie(c, result.session.refreshToken);
+  c.header("Location", "/api/v1/auth/sessions/current");
+  return c.json({ data: result.session }, 201);
+});
+
+route.openapi(routes.verifyTwoFactorSession, async (c) => {
+  const body = c.req.valid("json");
+  const rateLimitIp = getRateLimitIp(c);
+  const clientIp = getClientIp(c);
+  const challengeKey = createHash("sha256")
+    .update(body.challengeToken)
+    .digest("hex")
+    .slice(0, 32);
+
+  const [ipRate, challengeRate] = await Promise.all([
+    checkRateLimit(
+      "two-factor-verify-ip",
+      rateLimitIp,
+      RATE_LIMITS.twoFactorVerify.ipMax,
+      RATE_LIMITS.twoFactorVerify.windowSeconds,
+    ),
+    checkRateLimit(
+      "two-factor-verify-challenge",
+      challengeKey,
+      RATE_LIMITS.twoFactorVerify.challengeMax,
+      RATE_LIMITS.twoFactorVerify.windowSeconds,
+    ),
+  ]);
+
+  const resetAt =
+    Math.floor(Date.now() / 1000) + RATE_LIMITS.twoFactorVerify.windowSeconds;
+  c.header(
+    "X-RateLimit-Limit",
+    String(RATE_LIMITS.twoFactorVerify.challengeMax),
+  );
+  c.header(
+    "X-RateLimit-Remaining",
+    String(Math.min(ipRate.remaining, challengeRate.remaining)),
+  );
+  c.header("X-RateLimit-Reset", String(resetAt));
+
+  if (!ipRate.allowed || !challengeRate.allowed) {
+    throw new TooManyRequestsException(
+      "Too many two-factor verification attempts, please try again later",
+    );
+  }
+
+  const authHeader = c.req.header("Authorization") || "";
+  const priorAccessToken = authHeader.startsWith("Bearer ")
+    ? authHeader.slice(7).trim() || undefined
+    : undefined;
+  const priorRefreshToken =
+    getCookie(c, REFRESH_TOKEN_COOKIE_NAME)?.trim() || undefined;
+
+  const data = await authService.completeTwoFactorLogin(
+    body.challengeToken,
+    body.twoFactorCode,
     {
       ip: clientIp,
       ua: c.req.header("user-agent") || "",

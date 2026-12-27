@@ -17,10 +17,10 @@
 
 ##### 核心业务模块
 
-- **认证与会话**：登录签发会话 `POST /api/v1/auth/sessions`、自助注册 `POST /api/v1/auth/registrations`、刷新访问令牌 `POST /api/v1/auth/tokens`、退出当前会话 `DELETE /api/v1/auth/sessions/current`。
-- **用户管理**：分页查询与新建用户 `GET /api/v1/users`、`POST /api/v1/users`，单条详情、更新、删除、批量删除与重置密码（`/api/v1/users/{id}`、`/api/v1/users/{id}/password`）。
+- **认证与会话**：登录签发会话 `POST /api/v1/auth/sessions`、2FA 二次验证 `POST /api/v1/auth/sessions/two-factor`、自助注册 `POST /api/v1/auth/registrations`、刷新访问令牌 `POST /api/v1/auth/tokens`、退出当前会话 `DELETE /api/v1/auth/sessions/current`。
+- **用户管理**：分页查询与新建用户 `GET /api/v1/users`、`POST /api/v1/users`，单条详情、更新、删除、批量删除、重置密码与重置 2FA（`/api/v1/users/{id}`、`/api/v1/users/{id}/password`、`/api/v1/users/{id}/two-factor`）。
 - **角色管理**：分页查询与新建角色 `GET /api/v1/roles`、`POST /api/v1/roles`，获取可分配角色选项 `GET /api/v1/roles/options`，角色详情、更新、删除、菜单首页授权与接口权限授权（`/api/v1/roles/{id}`、`/api/v1/roles/{id}/menus`、`/api/v1/roles/{id}/api-permissions`）。
 - **接口权限管理**：查询接口目录与可配置角色 `GET /api/v1/api-permissions`、`GET /api/v1/api-permissions/roles`，新增、查看与更新接口定义 `POST /api/v1/api-permissions`（`/api/v1/api-permissions/{id}`）。
 - **菜单与路由**：查询全部菜单 `GET /api/v1/menus`、角色授权菜单树 `GET /api/v1/menus/options`、新增菜单 `POST /api/v1/menus`、同级拖拽排序 `PUT /api/v1/menus/order`、单条维护（`/api/v1/menus/{id}`）及拉取当前用户动态路由 `GET /api/v1/routes`。
 - **系统监控与日志**：查询在线会话 `GET /api/v1/online-users` 与单条强退（`/api/v1/online-users/{id}`）、登录日志 `GET /api/v1/login-logs` 与删除清空（`/api/v1/login-logs/batch`、`/api/v1/login-logs`）、系统操作日志 `GET /api/v1/system-logs` 与详情/删除/清空（`/api/v1/system-logs/{id}`、`/api/v1/system-logs/batch`、`/api/v1/system-logs`）。
-- **仪表盘与个人中心**：首页服务卡片 `GET /api/v1/dashboard/cards`、地图点位 `GET /api/v1/dashboard/map-points`，以及个人信息查询、编辑与改密 `GET /api/v1/profile`、`PATCH /api/v1/profile`、`PUT /api/v1/profile/password`。
+- **仪表盘与个人中心**：首页服务卡片 `GET /api/v1/dashboard/cards`、地图点位 `GET /api/v1/dashboard/map-points`，个人信息查询、编辑与改密 `GET /api/v1/profile`、`PATCH /api/v1/profile`、`PUT /api/v1/profile/password`，以及个人 2FA 状态查询、初始化绑定、校验启用、关闭与恢复码重置（`/api/v1/profile/two-factor*`）。

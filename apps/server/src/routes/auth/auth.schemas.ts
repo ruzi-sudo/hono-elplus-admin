@@ -23,6 +23,72 @@ export const CreateSessionBodySchema = z
   })
   .openapi({ description: "登录会话请求参数" });
 
+export const VerifyTwoFactorSessionBodySchema = z
+  .object({
+    challengeToken: z
+      .string()
+      .trim()
+      .min(1)
+      .max(255)
+      .openapi({
+        description: "登录第一步返回的一次性挑战令牌",
+        example: "2fa_9kL3mN8pQ2vX5zW1cB7nF4jH6sD0aY",
+      }),
+    twoFactorCode: z
+      .string()
+      .trim()
+      .min(6)
+      .max(32)
+      .openapi({
+        description: "6 位动态验证码或一次性恢复码",
+        example: "482913",
+      }),
+  })
+  .openapi({ description: "登录 2FA 二次验证请求参数" });
+
+export const TwoFactorChallengeDataSchema = z
+  .object({
+    requiresTwoFactor: z
+      .literal(true)
+      .openapi({ description: "是否需继续完成 2FA 二次验证", example: true }),
+    setupRequired: z
+      .boolean()
+      .openapi({ description: "是否需先扫码绑定验证器后再登录", example: false }),
+    challengeToken: z.string().openapi({
+      description: "两步登录一次性挑战令牌",
+      example: "2fa_9kL3mN8pQ2vX5zW1cB7nF4jH6sD0aY",
+    }),
+    expiresIn: z
+      .number()
+      .int()
+      .positive()
+      .openapi({ description: "挑战令牌剩余有效秒数", example: 300 }),
+    secret: z
+      .string()
+      .optional()
+      .openapi({
+        description: "首次绑定时返回的 Base32 密钥",
+        example: "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
+      }),
+    otpauthUrl: z
+      .string()
+      .optional()
+      .openapi({
+        description: "首次绑定时用于生成二维码的 otpauth URI",
+        example:
+          "otpauth://totp/HonoElplusAdmin:operator?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=HonoElplusAdmin&algorithm=SHA1&digits=6&period=30",
+      }),
+    issuer: z
+      .string()
+      .optional()
+      .openapi({ description: "首次绑定时展示的发行方名称", example: "HonoElplusAdmin" }),
+    accountName: z
+      .string()
+      .optional()
+      .openapi({ description: "首次绑定时展示的账号名", example: "operator" }),
+  })
+  .openapi({ description: "两步登录 2FA 挑战信息" });
+
 export const CreateRegistrationBodySchema = z
   .object({
     username: z
@@ -143,7 +209,23 @@ export const RefreshTokenDataSchema = z
   })
   .openapi({ description: "刷新后的会话凭据与权限快照" });
 
+export const TwoFactorSessionDataSchema = SessionDataSchema.extend({
+  backupCodes: z
+    .array(z.string())
+    .optional()
+    .openapi({
+      description: "首次强制绑定完成后一次性签发的 8 组恢复码",
+      example: ["A7K9-M2P4", "C3N8-R5T2"],
+    }),
+}).openapi({ description: "2FA 登录会话与可选首次绑定恢复码" });
+
 export const SessionResponseSchema = createDataResponseSchema(SessionDataSchema);
+export const TwoFactorSessionResponseSchema = createDataResponseSchema(
+  TwoFactorSessionDataSchema,
+);
+export const TwoFactorChallengeResponseSchema = createDataResponseSchema(
+  TwoFactorChallengeDataSchema,
+);
 export const RegistrationResponseSchema = createDataResponseSchema(IdDataSchema);
 export const RefreshTokenResponseSchema = createDataResponseSchema(
   RefreshTokenDataSchema,

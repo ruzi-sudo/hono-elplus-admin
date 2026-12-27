@@ -26,6 +26,8 @@ const USER_ITEM_EXAMPLE = {
   email: "common@pureadmin.cn",
   status: 1,
   singleSession: 0,
+  twoFactorEnabled: 0,
+  twoFactorConfirmedAt: null,
   roleId: 2,
   roleCode: "common",
   roleName: "普通角色",
@@ -75,7 +77,8 @@ export const getUser = createRoute({
   path: "/users/{id}",
   tags: ["用户管理"],
   summary: "获取用户详情",
-  description: "根据用户 ID 查询单个用户的完整信息与角色分配，遵循角色权限隔离范围。",
+  description:
+    "根据用户 ID 查询单个用户的完整信息与角色分配，遵循角色权限隔离范围。",
   request: {
     params: UserIdParamSchema,
   },
@@ -103,7 +106,7 @@ export const createUser = createRoute({
   tags: ["用户管理"],
   summary: "新增用户",
   description:
-    "创建新业务账号并可指定唯一角色与单点登录开关，需具备 system-user:add 按钮权限；分配角色时还需校验可分配角色范围。",
+    "创建新业务账号并可指定唯一角色、单点登录与 2FA 强制开关，需具备 system-user:add 按钮权限；开启 2FA 时用户将在首次登录时扫码绑定验证器。",
   request: {
     body: {
       required: true,
@@ -149,7 +152,7 @@ export const updateUser = createRoute({
   tags: ["用户管理"],
   summary: "更新用户信息",
   description:
-    "局部更新用户基础信息、启用状态、单点登录开关或分配角色；停用用户或变更角色时自动吊销目标用户全部既有会话。",
+    "局部更新用户基础信息、启用状态、单点登录、2FA 开关或分配角色；停用用户、变更角色或为其他用户切换 2FA 时自动吊销目标用户全部既有会话。",
   request: {
     params: UserIdParamSchema,
     body: {
@@ -262,6 +265,26 @@ export const resetUserPassword = createRoute({
   responses: {
     204: { description: "密码重置成功并已吊销目标用户旧会话（无响应体）" },
     400: BadRequestResponse,
+    401: UnauthorizedResponse,
+    403: ForbiddenResponse,
+    404: NotFoundResponse,
+    422: ValidationErrorResponse,
+    500: InternalErrorResponse,
+  },
+});
+
+export const resetUserTwoFactor = createRoute({
+  method: "delete",
+  path: "/users/{id}/two-factor",
+  tags: ["用户管理"],
+  summary: "重置指定用户 2FA 配置",
+  description:
+    "管理员强制解绑并关闭目标用户的双因素认证配置，同步吊销目标用户全部在线与休眠会话；禁止对自己调用，需具备 system-user:reset-2fa 按钮权限。",
+  request: {
+    params: UserIdParamSchema,
+  },
+  responses: {
+    204: { description: "目标用户 2FA 已重置并吊销旧会话（无响应体）" },
     401: UnauthorizedResponse,
     403: ForbiddenResponse,
     404: NotFoundResponse,

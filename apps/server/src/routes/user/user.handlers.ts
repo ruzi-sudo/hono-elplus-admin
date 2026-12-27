@@ -3,6 +3,7 @@ import { validatorParamsHook } from "../../common/validator";
 import { getAuthenticatedUser } from "../../middlewares/auth";
 import { assertButtonPermission } from "../../middlewares/rbac";
 import * as authService from "../../service/auth.service";
+import * as twoFactorService from "../../service/two-factor.service";
 import * as userService from "../../service/user.service";
 import * as routes from "./user.routes";
 
@@ -56,6 +57,7 @@ route.openapi(routes.updateUser, async (c) => {
     body.email !== undefined ||
     body.status !== undefined ||
     body.singleSession !== undefined ||
+    body.twoFactorEnabled !== undefined ||
     body.remark !== undefined;
 
   if (hasProfileFieldChanges || body.roleId === undefined) {
@@ -92,5 +94,13 @@ route.openapi(routes.resetUserPassword, async (c) => {
   await assertButtonPermission(user, "system-user:reset-password");
   await userService.assertCanManageUser(user, id, "reset-password");
   await authService.resetUserPassword(id, body.password);
+  return c.body(null, 204);
+});
+
+route.openapi(routes.resetUserTwoFactor, async (c) => {
+  const { id } = c.req.valid("param");
+  const user = getAuthenticatedUser(c);
+  await assertButtonPermission(user, "system-user:reset-2fa");
+  await twoFactorService.adminResetUserTwoFactor(id, user);
   return c.body(null, 204);
 });

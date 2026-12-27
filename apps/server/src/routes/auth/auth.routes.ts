@@ -16,6 +16,9 @@ import {
   RefreshTokenResponseSchema,
   RegistrationResponseSchema,
   SessionResponseSchema,
+  TwoFactorChallengeResponseSchema,
+  TwoFactorSessionResponseSchema,
+  VerifyTwoFactorSessionBodySchema,
 } from "./auth.schemas";
 
 const SESSION_EXAMPLE = {
@@ -37,7 +40,7 @@ export const createSession = createRoute({
   tags: ["认证与会话"],
   summary: "用户名密码登录",
   description:
-    "校验用户名和密码并创建登录会话，返回 Bearer 访问令牌与最新权限快照，同时写入 HttpOnly 刷新 Cookie；同浏览器重新登录会自动回收上一次遗留会话，开启单点登录时会驱逐其他设备会话。",
+    "校验用户名和密码并创建登录会话；若账号未开启 2FA 则返回 201 会话与刷新 Cookie，若已开启 2FA 则返回 200 挑战令牌供后续二次校验。",
   security: [],
   request: {
     body: {
@@ -55,6 +58,22 @@ export const createSession = createRoute({
     },
   },
   responses: {
+    200: {
+      description: "账号已启用 2FA，需完成动态码校验或首次扫码绑定",
+      content: {
+        "application/json": {
+          schema: TwoFactorChallengeResponseSchema,
+          example: {
+            data: {
+              requiresTwoFactor: true,
+              setupRequired: false,
+              challengeToken: "2fa_9kL3mN8pQ2vX5zW1cB7nF4jH6sD0aY",
+              expiresIn: 300,
+            },
+          },
+        },
+      },
+    },
     201: {
       description: "登录成功并签发新会话",
       content: {
@@ -76,6 +95,68 @@ export const createSession = createRoute({
     },
     403: {
       description: "账号已停用或触发登录 CSRF 来源校验拦截",
+      content: {
+        "application/json": {
+          schema: ForbiddenResponse.content["application/json"].schema,
+          example: { code: 403, message: "Account is disabled" },
+        },
+      },
+    },
+    422: ValidationErrorResponse,
+    429: TooManyRequestsResponse,
+    500: InternalErrorResponse,
+    503: ServiceUnavailableResponse,
+  },
+});
+
+export const verifyTwoFactorSession = createRoute({
+  method: "post",
+  path: "/auth/sessions/two-factor",
+  tags: ["认证与会话"],
+  summary: "完成 2FA 二次验证或首次绑定登录",
+  description:
+    "使用登录第一步返回的一次性挑战令牌与 6 位 TOTP 动态码（已绑定账号亦支持恢复码）完成二次校验或首次强制绑定，并正式签发访问令牌与 HttpOnly 刷新 Cookie。",
+  security: [],
+  request: {
+    body: {
+      required: true,
+      description: "2FA 登录验证参数",
+      content: {
+        "application/json": {
+          schema: VerifyTwoFactorSessionBodySchema,
+          example: {
+            challengeToken: "2fa_9kL3mN8pQ2vX5zW1cB7nF4jH6sD0aY",
+            twoFactorCode: "482913",
+          },
+        },
+      },
+    },
+  },
+  responses: {
+    201: {
+      description: "2FA 验证通过并签发登录会话",
+      content: {
+        "application/json": {
+          schema: TwoFactorSessionResponseSchema,
+          example: SESSION_EXAMPLE,
+        },
+      },
+    },
+    400: BadRequestResponse,
+    401: {
+      description: "挑战令牌失效或 2FA 验证码错误",
+      content: {
+        "application/json": {
+          schema: UnauthorizedResponse.content["application/json"].schema,
+          example: {
+            code: 401,
+            message: "Invalid or expired two-factor verification code",
+          },
+        },
+      },
+    },
+    403: {
+      description: "账号已停用或触发 CSRF 来源校验拦截",
       content: {
         "application/json": {
           schema: ForbiddenResponse.content["application/json"].schema,
