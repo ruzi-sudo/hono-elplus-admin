@@ -2,7 +2,8 @@ export type UserManagementAction =
   | "update"
   | "disable"
   | "delete"
-  | "reset-password";
+  | "reset-password"
+  | "reset-2fa";
 
 export interface UserManagementGuardInput {
   actorUserId: number;
@@ -47,12 +48,15 @@ export function evaluateUserManagementGuard(
   }
 
   if (
-    input.action === "reset-password" &&
+    (input.action === "reset-password" || input.action === "reset-2fa") &&
     input.actorUserId === input.targetUserId
   ) {
     return {
       allowed: false,
-      message: "Use account profile settings to change your own password",
+      message:
+        input.action === "reset-2fa"
+          ? "Use account profile settings to manage your own two-factor authentication"
+          : "Use account profile settings to change your own password",
     };
   }
 

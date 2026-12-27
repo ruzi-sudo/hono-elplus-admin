@@ -36,6 +36,7 @@ import {
 import type { AuthenticatedUser } from "../middlewares/auth";
 import { assertButtonPermission, isSystemAdmin } from "../middlewares/rbac";
 import {
+  getRedisClient,
   getUserOnlineUserIds,
   removeUserCredentialByOnlineUserId,
 } from "@hono-elplus-admin/redis";
@@ -59,6 +60,8 @@ export interface UserDto {
   email: string;
   status: number;
   singleSession: number;
+  twoFactorEnabled: number;
+  twoFactorConfirmedAt: string | null;
   roleId: number | null;
   roleCode: string;
   roleName: string;
@@ -72,18 +75,26 @@ function mapUserRow(row: {
   email: string | null;
   status: number | null;
   singleSession: number | null;
+  twoFactorEnabled: number | null;
+  twoFactorConfirmedAt: Date | null;
   roleId: number | null;
   roleCode: string | null;
   roleName: string | null;
   remark: string | null;
   createdAt: Date | null;
 }): UserDto {
+  const twoFactorEnabled = (row.twoFactorEnabled ?? 0) === 1 ? 1 : 0;
   return {
     id: row.id,
     username: row.username,
     email: row.email || "",
     status: row.status ?? 1,
     singleSession: row.singleSession ?? 0,
+    twoFactorEnabled,
+    twoFactorConfirmedAt:
+      twoFactorEnabled === 1 && row.twoFactorConfirmedAt
+        ? row.twoFactorConfirmedAt.toISOString()
+        : null,
     roleId: row.roleId ?? null,
     roleCode: row.roleCode || "",
     roleName: row.roleName || "",
@@ -275,6 +286,8 @@ export async function getUserById(
       email: sysUsers.email,
       status: sysUsers.status,
       singleSession: sysUsers.singleSession,
+      twoFactorEnabled: sysUsers.twoFactorEnabled,
+      twoFactorConfirmedAt: sysUsers.twoFactorConfirmedAt,
       roleId: sysRoles.id,
       roleCode: sysRoles.code,
       roleName: sysRoles.name,
@@ -350,6 +363,8 @@ export async function listUsers(
       email: sysUsers.email,
       status: sysUsers.status,
       singleSession: sysUsers.singleSession,
+      twoFactorEnabled: sysUsers.twoFactorEnabled,
+      twoFactorConfirmedAt: sysUsers.twoFactorConfirmedAt,
       roleId: sysRoles.id,
       roleCode: sysRoles.code,
       roleName: sysRoles.name,
@@ -385,6 +400,7 @@ export async function createUser(
     email?: string;
     status?: number;
     singleSession?: number;
+    twoFactorEnabled?: number;
     roleId?: number | null;
     remark?: string;
   },
@@ -426,6 +442,7 @@ export async function createUser(
       email: params.email || null,
       status: params.status ?? 1,
       singleSession: params.singleSession ?? 0,
+      twoFactorEnabled: params.twoFactorEnabled === 1 ? 1 : 0,
       roleId: nextRoleId,
       remark: params.remark || null,
     } as typeof sysUsers.$inferInsert);
@@ -441,6 +458,7 @@ export async function updateUser(
     email?: string;
     status?: number;
     singleSession?: number;
+    twoFactorEnabled?: number;
     roleId?: number | null;
     remark?: string;
   },
@@ -452,12 +470,15 @@ export async function updateUser(
     replacedOnlineIds,
     keepOnlineId,
     enforceSingleSessionEvict,
+    shouldClearPendingTwoFactorSetup,
   } = await db.transaction(async (tx) => {
     const [existing] = await tx
       .select({
         id: sysUsers.id,
         status: sysUsers.status,
         singleSession: sysUsers.singleSession,
+        twoFactorEnabled: sysUsers.twoFactorEnabled,
+        twoFactorSecret: sysUsers.twoFactorSecret,
         roleId: sysUsers.roleId,
       })
       .from(sysUsers)
@@ -466,6 +487,18 @@ export async function updateUser(
     if (!existing) {
       throw new NotFoundException("User not found");
     }
+
+    const currentTwoFactorEnabled =
+      (existing.twoFactorEnabled ?? 0) === 1 ? 1 : 0;
+    const nextTwoFactorEnabled =
+      params.twoFactorEnabled === undefined
+        ? undefined
+        : params.twoFactorEnabled === 1
+          ? 1
+          : 0;
+    const twoFactorChanged =
+      nextTwoFactorEnabled !== undefined &&
+      nextTwoFactorEnabled !== currentTwoFactorEnabled;
 
     if (actor) {
       await assertCanManageUser(
@@ -483,6 +516,25 @@ export async function updateUser(
         throw new ForbiddenException(
           "Cannot modify single-session policy on your own account",
         );
+      }
+      if (twoFactorChanged) {
+        if (!isSystemAdmin(actor) && actor.userId === params.id) {
+          throw new ForbiddenException(
+            "Use account profile settings to manage your own two-factor authentication",
+          );
+        }
+        if (
+          actor.userId === params.id &&
+          nextTwoFactorEnabled === 0 &&
+          Boolean(existing.twoFactorSecret)
+        ) {
+          throw new ForbiddenException(
+            "Use account profile settings to disable your own two-factor authentication",
+          );
+        }
+        if (nextTwoFactorEnabled === 0 && actor.userId !== params.id) {
+          await assertButtonPermission(actor, "system-user:reset-2fa");
+        }
       }
     }
 
@@ -504,6 +556,16 @@ export async function updateUser(
     if (params.status !== undefined) updateData.status = params.status;
     if (params.singleSession !== undefined) {
       updateData.singleSession = params.singleSession;
+    }
+    if (twoFactorChanged) {
+      if (nextTwoFactorEnabled === 1) {
+        updateData.twoFactorEnabled = 1;
+      } else {
+        updateData.twoFactorEnabled = 0;
+        updateData.twoFactorSecret = null;
+        updateData.twoFactorBackupCodes = null;
+        updateData.twoFactorConfirmedAt = null;
+      }
     }
     if (params.remark !== undefined) updateData.remark = params.remark;
 
@@ -592,12 +654,17 @@ export async function updateUser(
         .where(eq(sysOnlineUsers.userId, params.id));
     }
 
-    if (params.status === 0 || roleChanged) {
+    const clearPendingSetup = twoFactorChanged && nextTwoFactorEnabled === 0;
+    const shouldRevokeForTwoFactor =
+      twoFactorChanged && (!actor || actor.userId !== params.id);
+
+    if (params.status === 0 || roleChanged || shouldRevokeForTwoFactor) {
       return {
         revokedOnlineSessions: await revokeUserSessionsTx(tx, [params.id]),
         replacedOnlineIds: [] as number[],
         keepOnlineId: null as number | null,
         enforceSingleSessionEvict: false,
+        shouldClearPendingTwoFactorSetup: clearPendingSetup,
       };
     }
 
@@ -663,6 +730,7 @@ export async function updateUser(
         replacedOnlineIds: evictIds,
         keepOnlineId: keptOnlineRow?.id ?? null,
         enforceSingleSessionEvict: true,
+        shouldClearPendingTwoFactorSetup: clearPendingSetup,
       };
     }
 
@@ -671,8 +739,18 @@ export async function updateUser(
       replacedOnlineIds: [] as number[],
       keepOnlineId: null as number | null,
       enforceSingleSessionEvict: false,
+      shouldClearPendingTwoFactorSetup: clearPendingSetup,
     };
   });
+
+  if (shouldClearPendingTwoFactorSetup) {
+    try {
+      const client = await getRedisClient();
+      await client.del(`2fa:setup:${params.id}`);
+    } catch {
+      /* best-effort cleanup */
+    }
+  }
 
   if (revokedOnlineSessions.length > 0) {
     await clearRevokedOnlineCredentials(revokedOnlineSessions);

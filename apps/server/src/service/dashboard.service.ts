@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { NotFoundException } from "../common/exception";
 import { getDb } from "../db";
 import { sysRoles, sysUsers } from "../db/schema";
+import { parseBackupCodes } from "./two-factor.service";
 
 const CARD_CATALOG = [
   {
@@ -66,6 +67,9 @@ export async function getProfile(userId: number) {
       username: sysUsers.username,
       email: sysUsers.email,
       status: sysUsers.status,
+      twoFactorEnabled: sysUsers.twoFactorEnabled,
+      twoFactorBackupCodes: sysUsers.twoFactorBackupCodes,
+      twoFactorConfirmedAt: sysUsers.twoFactorConfirmedAt,
       remark: sysUsers.remark,
       roleId: sysRoles.id,
       roleCode: sysRoles.code,
@@ -83,11 +87,19 @@ export async function getProfile(userId: number) {
     throw new NotFoundException("User profile not found");
   }
 
+  const twoFactorEnabled = (user.twoFactorEnabled ?? 0) === 1 ? 1 : 0;
   return {
     id: user.id,
     username: user.username,
     email: user.email || "",
     status: user.status ?? 1,
+    twoFactorEnabled,
+    twoFactorConfirmedAt:
+      twoFactorEnabled === 1 && user.twoFactorConfirmedAt
+        ? user.twoFactorConfirmedAt.toISOString()
+        : null,
+    twoFactorRecoveryCodesRemaining:
+      twoFactorEnabled === 1 ? parseBackupCodes(user.twoFactorBackupCodes).length : 0,
     remark: user.remark || "",
     roleId: user.roleId ?? null,
     roleCode: user.roleCode || "",

@@ -8,6 +8,7 @@ import {
   PASSWORD_POLICY_MESSAGE,
   verifyPassword,
 } from "../auth";
+import { SESSION_EXPIRES_IN_SECONDS } from "../common/constants";
 import {
   BadRequestException,
   ConflictException,
@@ -48,6 +49,15 @@ import {
   selectSupersededBrowserSessions,
   type SupersededBrowserSession,
 } from "./online-session";
+import {
+  consumeTwoFactorChallenge,
+  createTwoFactorChallenge,
+  createTwoFactorSetupChallenge,
+  finalizeLoginTwoFactorSetup,
+  getTwoFactorChallenge,
+  verifyLoginSetupTotpCode,
+  verifyUserTwoFactorCode,
+} from "./two-factor.service";
 
 const DUMMY_PASSWORD_HASH =
   "$2a$10$dvAenDGUE2prXBAKMuhpj.ALgUIIZP59GeeMp/QXqh5QonPgYsZMK";
@@ -321,7 +331,7 @@ export async function resetUserPassword(
   await persistPasswordAndRevokeSessions(userId, newPassword);
 }
 
-async function issueBetterAuthSession(
+async function ensureLinkedAuthUser(
   user: {
     id: number;
     username: string;
@@ -329,9 +339,8 @@ async function issueBetterAuthSession(
   },
   password: string,
   request: Request,
-): Promise<{ accessToken: string; sessionId: string; authUserId: string }> {
+): Promise<{ authUserId: string; initialAccessToken?: string }> {
   const db = await getDb();
-  const auth = await getAuth(request);
   const email = getAuthEmail(user.id);
   const [linkedUser] = await db
     .select({
@@ -344,8 +353,8 @@ async function issueBetterAuthSession(
     .where(eq(authUsers.legacyUserId, user.id))
     .limit(1);
 
-  let accessToken: string;
   if (!linkedUser) {
+    const auth = await getAuth(request);
     const signedUp = await auth.api.signUpEmail({
       body: {
         name: user.username,
@@ -359,65 +368,127 @@ async function issueBetterAuthSession(
         "Failed to create authentication session",
       );
     }
-    accessToken = signedUp.token;
-  } else {
-    const [credentialAccount] = await db
-      .select({ id: authAccounts.id, password: authAccounts.password })
-      .from(authAccounts)
-      .where(
-        and(
-          eq(authAccounts.userId, linkedUser.id),
-          eq(authAccounts.providerId, "credential"),
-        ),
-      )
+    const [createdUser] = await db
+      .select({ id: authUsers.id })
+      .from(authUsers)
+      .where(eq(authUsers.legacyUserId, user.id))
       .limit(1);
-
-    const needsUserUpdate =
-      linkedUser.name !== user.username ||
-      linkedUser.email !== email ||
-      linkedUser.image !== null;
-    const needsAccountSync =
-      !credentialAccount || credentialAccount.password !== user.password;
-
-    if (needsUserUpdate || needsAccountSync) {
-      const now = new Date();
-      await db.transaction(async (tx) => {
-        if (needsUserUpdate) {
-          await tx
-            .update(authUsers)
-            .set({
-              name: user.username,
-              email,
-              image: null,
-              updatedAt: now,
-            } as Partial<typeof authUsers.$inferInsert>)
-            .where(eq(authUsers.id, linkedUser.id));
-        }
-
-        if (credentialAccount) {
-          if (needsAccountSync) {
-            await tx
-              .update(authAccounts)
-              .set({ password: user.password, updatedAt: now } as Partial<
-                typeof authAccounts.$inferInsert
-              >)
-              .where(eq(authAccounts.id, credentialAccount.id));
-          }
-          return;
-        }
-
-        await tx.insert(authAccounts).values({
-          id: randomUUID(),
-          accountId: linkedUser.id,
-          providerId: "credential",
-          userId: linkedUser.id,
-          password: user.password,
-          createdAt: now,
-          updatedAt: now,
-        } as typeof authAccounts.$inferInsert);
-      });
+    if (!createdUser) {
+      throw new ServiceUnavailableException(
+        "Failed to locate authentication user",
+      );
     }
+    return { authUserId: createdUser.id, initialAccessToken: signedUp.token };
+  }
 
+  const [credentialAccount] = await db
+    .select({ id: authAccounts.id, password: authAccounts.password })
+    .from(authAccounts)
+    .where(
+      and(
+        eq(authAccounts.userId, linkedUser.id),
+        eq(authAccounts.providerId, "credential"),
+      ),
+    )
+    .limit(1);
+
+  const needsUserUpdate =
+    linkedUser.name !== user.username ||
+    linkedUser.email !== email ||
+    linkedUser.image !== null;
+  const needsAccountSync =
+    !credentialAccount || credentialAccount.password !== user.password;
+
+  if (needsUserUpdate || needsAccountSync) {
+    const now = new Date();
+    await db.transaction(async (tx) => {
+      if (needsUserUpdate) {
+        await tx
+          .update(authUsers)
+          .set({
+            name: user.username,
+            email,
+            image: null,
+            updatedAt: now,
+          } as Partial<typeof authUsers.$inferInsert>)
+          .where(eq(authUsers.id, linkedUser.id));
+      }
+
+      if (credentialAccount) {
+        if (needsAccountSync) {
+          await tx
+            .update(authAccounts)
+            .set({ password: user.password, updatedAt: now } as Partial<
+              typeof authAccounts.$inferInsert
+            >)
+            .where(eq(authAccounts.id, credentialAccount.id));
+        }
+        return;
+      }
+
+      await tx.insert(authAccounts).values({
+        id: randomUUID(),
+        accountId: linkedUser.id,
+        providerId: "credential",
+        userId: linkedUser.id,
+        password: user.password,
+        createdAt: now,
+        updatedAt: now,
+      } as typeof authAccounts.$inferInsert);
+    });
+  }
+
+  return { authUserId: linkedUser.id };
+}
+
+async function createDirectAuthSession(
+  authUserId: string,
+  clientInfo?: { ip?: string; ua?: string },
+): Promise<{ accessToken: string; sessionId: string; authUserId: string }> {
+  const db = await getDb();
+  const now = new Date();
+  const sessionId = randomUUID();
+  const accessToken = generateOpaqueToken();
+  const expiresAt = new Date(now.getTime() + SESSION_EXPIRES_IN_SECONDS * 1000);
+
+  await db.insert(authSessions).values({
+    id: sessionId,
+    token: accessToken,
+    userId: authUserId,
+    expiresAt,
+    ipAddress: clientInfo?.ip || null,
+    userAgent: clientInfo?.ua || null,
+    createdAt: now,
+    updatedAt: now,
+  } as typeof authSessions.$inferInsert);
+
+  return {
+    accessToken,
+    sessionId,
+    authUserId,
+  };
+}
+
+async function issueBetterAuthSession(
+  user: {
+    id: number;
+    username: string;
+    password: string;
+  },
+  password: string,
+  request: Request,
+): Promise<{ accessToken: string; sessionId: string; authUserId: string }> {
+  const db = await getDb();
+  const email = getAuthEmail(user.id);
+  const { initialAccessToken } = await ensureLinkedAuthUser(
+    user,
+    password,
+    request,
+  );
+
+  let accessToken = initialAccessToken;
+  if (!accessToken) {
+    const auth = await getAuth(request);
     const signedIn = await auth.api.signInEmail({
       body: { email, password, rememberMe: true },
     });
@@ -482,58 +553,63 @@ async function resolveSupersededBrowserSessions(clientInfo?: {
   });
 }
 
-export async function login(
-  username: string,
-  password: string,
-  request: Request,
-  clientInfo?: {
-    ip?: string;
-    ua?: string;
-    priorRefreshToken?: string;
-    priorAccessToken?: string;
-  },
-) {
-  const db = await getDb();
+export interface LoginSessionResult {
+  username: string;
+  role: string;
+  permissions: string[];
+  apiPermissions: string[];
+  homePath: string;
+  accessToken: string;
+  refreshToken: string;
+  expires: string;
+}
 
-  const [user] = await db
-    .select({
-      id: sysUsers.id,
-      username: sysUsers.username,
-      password: sysUsers.password,
-      email: sysUsers.email,
-      status: sysUsers.status,
-    })
-    .from(sysUsers)
-    .where(eq(sysUsers.username, username))
-    .limit(1);
+export interface CompleteTwoFactorLoginResult extends LoginSessionResult {
+  backupCodes?: string[];
+}
 
-  if (!user) {
-    await verifyPassword(password, DUMMY_PASSWORD_HASH);
-    void recordFailedLoginLog(username, 0, clientInfo);
-    throw new UnauthorizedException("Invalid username or password");
-  }
+export type LoginResult =
+  | {
+      requiresTwoFactor: true;
+      setupRequired: false;
+      challengeToken: string;
+      expiresIn: number;
+    }
+  | {
+      requiresTwoFactor: true;
+      setupRequired: true;
+      challengeToken: string;
+      expiresIn: number;
+      secret: string;
+      otpauthUrl: string;
+      issuer: string;
+      accountName: string;
+    }
+  | {
+      requiresTwoFactor: false;
+      session: LoginSessionResult;
+    };
 
-  const valid = await verifyPassword(password, user.password);
-  if (!valid) {
-    void recordFailedLoginLog(username, user.id, clientInfo);
-    throw new UnauthorizedException("Invalid username or password");
-  }
-
-  if (user.status !== 1) {
-    void recordFailedLoginLog(username, user.id, clientInfo);
-    throw new ForbiddenException("Account is disabled");
-  }
-
-  const [
+async function finalizeLoginSession(params: {
+  user: { id: number; username: string };
+  authProfile: UserAuthorizationProfile;
+  accessToken: string;
+  sessionId: string;
+  authUserId: string;
+  supersededCandidates: SupersededBrowserSession[];
+  clientInfo?: { ip?: string; ua?: string };
+}): Promise<LoginSessionResult> {
+  const {
+    user,
     authProfile,
-    { accessToken, sessionId, authUserId },
+    accessToken,
+    sessionId,
+    authUserId,
     supersededCandidates,
-  ] = await Promise.all([
-    loadUserAuthorizationProfile(user.id, db),
-    issueBetterAuthSession(user, password, request),
-    resolveSupersededBrowserSessions(clientInfo).catch(() => []),
-  ]);
-  const refreshToken = generateOpaqueToken();
+    clientInfo,
+  } = params;
+  const db = await getDb();
+  const issuedRefreshToken = generateOpaqueToken();
   let credentialStored = false;
   let onlineUserId: number | null = null;
   let evictedOnlineIds: number[] = [];
@@ -607,7 +683,7 @@ export async function login(
         onlineUserId,
         sessionId,
         accessToken,
-        refreshToken,
+        refreshToken: issuedRefreshToken,
       });
     }
 
@@ -645,9 +721,7 @@ export async function login(
         );
         const oldSessionIds = sameBrowserSessions
           .map((item) => item.sessionId)
-          .filter(
-            (id): id is string => Boolean(id) && id !== sessionId,
-          );
+          .filter((id): id is string => Boolean(id) && id !== sessionId);
         await db
           .transaction(async (tx) => {
             if (oldSessionIds.length > 0) {
@@ -747,11 +821,258 @@ export async function login(
     apiPermissions: authProfile.apiPermissions,
     homePath: authProfile.homePath,
     accessToken,
-    refreshToken,
+    refreshToken: issuedRefreshToken,
     expires: formatExpires(
       new Date(Date.now() + getAccessTokenTtlSeconds() * 1000),
     ),
   };
+}
+
+export async function login(
+  username: string,
+  password: string,
+  request: Request,
+  clientInfo?: {
+    ip?: string;
+    ua?: string;
+    priorRefreshToken?: string;
+    priorAccessToken?: string;
+  },
+): Promise<LoginResult> {
+  const db = await getDb();
+
+  const [user] = await db
+    .select({
+      id: sysUsers.id,
+      username: sysUsers.username,
+      password: sysUsers.password,
+      email: sysUsers.email,
+      status: sysUsers.status,
+      twoFactorEnabled: sysUsers.twoFactorEnabled,
+      twoFactorSecret: sysUsers.twoFactorSecret,
+    })
+    .from(sysUsers)
+    .where(eq(sysUsers.username, username))
+    .limit(1);
+
+  if (!user) {
+    await verifyPassword(password, DUMMY_PASSWORD_HASH);
+    void recordFailedLoginLog(username, 0, clientInfo);
+    throw new UnauthorizedException("Invalid username or password");
+  }
+
+  const valid = await verifyPassword(password, user.password);
+  if (!valid) {
+    void recordFailedLoginLog(username, user.id, clientInfo);
+    throw new UnauthorizedException("Invalid username or password");
+  }
+
+  if (user.status !== 1) {
+    void recordFailedLoginLog(username, user.id, clientInfo);
+    throw new ForbiddenException("Account is disabled");
+  }
+
+  if ((user.twoFactorEnabled ?? 0) === 1) {
+    const { authUserId, initialAccessToken } = await ensureLinkedAuthUser(
+      user,
+      password,
+      request,
+    );
+    if (initialAccessToken) {
+      await db
+        .delete(authSessions)
+        .where(eq(authSessions.token, initialAccessToken))
+        .catch(() => {});
+    }
+    if (!user.twoFactorSecret) {
+      const setupChallenge = await createTwoFactorSetupChallenge({
+        userId: user.id,
+        authUserId,
+        username: user.username,
+        priorRefreshToken: clientInfo?.priorRefreshToken,
+        priorAccessToken: clientInfo?.priorAccessToken,
+      });
+      return {
+        requiresTwoFactor: true,
+        setupRequired: true,
+        challengeToken: setupChallenge.challengeToken,
+        expiresIn: setupChallenge.expiresIn,
+        secret: setupChallenge.secret,
+        otpauthUrl: setupChallenge.otpauthUrl,
+        issuer: setupChallenge.issuer,
+        accountName: setupChallenge.accountName,
+      };
+    }
+    const challenge = await createTwoFactorChallenge({
+      mode: "verify",
+      userId: user.id,
+      authUserId,
+      username: user.username,
+      priorRefreshToken: clientInfo?.priorRefreshToken,
+      priorAccessToken: clientInfo?.priorAccessToken,
+    });
+    return {
+      requiresTwoFactor: true,
+      setupRequired: false,
+      challengeToken: challenge.challengeToken,
+      expiresIn: challenge.expiresIn,
+    };
+  }
+
+  const [
+    authProfile,
+    { accessToken, sessionId, authUserId },
+    supersededCandidates,
+  ] = await Promise.all([
+    loadUserAuthorizationProfile(user.id, db),
+    issueBetterAuthSession(user, password, request),
+    resolveSupersededBrowserSessions(clientInfo).catch(() => []),
+  ]);
+
+  const session = await finalizeLoginSession({
+    user,
+    authProfile,
+    accessToken,
+    sessionId,
+    authUserId,
+    supersededCandidates,
+    clientInfo,
+  });
+
+  return {
+    requiresTwoFactor: false,
+    session,
+  };
+}
+
+export async function completeTwoFactorLogin(
+  challengeToken: string,
+  twoFactorCode: string,
+  clientInfo?: {
+    ip?: string;
+    ua?: string;
+    priorRefreshToken?: string;
+    priorAccessToken?: string;
+  },
+): Promise<CompleteTwoFactorLoginResult> {
+  const challenge = await getTwoFactorChallenge(challengeToken);
+  if (!challenge) {
+    throw new UnauthorizedException(
+      "Two-factor challenge expired, please sign in again",
+    );
+  }
+
+  const db = await getDb();
+  const [user] = await db
+    .select({
+      id: sysUsers.id,
+      username: sysUsers.username,
+      status: sysUsers.status,
+      twoFactorEnabled: sysUsers.twoFactorEnabled,
+      twoFactorSecret: sysUsers.twoFactorSecret,
+    })
+    .from(sysUsers)
+    .where(eq(sysUsers.id, challenge.userId))
+    .limit(1);
+
+  if (!user) {
+    await consumeTwoFactorChallenge(challengeToken).catch(() => {});
+    throw new UnauthorizedException(
+      "Two-factor challenge expired, please sign in again",
+    );
+  }
+  if (user.status !== 1) {
+    await consumeTwoFactorChallenge(challengeToken).catch(() => {});
+    void recordFailedLoginLog(user.username, user.id, clientInfo);
+    throw new ForbiddenException("Account is disabled");
+  }
+  if ((user.twoFactorEnabled ?? 0) !== 1) {
+    await consumeTwoFactorChallenge(challengeToken).catch(() => {});
+    throw new UnauthorizedException(
+      "Two-factor challenge expired, please sign in again",
+    );
+  }
+
+  let backupCodes: string[] | undefined;
+  if (challenge.mode === "setup") {
+    if (user.twoFactorSecret) {
+      await consumeTwoFactorChallenge(challengeToken).catch(() => {});
+      throw new UnauthorizedException(
+        "Two-factor challenge expired, please sign in again",
+      );
+    }
+    try {
+      await verifyLoginSetupTotpCode(
+        user.id,
+        challenge.encryptedSecret,
+        twoFactorCode,
+      );
+    } catch (err) {
+      void recordFailedLoginLog(user.username, user.id, clientInfo);
+      throw err;
+    }
+
+    const consumed = await consumeTwoFactorChallenge(challengeToken);
+    if (!consumed) {
+      throw new UnauthorizedException(
+        "Two-factor challenge already used, please sign in again",
+      );
+    }
+
+    const finalized = await finalizeLoginTwoFactorSetup(
+      user.id,
+      challenge.encryptedSecret,
+    );
+    backupCodes = finalized.backupCodes;
+  } else {
+    if (!user.twoFactorSecret) {
+      await consumeTwoFactorChallenge(challengeToken).catch(() => {});
+      throw new UnauthorizedException(
+        "Two-factor challenge expired, please sign in again",
+      );
+    }
+    try {
+      await verifyUserTwoFactorCode(user.id, twoFactorCode, {
+        allowRecoveryCode: true,
+        authError: true,
+      });
+    } catch (err) {
+      void recordFailedLoginLog(user.username, user.id, clientInfo);
+      throw err;
+    }
+
+    const consumed = await consumeTwoFactorChallenge(challengeToken);
+    if (!consumed) {
+      throw new UnauthorizedException(
+        "Two-factor challenge already used, please sign in again",
+      );
+    }
+  }
+
+  const [authProfile, createdSession, supersededCandidates] = await Promise.all(
+    [
+      loadUserAuthorizationProfile(user.id, db),
+      createDirectAuthSession(challenge.authUserId, clientInfo),
+      resolveSupersededBrowserSessions({
+        priorRefreshToken:
+          challenge.priorRefreshToken || clientInfo?.priorRefreshToken,
+        priorAccessToken:
+          challenge.priorAccessToken || clientInfo?.priorAccessToken,
+      }).catch(() => []),
+    ],
+  );
+
+  const session = await finalizeLoginSession({
+    user,
+    authProfile,
+    accessToken: createdSession.accessToken,
+    sessionId: createdSession.sessionId,
+    authUserId: createdSession.authUserId,
+    supersededCandidates,
+    clientInfo,
+  });
+
+  return backupCodes ? { ...session, backupCodes } : session;
 }
 
 export async function register(

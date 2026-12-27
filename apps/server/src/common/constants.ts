@@ -102,6 +102,23 @@ export const REFRESH_TOKEN_COOKIE_PATH = `${API_BASE_PATH}/auth`;
 /** 历史刷新令牌 Cookie 路径（登录/刷新/登出时同步过期清理，避免覆盖新路径 Cookie） */
 export const LEGACY_REFRESH_TOKEN_COOKIE_PATH = `${API_BASE_PATH}/auth/tokens`;
 
+/** 2FA TOTP 发行方名称（展示在 Authenticator App 中） */
+export const TWO_FACTOR_ISSUER = APP_NAME;
+/** 2FA TOTP 验证码位数 */
+export const TWO_FACTOR_TOTP_DIGITS = 6;
+/** 2FA TOTP 时间步长（秒） */
+export const TWO_FACTOR_TOTP_PERIOD_SECONDS = 30;
+/** 2FA TOTP 允许前后时钟偏移步长（±30 秒） */
+export const TWO_FACTOR_TOTP_WINDOW_STEPS = 1;
+/** 2FA 绑定待确认密钥在 Redis 中的有效期（秒，默认 10 分钟） */
+export const TWO_FACTOR_SETUP_TTL_SECONDS = 10 * 60;
+/** 2FA 两步登录挑战令牌有效期（秒，默认 5 分钟） */
+export const TWO_FACTOR_CHALLENGE_TTL_SECONDS = 5 * 60;
+/** 2FA 一次性恢复码默认生成数量 */
+export const TWO_FACTOR_BACKUP_CODE_COUNT = 8;
+/** 2FA 已核验 TOTP 时间步长防重放窗口（秒） */
+export const TWO_FACTOR_REPLAY_TTL_SECONDS = 90;
+
 // ============================================================
 // 三、Scalar / OpenAPI 接口文档访问认证
 // ============================================================
@@ -174,6 +191,24 @@ export const RATE_LIMITS = {
     /** 限流统计时间窗口（秒） */
     windowSeconds: 5 * 60,
   },
+  /** 2FA 两步登录二次校验限流（5 分钟窗口） */
+  twoFactorVerify: {
+    /** 单个来源 IP 在窗口内的最大校验尝试次数 */
+    ipMax: 30,
+    /** 单个挑战令牌的最大校验尝试次数 */
+    challengeMax: 5,
+    /** 限流统计时间窗口（秒） */
+    windowSeconds: 5 * 60,
+  },
+  /** 个人中心 2FA 绑定/开关/重置恢复码限流（5 分钟窗口） */
+  twoFactorManage: {
+    /** 单个用户在窗口内的最大操作次数 */
+    userMax: 15,
+    /** 单个来源 IP 在窗口内的最大操作次数 */
+    ipMax: 45,
+    /** 限流统计时间窗口（秒） */
+    windowSeconds: 5 * 60,
+  },
 } as const;
 
 // ============================================================
@@ -231,6 +266,13 @@ export const LOG_SENSITIVE_FIELDS: ReadonlySet<string> = new Set([
   "accesskey",
   "authorization",
   "x-api-key",
+  "totpcode",
+  "twofactorcode",
+  "recoverycode",
+  "challengetoken",
+  "twofactorsecret",
+  "otpauthurl",
+  "backupcodes",
 ]);
 
 /** 审计日志记录请求头/响应头时需脱敏的敏感 Header 名称（全小写匹配） */
