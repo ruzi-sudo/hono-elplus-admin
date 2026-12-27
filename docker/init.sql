@@ -27,6 +27,10 @@ CREATE TABLE IF NOT EXISTS sys_users (
     email       VARCHAR(128) COMMENT '邮箱',
     status      TINYINT DEFAULT 1 COMMENT '状态(1启用 0停用)',
     single_session TINYINT NOT NULL DEFAULT 0 COMMENT '单点登录(1仅允许单端登录 0允许多端登录)',
+    two_factor_enabled TINYINT NOT NULL DEFAULT 0 COMMENT '是否启用2FA(1启用 0未启用)',
+    two_factor_secret VARCHAR(255) COMMENT 'AES-256-GCM加密后的TOTP密钥',
+    two_factor_backup_codes TEXT COMMENT '哈希后的2FA恢复码JSON数组',
+    two_factor_confirmed_at DATETIME COMMENT '2FA完成校验并启用的时间',
     role_id     INT COMMENT '角色ID',
     remark      TEXT COMMENT '备注',
     created_at  DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
@@ -299,6 +303,7 @@ VALUES
 ('api:user:delete', '删除用户', '用户管理', 'DELETE', '/users/:id', 40),
 ('api:user:batch-delete', '批量删除用户', '用户管理', 'DELETE', '/users', 50),
 ('api:user:reset-password', '重置用户密码', '用户管理', 'PUT', '/users/:id/password', 60),
+('api:user:reset-2fa', '重置用户2FA', '用户管理', 'DELETE', '/users/:id/two-factor', 65),
 ('api:user:list-roles', '查询角色选项', '用户管理', 'GET', '/roles/options', 70),
 ('api:role:list', '查询角色', '角色管理', 'GET', '/roles', 10),
 ('api:role:detail', '查询角色详情', '角色管理', 'GET', '/roles/:id', 15),
@@ -335,7 +340,12 @@ VALUES
 ('api:dashboard:map', '查询首页地图', '首页', 'GET', '/dashboard/map-points', 20),
 ('api:mine:get', '查询个人信息', '个人中心', 'GET', '/profile', 10),
 ('api:mine:update', '修改个人信息', '个人中心', 'PATCH', '/profile', 20),
-('api:mine:reset-password', '修改个人密码', '个人中心', 'PUT', '/profile/password', 30);
+('api:mine:reset-password', '修改个人密码', '个人中心', 'PUT', '/profile/password', 30),
+('api:mine:two-factor-get', '查询个人2FA状态', '个人中心', 'GET', '/profile/two-factor', 40),
+('api:mine:two-factor-setup', '初始化个人2FA绑定', '个人中心', 'POST', '/profile/two-factor/setup', 45),
+('api:mine:two-factor-enable', '启用个人2FA', '个人中心', 'POST', '/profile/two-factor/enable', 50),
+('api:mine:two-factor-disable', '关闭个人2FA', '个人中心', 'POST', '/profile/two-factor/disable', 55),
+('api:mine:two-factor-recovery', '重置个人2FA恢复码', '个人中心', 'POST', '/profile/two-factor/recovery-codes', 60);
 
 INSERT IGNORE INTO sys_role_api_permissions (role_id, api_permission_id)
 SELECT r.id, p.id
@@ -354,7 +364,12 @@ WHERE permission.code IN (
   'api:dashboard:map',
   'api:mine:get',
   'api:mine:update',
-  'api:mine:reset-password'
+  'api:mine:reset-password',
+  'api:mine:two-factor-get',
+  'api:mine:two-factor-setup',
+  'api:mine:two-factor-enable',
+  'api:mine:two-factor-disable',
+  'api:mine:two-factor-recovery'
 );
 
 INSERT IGNORE INTO sys_pages (id, parent_id, menu_type, title, name, path, component, `rank`, icon, auths, status) VALUES
@@ -378,6 +393,7 @@ INSERT IGNORE INTO sys_pages (id, parent_id, menu_type, title, `rank`, auths, st
 (104, 6, 1, 'menus.btnDelete', 4, 'system-user:delete', 1),
 (106, 6, 1, 'menus.btnResetPassword', 5, 'system-user:reset-password', 1),
 (122, 6, 1, 'menus.btnAssignRole', 6, 'system-user:assign-role', 1),
+(125, 6, 1, 'menus.btnResetTwoFactor', 7, 'system-user:reset-2fa', 1),
 (107, 7, 1, 'menus.btnAddRole', 1, 'system-role:add', 1),
 (108, 7, 1, 'menus.btnEdit', 2, 'system-role:edit', 1),
 (109, 7, 1, 'menus.btnDelete', 3, 'system-role:delete', 1),

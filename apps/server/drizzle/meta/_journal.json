@@ -36,6 +36,13 @@
       "when": 1798075523766,
       "tag": "0004_single_role_per_user",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "5",
+      "when": 1798201578396,
+      "tag": "0005_add_user_two_factor",
+      "breakpoints": true
     }
   ]
 }
